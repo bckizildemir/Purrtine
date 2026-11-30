@@ -17,7 +17,7 @@ Items, in this order:
   read, race message, calendar due label, TR "beslendi" unproved, 00:00 edge).
 - Next: the recurrence chain #1, #164, #165 (see "Next step" 5), then #173 and #193.
 
-Then Stage 2 polish (animation and look) resumes, plan `docs/stage2-polish-decisions.md` (the animation audit and
+Then Stage 2 polish (animation and look) resumes, plan in the owner's notes (private) (the animation audit and
 decisions, #131, are done). Done 1/7. Items (#125 and #127 depended on #124, now merged):
 - #124 (Polish 1: shared motion tokens): done, #158 merged 2026-11-16
 - #125 (Polish 2: Home cards and task rows lose glass)
@@ -103,7 +103,7 @@ Last session:
   when the care was done and which day it counts for; `ready-for-agent`), then #1, then #164 (typed day and one
   target choice), then #165 (setting "count the next day from the day I did it", new schema version, after #2).
   New glossary words (Occurrence, Open Occurrence, Missed Occurrence, Fill-in), the idea #162 (linked care tasks) in
-  `docs/IDEAS.md`, and the research in `docs/repeat-completion-research.md` (docs PR #166, squash-merged by the
+  the ideas list, and the research in the owner's notes (private) (docs PR #166, squash-merged by the
   agent once CI was green). Decisions are in a comment on #1. Owner
   answers still to come: none open. The Whiskers time field needs a cloud deploy, which needs the owner's separate yes.
 - 2026-11-16 (earlier): #156 (repeating-task day fix, closes #141) merged (squash, owner's yes) as `77ef65b`.
@@ -118,7 +118,7 @@ Last session:
   updated, CI green incl. UI tests, merged (squash, owner's yes). Review notes left for #130 (Polish 7: Reduce
   Motion): `Motion.resolve(_:reduceMotion:)` only swaps the curve for a 0.15 s ease-out, it does not remove
   movement, although its doc comment says "short fade"; callers must also swap scale/offset transitions; the plan
-  in `docs/animation-audit.md` returns `Animation?`, the code a non-optional. `MotionTests` check only that
+  in the animation audit (owner's notes, private) returns `Animation?`, the code a non-optional. `MotionTests` check only that
   tokens differ, not their values.
   #156 (repeating-task day fix): owner decision 1 = (a): a refused reminder Complete now posts a "Not recorded"
   notice (`completion_refused_<taskId>`, en + tr, skipped when Reminders are off), commit `0611c8d`, 4 new unit
@@ -162,7 +162,7 @@ Last session:
 ## Next step
 
 1. Stage 2 polish (after the robustness items in Focus): #124 is done (#158), so #125 (Home cards without glass) and #127 (onboarding
-   fades) can start; #126, #128, #129 and #130 can start any time. The plan is in `docs/stage2-polish-decisions.md`.
+   fades) can start; #126, #128, #129 and #130 can start any time. The plan is in the owner's notes (private).
 2. The formal-check fixes are landed: #140 (#154), #141 (#156), #142 (#155). Follow-up: #173 (two narrow snooze
    gaps from the #155 review). Build 15 (with #156 and #163) is in beta review for external testers (2026-11-19).
 3. Postponed by the owner 2026-11-16 (a later task, no issue yet): after #156, a missed earlier day of a repeating
@@ -183,7 +183,7 @@ Last session:
    `CLAUDE_CODE_PLUGIN_DIRS` in `~/.claude/settings.json`) keeps each render's PNG, draws it in a "SwiftUI Preview"
    pane (`/preview-pane` reopens it), and refuses a render that names no device. A preview shows layout with sample
    data only; behavior still needs `verify-purrtine`. Postponed by the owner 2026-11-17 ("will do later"; Yazi is
-   enough for now): an interactive preview, and centering the image in Yazi. `docs/swiftui-preview-interaction-research.md`
+   enough for now): an interactive preview, and centering the image in Yazi. the research note (owner's notes, private)
    holds what is possible (no mod can drive a `#Preview` today; nearest: an "open in Xcode" button, or a pisim-style
    simulator stream in a herdr pane; Yazi centering only by padding the PNG). Start trigger: the owner picks one.
 7. CI improvements from the 2026-11-17 audit (both apps). The quick pack is merged (#171, TriQ #192, 2026-11-18).

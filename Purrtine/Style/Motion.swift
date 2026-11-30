@@ -3,8 +3,8 @@ import SwiftUI
 /// Shared motion values for the whole app.
 ///
 /// Springs have no bounce except `delight`, which is reserved for rare, first-run moments.
-/// Never use ease-in for UI. Values come from audit plan 001 (`docs/animation-audit.md`) and the owner's
-/// decisions in `docs/stage2-polish-decisions.md`.
+/// Never use ease-in for UI. Values come from audit plan 001 and the owner's
+/// stage 2 polish decisions (both in the owner's private notes).
 ///
 /// An animation that moves, scales or slides content goes through `resolve(_:reduceMotion:)` so Reduce Motion
 /// turns it into a short fade:
