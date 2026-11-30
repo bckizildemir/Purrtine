@@ -76,24 +76,32 @@ NextOccurrence(s, from) ==
     IF ~s.active THEN None
     ELSE LET d == Max(s.day, from) IN IF d <= EndDay THEN d ELSE None
 
-(* TaskActionService.completionDate(for:explicit:) (TaskActionService.swift:109) *)
+(* TaskActionService.completionDate(for:explicit:) (TaskActionService.swift)    *)
 CompletionDate(r) ==
     IF r.forDate /= None THEN r.forDate
     ELSE IF HasActive THEN ActiveDay
     ELSE today
 
-(* TaskActionService.validateOccurrence (#141), run by recordCompletion before *)
-(* anything is recorded: a named expected occurrence must be the open one; an  *)
-(* explicit completedForDate must not be after today nor already done (owner   *)
-(* decision 2: an earlier open, missed day does not block a later day).        *)
+(* TaskActionService.validateOccurrence (#141) + completionRefusal (#163),   *)
+(* run by recordCompletion before anything is recorded: a named expected     *)
+(* occurrence must be the open one; an explicit completedForDate is refused  *)
+(* when it is after today (dayAfterToday), already done (alreadyDone), or    *)
+(* before the task's first day (beforeTaskExisted: the earlier of            *)
+(* CareTask.createdAt and the open day). Owner decision 2: an earlier open,  *)
+(* missed day does not block a later day. The fourth refusal, timeAfterNow   *)
+(* (a stated time later than now), is below this model's whole-day grain;    *)
+(* it only refuses more, so it cannot break a safety rule here.              *)
+CreatedDay == 0   \* Init creates the task on day 0 (CareTask.createdAt)
+FirstDay == IF HasActive /\ ActiveDay < CreatedDay THEN ActiveDay ELSE CreatedDay
 Valid(r) ==
     /\ (r.expect /= None => (HasActive /\ ActiveDay = r.expect))
     /\ (r.forDate /= None =>
           /\ r.forDate <= today
-          /\ r.forDate \notin DoneDays)
+          /\ r.forDate \notin DoneDays
+          /\ r.forDate >= FirstDay)
 
 (* TaskActionService.recordCompletion + handleRecurringCompletion            *)
-(* (TaskActionService.swift:34, :128). Returns the task after the change.    *)
+(* (TaskActionService.swift). Returns the task after the change.            *)
 Recorded(r, via) ==
     LET cfd   == CompletionDate(r)
         entry == [for |-> cfd, seen |-> r.seen, at |-> today,
@@ -120,7 +128,7 @@ Recorded(r, via) ==
              status |-> "completed",
              done   |-> Append(done, entry @@ [next |-> None])]
 
-(* CareTaskWriter.CompletionUndo.restore (CareTaskWriter.swift:235), with    *)
+(* CareTaskWriter.CompletionUndo.restore (CareTaskWriter.swift), with        *)
 (* the values captured by init(capturing:) before recordCompletion ran.      *)
 Restored(r) ==
     LET keptS == SubSeq(r.scheds, 1, Len(scheds))   \* drop added schedules

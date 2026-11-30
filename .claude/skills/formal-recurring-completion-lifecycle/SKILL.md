@@ -114,17 +114,23 @@ refused rather than mapped to the open one, which would break `CompletesTheOccur
 | `OpenEditForm` / `SaveEditForm` | `TaskFormPersistence.updateTask` (`schedules.first(where: isActive) ?? schedules.first`, `apply`, date written only when changed) |
 | `DeleteTask` / `DeleteCat` | `CareTaskWriter.delete` (cascade); `CatDeletionService.delete` (`assignedCats.count <= 1` deleted, shared kept) |
 | `CompletionFindsNoTask` | `fetchTask` → `taskNotFound` |
-| `Valid` / `CompletionRefused` | `TaskActionService.validateOccurrence` / `canComplete` (shared `isOccurrenceAccepted`) → `TaskActionError.occurrenceNotOpen` |
+| `Valid` / `CompletionRefused` | `TaskActionService.validateOccurrence` / `canComplete` (shared `completionRefusal`: `dayAfterToday`, `alreadyDone`, `beforeTaskExisted`; `timeAfterNow` is below the whole-day grain, see Bounds) → `TaskActionError.occurrenceNotOpen` |
 | `expect` in a request | `CareTaskCompletionInput.expectedOccurrence`: `TaskCompletionRequest`, `handleCompletionAction`, `TaskAssistantConfirmation.openOccurrence`, `NotificationManager.occurrenceDateKey` |
 
 `run.sh` lists the exact anchor lines per file.
 
-**Sync commit:** `53ce855` (the #141 review fixes, 2026-11-16). Before you trust a result, run
-`git log --oneline 53ce855..HEAD -- Purrtine/Utilities/TaskActionService.swift Purrtine/Models/CareTask.swift Purrtine/Utilities/CareTaskWriter.swift Purrtine/Utilities/NotificationActionCoordinator.swift Purrtine/Views/Tasks/TaskCalendarView.swift Purrtine/Models/TaskCalendarPresentation.swift Purrtine/Models/TaskFormPersistence.swift Purrtine/Models/TaskManagementViewModel.swift Purrtine/Models/TaskAssistantViewModel.swift Purrtine/Utilities/TaskAssistantInterpreter.swift Purrtine/Utilities/CatDeletionService.swift Purrtine/Utilities/NotificationManager.swift`.
+**Sync commit:** `68d73b1` (origin/main, 2026-11-30; #163 refusals read into `Valid` from code, TLC not re-run, see below). Before you trust a result, run
+`git log --oneline 68d73b1..HEAD -- Purrtine/Utilities/TaskActionService.swift Purrtine/Models/CareTask.swift Purrtine/Utilities/CareTaskWriter.swift Purrtine/Utilities/NotificationActionCoordinator.swift Purrtine/Views/Tasks/TaskCalendarView.swift Purrtine/Models/TaskCalendarPresentation.swift Purrtine/Models/TaskFormPersistence.swift Purrtine/Models/TaskManagementViewModel.swift Purrtine/Models/TaskAssistantViewModel.swift Purrtine/Utilities/TaskAssistantInterpreter.swift Purrtine/Utilities/CatDeletionService.swift Purrtine/Utilities/NotificationManager.swift`.
 Any commit listed may have changed what the model describes, even when the anchors still match. Move the
 sync commit forward only after you re-read those changes and confirm the model still describes them.
 
 ## Bounds and assumptions
+
+- **Not re-run since #163.** On 2026-11-30 `Valid` gained `beforeTaskExisted` and the anchor moved, from code
+  reading only (no `tla2tools.jar` on that Mac). The rules table says "holds" for the pre-#163 run; run `run.sh`
+  and a break test of the new guard before you call it proof of today's code. Not modeled: completion time is
+  now the stated care time (`careTime`), not "now"; `complete` also cancels snoozes; `beforeTaskExisted` is
+  vacuous at this bound (the task is created on day 0, the first day modeled).
 
 - One daily task (interval 1), days 0..2, end date on day 2, two cats (`promise.cfg`, `findings.cfg`); at most
   2 completions and 2 open requests at once (`Bounds`). `.once` and other frequencies are not modeled: the

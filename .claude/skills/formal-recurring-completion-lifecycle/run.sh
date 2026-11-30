@@ -47,7 +47,9 @@ Purrtine/Utilities/NotificationActionCoordinator.swift|let input = CareTaskCompl
 Purrtine/Utilities/NotificationManager.swift|content.userInfo[Self.occurrenceDateKey] = occurrenceDate.timeIntervalSince1970
 Purrtine/Utilities/NotificationManager.swift|let occurrence = (userInfo[Self.occurrenceDateKey] as? Double).map(Date.init(timeIntervalSince1970:))
 Purrtine/Utilities/TaskActionService.swift|try validateOccurrence(of: task, for: input, now: now)
-Purrtine/Utilities/TaskActionService.swift|if let expected, openDay != calendar.startOfDay(for: expected) {
+Purrtine/Utilities/TaskActionService.swift|if let expected = input.expectedOccurrence,
+Purrtine/Utilities/TaskActionService.swift|return .beforeTaskExisted
+Purrtine/Utilities/TaskActionService.swift|return .timeAfterNow
 Purrtine/Utilities/CareTaskWriter.swift|try TaskActionService.refreshFromStore(task, in: context)
 Purrtine/Utilities/TaskActionService.swift|if day > calendar.startOfDay(for: now) {
 Purrtine/Utilities/TaskActionService.swift|if effectiveCompletedForDate < Calendar.current.startOfDay(for: activeSchedule.scheduledDate) {
