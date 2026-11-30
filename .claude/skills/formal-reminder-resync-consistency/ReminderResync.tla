@@ -33,7 +33,7 @@ VARIABLES
     staged,         \* a failed task delete left staged in the main context (CareTaskWriter.delete catch)
     catGone,
     \* NotificationManager state
-    settingsOn,     \* settings.isEnabled
+    settingsOn,     \* the settings half of areRemindersOn
     perm,           \* authorizationStatus as the app last read it: "unknown" | "on" | "off"
     sysPerm,        \* the permission in iOS Settings: "on" | "off"
     launched,       \* PurrtineApp's launch-time checkAuthorizationStatus has run
@@ -314,7 +314,7 @@ SnoozeTap(t) ==
     /\ UNCHANGED <<StoreVars, settingsOn, perm, sysPerm, launched, pending, snoozeSeq, queued, cancelled, PassVars>>
 
 \* scheduleSnoozedNotification: `await refreshAuthorizationStatusFromSystem()`, then
-\* `guard settings.isEnabled, snoozeGenerations[...] == generation` (#142), then it waits for its turn.
+\* `guard areRemindersOn, snoozeGenerations[...] == generation` (#142), then it waits for its turn.
 SnoozeAdd ==
     /\ act["notif"].pc = "sz_add"
     /\ RefreshPerm
@@ -333,15 +333,18 @@ SnoozeRead ==
     /\ UNCHANGED <<StoreVars, settingsOn, perm, sysPerm, launched, pending, snoozeSeq, queued, cancelled,
                    PassVars, events>>
 
-\* Resume: remove the oldest snoozes past SnoozeSlots - 1 (from the read), check the generation and
-\* areRemindersOn again, `try await notificationCenter.add(request)`; the queue is free after.
+\* Resume: check the generation and areRemindersOn again FIRST; only when still current remove the
+\* oldest snoozes past SnoozeSlots - 1 (from the read) and `try await notificationCenter.add(request)`;
+\* a dropped snooze removes nothing ("must not have cost another task its reminder",
+\* NotificationManager.snooze). The queue is free after. Not modeled: the take-back after a slow add
+\* (the code re-checks after `add` and removes its own request); here the add is atomic with the check.
 SnoozeCommit ==
     /\ act["notif"].pc = "sz_commit"
     /\ LET a    == act["notif"]
            S    == a.snap
            drop == {x \in S : Cardinality({u \in S : u.n > x.n}) >= SnoozeSlots - 1}
            ok   == gen[a.task] = a.gen /\ RemindersOn
-       IN /\ pending' = (pending \ drop) \cup (IF ok THEN {Snooze(a.task, a.occ, snoozeSeq)} ELSE {})
+       IN /\ pending' = IF ok THEN (pending \ drop) \cup {Snooze(a.task, a.occ, snoozeSeq)} ELSE pending
           /\ snoozeSeq' = IF ok THEN snoozeSeq + 1 ELSE snoozeSeq
     /\ act' = [act EXCEPT !["notif"] = Idle]
     /\ UNCHANGED <<StoreVars, settingsOn, perm, sysPerm, launched, queued, cancelled, PassVars, events>>

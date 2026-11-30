@@ -4,7 +4,7 @@ The Whiskers tab is a chat that completes, postpones or opens a task from a type
 on-device heuristic answers first. Only when it finds no match, and only after the user allowed it, the
 sentence goes to the cloud (Firebase function, then Groq). The first time a user opens the chat, a
 consent sheet asks for that permission; the answer can be changed later in More → Settings → Whiskers.
-Not yet proved (written from source 2026-11-07).
+Partial 2026-11-12 `0a2c03d` (local request and create flow pass); cloud blocked 2026-11-30 `1996319` (server 401 `api-key-invalid`). See `README.md`.
 
 ## Sub-features
 
@@ -17,7 +17,7 @@ Not yet proved (written from source 2026-11-07).
 - `whiskers-accept` "Allow | İzin Ver": unresolved sentences may go to the cloud.
 - `whiskers-revoke` More → Settings → Whiskers toggle "AI-Assisted Understanding | Yapay Zeka Destekli
   Anlama" turns the consent off again (or on without the sheet).
-- `whiskers-create` the in-chat task creation flow (`taskAssistant.createTaskButton`, "Create a task"): title question, cat chips (`taskAssistant.create.cat.<name>`, `.create.allCats`, `.create.catsContinue`), category chips (`.create.category.<raw>`), frequency chips (`.create.frequency.once|daily|weekly|monthly`), time chips (Morning (08:00), Noon (12:00), Evening (18:00), No specific time), then "Create this task?" with `.create.cancelButton` and `.create.confirmButton` (source `TaskAssistantChatView.swift:305-801`). On-device, no cloud.
+- `whiskers-create` the in-chat task creation flow (`taskAssistant.createTaskButton`, "Create a task"): title question, cat chips (`taskAssistant.create.cat.<name>`, `.create.allCats`, `.create.catsContinue`), category chips (`.create.category.<raw>`), frequency chips (`.create.frequency.once|daily|weekly|monthly`), time chips (Morning (08:00), Noon (12:00), Evening (18:00), No specific time), then "Create this task?" with `.create.cancelButton` and `.create.confirmButton` (source `TaskAssistantChatView.swift:307-807`). On-device, no cloud.
 - `whiskers-cloud` one cloud request: a sentence the heuristic cannot match, answered by the cloud.
 
 ## How to get to it (user POV)
@@ -27,8 +27,8 @@ Not yet proved (written from source 2026-11-07).
   top left (`taskAssistant.endChatButton`) leaves it.
 - A chip on the welcome screen (`taskAssistant.quickAction.<task title>`) also opens the chat, with a
   confirmation card already in it.
-- Home → the Whiskers dock ("Whiskers", hint "Opens the Whiskers tab…") opens the same tab. It has no
-  identifier in the source; use the label.
+- Home has no Whiskers dock any more (Home is Routine Status, Today & Overdue, Quick Actions:
+  `HomePageView.swift`). Open Whiskers from its tab only.
 - Needs a cat and tasks: do [Onboarding](./onboarding.md) first (starter tasks Daily Feeding and
   Refresh Water are due today, so they show as chips). Data only from user screens.
 
@@ -143,7 +143,7 @@ Steps:
   (two elements share that id), wait 2 s and check the keyboard shows (the first tap is often lost), then
   `axe type 'Complete Refresh Water' --udid $UDID`, then
   `vp tap --once --label "Send task message" --element-type Button` (Turkish label `Görev mesajını gönder`;
-  the button's id reads `taskAssistant.input` in the tree, although the source sets `taskAssistant.sendButton` at `TaskAssistantChatView.swift:376`: measured 2026-11-12, tap it by label). Turkish request:
+  the button's id reads `taskAssistant.input` in the tree, although the source sets `taskAssistant.sendButton` at `TaskAssistantChatView.swift:378`: measured 2026-11-12, tap it by label). Turkish request:
   `Su Tazeleme tamamla`. Expected: a user bubble with the text and an assistant bubble
   `Complete "Refresh Water" for Miso today?` (Turkish `"Su Tazeleme" görevini Miso için bugün
   tamamlayayım mı?`), plus the card "Confirm Completion | Tamamlamayı Onayla" with
@@ -198,4 +198,13 @@ Steps:
 - Dismissing the consent sheet: only the buttons close it; a swipe down does not.
 - Measured 2026-11-12 (consent declined, no cloud request made; the consent buttons: `--label "Don't Allow"` with a straight apostrophe matched on this build, and `axe tap --label "Don't Allow" --tap-style physical` declined the sheet). Create flow driven end to end: title "Nail trim" → Miso → Grooming → Weekly → Morning (08:00) → "Here's what I'll create: "Nail trim" for Miso · Grooming · Weekly · 8:00 AM." → Create → "Added "Nail trim" to your tasks."; Tasks tab then holds `taskRow.Nail trim` ("Nail trim, Miso, 8:00 AM"). The chat's other ids from source (not driven): `taskAssistant.jumpToLatestButton`, `.intent.open|complete|postpone`, `.cancelIntentButton`, `.stopButton`, `.micButton`, `.cancelClarificationButton`, `.emptyState` (seen).
 - Re-measured the which-task recheck: with Refresh Water already done today (due Tomorrow), `Complete Refresh Water` gave the confirmation card straight away ("Complete "Refresh Water" for Miso today?", Cancel/Confirm), no "What would you like to do" question; the gotcha above about completing an already-done task is outdated for this case (PR #119). The welcome screen showed no quick-action chips because both starter tasks were done today.
-- PR #137 (AI notice) is not on main yet: pending, not described here.
+- AI notice (PR #137, merged 2026-11-12): an AI reply carries an "AI-generated" notice with id
+  `ai-notice-<surface>` (`AIGeneratedNotice.swift`): `ai-notice-task-assistant-message` on a message bubble,
+  `ai-notice-task-assistant-disambiguation` on the "which one" card. Read from code, not driven yet.
+- Day and time (#163): Whiskers can complete a named day and time ("complete Daily Feeding yesterday",
+  "at 8"). A refused day (after today, already done, before the task existed, a time later than now:
+  `CompletionDayRefusal`) gets a sentence instead of a confirmation card. Read from code, not driven yet; the
+  2026-11-18 run `2026-11-18-114806-2ba7` (`completion-time-day`) drove the Tasks side only.
+- Cloud BLOCKED 2026-11-30 (`1996319`, run `2026-11-30-110154-493c`): the server answered 401
+  `api-key-invalid` while the app and auth were valid. A 401 invalid provider key is the server secret, not the
+  app: report the cloud step as BLOCKED (owner fixes the secret), never as an app failure or a pass.
