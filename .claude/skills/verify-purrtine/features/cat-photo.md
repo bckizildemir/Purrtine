@@ -3,7 +3,7 @@
 A user adds or changes a cat's photo with the real system photo picker (Photos library), crops nothing,
 and sees the photo on the cat's screens. The picker runs out of process, so axe cannot read its cells:
 this recipe puts known pictures into the simulator's library, takes a screenshot, finds the cell in the
-screenshot, and taps it by coordinates. Not yet proved (written from source 2026-11-07).
+screenshot, and taps it by coordinates. Partial 2026-11-12 `0a2c03d` (pick and save pass; change, remove, viewer not run). See `README.md`.
 
 ## Sub-features
 

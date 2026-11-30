@@ -2,8 +2,7 @@
 
 History lists every completed task occurrence, newest first, with the task title, date, time and cats. A
 user can search it, and open it scoped to one task from Home → Routine Status. It has no filters, no
-grouping and no undo. Not yet proved (written from source 2026-11-07); the completion-to-History path was
-proved 2026-10-14 inside `complete-task.md`.
+grouping and no undo. Partial 2026-11-12 `0a2c03d` (the orange late icon was not reached). See `README.md`.
 
 ## Sub-features
 
