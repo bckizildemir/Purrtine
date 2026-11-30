@@ -107,7 +107,7 @@ The app is local-first, and everything above works with no network. One feature 
 - **Bulk task edit is not a feature of this app.** There is no multi-select mode and no production entry point that presents one. This is a product decision, recorded in `docs/adr/0001-no-bulk-task-edit.md` — do not propose the feature. Older documents in `docs/` that describe bulk editing as live describe orphaned code, not a screen a user can reach.
 - `Style/Theme.swift` and `Style/CatCardStyle.swift` hold shared visual constants — use these instead of hardcoded colors/fonts.
 - `Resources/Localizable.xcstrings` is the single String Catalog holding all localized strings (en + tr); every key must be translated in every locale (see `.claude/rules/localization.md`).
-- `documentation/PRD.md` is the source of truth for product scope and success metrics; `documentation/features/` has per-flow specs; `documentation/changelogs/` holds dated change notes — add a dated file there for a substantial change. There is no root `CHANGELOG.md` in this repo.
+- The product requirements (PRD), per-flow specs, plans and audits moved to the owner's notes (private). `documentation/changelogs/` holds dated change notes — add a dated file there for a substantial change. There is no root `CHANGELOG.md` in this repo.
 
 ---
 
@@ -133,7 +133,7 @@ with `docs/agents/pr-review-brief.md`.
 
 ### Documentation audits
 
-`docs/agents/doc-audit-2026-09.md` is the claim-by-claim audit of this file and the rest of the agent-facing docs, dated 2026-09-08. It records what was verified, what was false, and the six items that need a human decision. Two habits it asks of you:
+A claim-by-claim audit of this file and the rest of the agent-facing docs (2026-09-08; moved to the owner's notes, private) found two habits worth keeping:
 
 - Every count in these documents carries the date it was measured. Trust the date, not the number — five of seven counts drifted in six weeks. Re-measure before you quote one.
 - Verify an **absolute** claim before you rely on it ("all X goes through Y", "no dependencies", "API Z is unavailable"). Those are the claims that read as permission to skip a check, and every one this audit tested was wrong.

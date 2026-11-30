@@ -30,8 +30,7 @@ If this repo ever splits into multiple bounded contexts, switch to a root `GLOSS
 
 These are separate from the domain docs above, but worth knowing about:
 
-- `documentation/PRD.md` — source of truth for product scope and success metrics.
-- `documentation/features/` — per-flow specs.
+- The PRD and per-flow specs moved to the owner's notes (private).
 - `documentation/changelogs/` — dated change notes.
 
 ## Use the glossary's vocabulary

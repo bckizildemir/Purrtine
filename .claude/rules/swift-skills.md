@@ -120,7 +120,7 @@ A user-level `PostToolUse` hook (`~/.claude/hooks/swift-skill-reminder.sh`, regi
 `~/.claude/settings.json`) names the skills you have not loaded yet after any `Edit`/`MultiEdit`/`Write`
 on a `.swift` path. It fires in every Swift project on this machine, in worktrees, and inside subagents
 (where it reads the subagent's own transcript). It is not in the repo, so a fresh clone on another machine
-does not have it. See `docs/swift-skill-trigger-setup.md`.
+does not have it. The setup write-up moved to the owner's notes (private).
 
 The table is the only route where the hook cannot fire: edits made through Bash, through `xcodebuildmcp`,
 by the user in Xcode, or on a machine without the hook. The hook names neither `ios-memory-perf`
