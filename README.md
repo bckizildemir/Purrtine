@@ -58,7 +58,7 @@ Agents and the local loop run only the changed suites with `--only`; CI runs the
 
 ## Contributing
 
-Issues and pull requests are welcome. Read [`CLAUDE.md`](CLAUDE.md) for code style, localization rules (every string in English and Turkish), and testing expectations. Use Conventional Commit prefixes (`feat:`, `fix:`, `chore:`, `refactor:`, `docs:`).
+Issues and pull requests are welcome. Read [`AGENTS.md`](AGENTS.md) for code style, localization rules (every string in English and Turkish), and testing expectations. Use Conventional Commit prefixes (`feat:`, `fix:`, `chore:`, `refactor:`, `docs:`).
 
 ## License
 

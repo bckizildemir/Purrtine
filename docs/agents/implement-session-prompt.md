@@ -22,14 +22,14 @@ Commit at each green step, so an interruption (for example a usage limit) loses 
 
 ## Setup
 - You run in your own git worktree on a new branch. First run `git fetch origin` and make sure the branch is based on the current `origin/main`; rebase onto it if not.
-- Follow the repo CLAUDE.md fully, especially: invoke the mandatory Swift skills before editing Swift files; build and test only through `Scripts/xcb.sh` (it waits for a machine-wide build lock, so use a long timeout or run it in the background); new strings go in Localizable.xcstrings with en + tr and you run LocalizationParityTests.
+- Follow the repo AGENTS.md fully, especially: invoke the mandatory Swift skills before editing Swift files; build and test only through `Scripts/xcb.sh` (it waits for a machine-wide build lock, so use a long timeout or run it in the background); new strings go in Localizable.xcstrings with en + tr and you run LocalizationParityTests.
 - When the implement skill tells you to run code-review, use the fixed point `origin/main` and pass `model: "sonnet"` to its two sub-agents. Fix what it finds that is in scope.
 
 ## Simulator
-Follow "Verify trial" in CLAUDE.md: no UI tests and no `-ui-testing` runs.
+Follow "Verify trial" in AGENTS.md: no UI tests and no `-ui-testing` runs.
 
 ## Tests
-Follow "Local tests: only what changed" in CLAUDE.md: run the tests you added or changed plus the suites of the files you changed, each with `--only` (`Scripts/xcb.sh test --scheme PurrtineTests --only PurrtineTests/<Suite>`). Read the CI result after you open the PR; it is the gate. List exactly which tests you ran, with results, in the PR body.
+Follow "Local tests: only what changed" in AGENTS.md: run the tests you added or changed plus the suites of the files you changed, each with `--only` (`Scripts/xcb.sh test --scheme PurrtineTests --only PurrtineTests/<Suite>`). Read the CI result after you open the PR; it is the gate. List exactly which tests you ran, with results, in the PR body.
 
 ## Finish
 1. Commit, push the branch, and open ONE PR to `main` with `gh pr create`. Write the body with the `pr` skill (call the Skill tool with "pr"), and also include: the tests you ran with results, for a user-visible change the `verify-purrtine` proof (run it through the `sim-verifier` subagent; attach its key screenshots), for a change with nothing user-visible one line that says so, and `Closes #<N>`.

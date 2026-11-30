@@ -29,9 +29,11 @@ decisions, #131, are done). Done 1/7. Items (#125 and #127 depended on #124, now
 
 ## Last updated
 
-2026-11-19
+2026-11-30
 
 Last session:
+- 2026-11-30: `AGENTS.md` is now the single rules file; `CLAUDE.md` is `@AGENTS.md` plus the Claude Code only
+  lines (docs-only PR). Edit `AGENTS.md`, no copy step.
 - 2026-11-19: #194 (build 15 + STATUS) and #190 (GitHub Actions majors: checkout, cache, setup-node,
   upload-artifact) merged, #190 after an update-branch and a green CI (UI tests 34 min). The owner accepted the
   App Store Connect agreement; API writes came back about 30 minutes after reads did. Build 15 uploaded (`VALID`,
