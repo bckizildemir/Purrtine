@@ -1,8 +1,8 @@
 # Notification tap
 
 A user taps a delivered care-task reminder and the app opens on that task: the Tasks tab with the Edit
-Task sheet for the task in the notification. Tapping the "open the app" nudge only opens the app. Not yet
-proved (written from source 2026-11-07).
+Task sheet for the task in the notification. Tapping the "open the app" nudge only opens the app. Proved
+2026-11-12 `0a2c03d`. See `README.md`.
 
 ## Sub-features
 

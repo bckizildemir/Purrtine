@@ -5,7 +5,7 @@ When something cuts the reminders short, it also schedules one "open the app" no
 are running low | Hatırlatmalar azalıyor", so the user comes back before reminders run out. PR #100
 (fix for #93) changed two things: the nudge never fires sooner than one hour from now, and a series
 stopped by the 12-month scheduling horizon counts as a cut. The nudge needs notification permission like
-every reminder. Not yet proved (written from source 2026-11-07).
+every reminder. Partial 2026-11-12 `0a2c03d` (60 requests, nudge 1; Reminders off/on not run). See `README.md`.
 
 ## Sub-features
 

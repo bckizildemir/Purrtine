@@ -78,24 +78,33 @@ behavior, then exactly four H2 sections in this order: `Sub-features`, `How to g
 
 ## Features
 
-- [Onboarding](./onboarding.md) — first launch: welcome, notification permission, first cat, starter
-  tasks, landing on Home. Proved 2026-10-14.
-- [Add a cat](./add-cat.md) — a second cat from Home "+" or More → My Cats. Proved 2026-10-14.
-- [Add a task](./add-task.md) — a custom daily task from the Tasks tab "+" menu, with reminders. Proved 2026-10-14.
-- [Complete a task](./complete-task.md) — tick a task in the Tasks list and see it in History and Home. Proved 2026-10-14.
+Status vocabulary: `proved <date> <rev>` (the newest `run.txt` says `result=pass` for the whole file),
+`partial <date> <rev>: <what was not run>`, or `blocked <date> <rev>: <reason>` (an outside service failed,
+not the app). Take it from the newest run in `~/verify-evidence/purrtine/`; update it with every run.
 
+- [Onboarding](./onboarding.md) — first launch: welcome, notification permission, first cat, starter
+  tasks, landing on Home. Proved 2026-11-30 `1996319` (run `2026-11-30-110154-493c`).
+- [Add a cat](./add-cat.md) — a second cat from Home "+" or More → My Cats. Proved 2026-11-12 `0a2c03d`.
+- [Add a task](./add-task.md) — a custom daily task from the Tasks tab "+" menu, with reminders. Proved
+  2026-11-12 `0a2c03d`.
+- [Complete a task](./complete-task.md) — tick a task in the Tasks list and see it in History and Home.
+  Partial 2026-11-12 `0a2c03d`: calendar-mode completion not run there. The #163 completion time and day
+  rows passed 2026-11-18 `2d09243` (run `2026-11-18-114806-2ba7`, `feature=completion-time-day`, no
+  feature file yet).
 - [Whiskers](./whiskers.md) — the task assistant: on-device request, cloud consent sheet, decline and
-  accept, the Settings toggle, one capped cloud request. Not yet proved (written from source 2026-11-07).
+  accept, the Settings toggle, one capped cloud request. Partial 2026-11-12 `0a2c03d`: local request and
+  create flow pass. Cloud blocked 2026-11-30 `1996319`: server 401 `api-key-invalid` (app and auth valid).
 - [Reminder nudge](./reminder-nudge.md) — the "open the app" nudge notification (PR #100: one-hour floor,
-  horizon cut), read with `vp reminders`. Not yet proved (written from source 2026-11-07).
+  horizon cut), read with `vp reminders`. Partial 2026-11-12 `0a2c03d`: 60 requests, nudge 1; Reminders
+  off/on not run.
 - [Notification tap](./notification-tap.md) — tapping a delivered reminder opens that task's Edit sheet.
-  Not yet proved (written from source 2026-11-07).
+  Proved 2026-11-12 `0a2c03d`.
 - [Settings](./settings.md) — More → Settings and Support: display, Whiskers toggle, Rate App, Privacy,
-  Terms, Feedback links. Not yet proved (written from source 2026-11-07).
-- [History](./history.md) — completed tasks, search, per-task scope, empty states. Not yet proved
-  (written from source 2026-11-07).
+  Terms, Feedback links. Proved 2026-11-12 `0a2c03d`.
+- [History](./history.md) — completed tasks, search, per-task scope, empty states. Partial 2026-11-12
+  `0a2c03d`: the orange late icon was not reached.
 - [Cat photo](./cat-photo.md) — add, change and remove a cat's photo with the real system photo picker.
-  Not yet proved (written from source 2026-11-07).
+  Partial 2026-11-12 `0a2c03d`: pick and save pass; change, remove and viewer not run.
 
 Home order (PR #105): Routine Status comes first, then Today & Overdue, then Quick Actions. Recipes that
 look for a task under "Today & Overdue" or Routine Status must not assume the old order.

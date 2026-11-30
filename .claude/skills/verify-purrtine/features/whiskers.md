@@ -4,7 +4,7 @@ The Whiskers tab is a chat that completes, postpones or opens a task from a type
 on-device heuristic answers first. Only when it finds no match, and only after the user allowed it, the
 sentence goes to the cloud (Firebase function, then Groq). The first time a user opens the chat, a
 consent sheet asks for that permission; the answer can be changed later in More → Settings → Whiskers.
-Not yet proved (written from source 2026-11-07).
+Partial 2026-11-12 `0a2c03d` (local request and create flow pass); cloud blocked 2026-11-30 `1996319` (server 401 `api-key-invalid`). See `README.md`.
 
 ## Sub-features
 

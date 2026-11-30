@@ -4,7 +4,7 @@ More → Settings holds the app's preferences: reminder and notification setting
 view, theme, completed tasks), the Whiskers cloud toggle and caregivers. More → Support holds the legal and
 support links: Rate App (App Store review page, id 6761329008, always shown since PR #101), Give Feedback
 (mail), Privacy Policy and Terms of Service (web). The links open Safari, the App Store or Mail, outside
-the app. Not yet proved (written from source 2026-11-07).
+the app. Proved 2026-11-12 `0a2c03d`. See `README.md`.
 
 ## Sub-features
 
