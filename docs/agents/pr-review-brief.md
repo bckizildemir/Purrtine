@@ -14,13 +14,13 @@ Invoke the `code-review` skill and follow it exactly.
 - Fixed point: `origin/main`. Run `git fetch origin` first. Do the diff and log from the PR worktree
   (`git -C <worktree> diff origin/main...HEAD`), or from refs: `git diff origin/main...origin/<branch>`.
 - Spec: the linked issue (`gh issue view <N> -R bckizildemir/Purrtine --comments`) plus the PR body.
-- Standards sources: `CODING_STANDARDS.md`, `CLAUDE.md`, `.claude/rules/*.md`.
+- Standards sources: `CODING_STANDARDS.md`, `AGENTS.md`, `.claude/rules/*.md`.
 - The skill spawns two sub-agents. Pass `model: "sonnet"` to both.
 - Do not build or run tests. CI (`.github/workflows/ci.yml`) is the gate. Start the review while CI is still
   pending; the coordinator checks the CI result before the merge. The `ui-tests` job runs the UI
   tests in CI (one iOS runtime only) when the PR touches app code, UI tests, the Xcode project or
   the workflow; a docs-only PR skips it; the author runs locally only the UI tests they added or
-  changed (see "Local tests: only what changed" in CLAUDE.md), and the PR body lists them. Another agent may hold
+  changed (see "Local tests: only what changed" in AGENTS.md), and the PR body lists them. Another agent may hold
   the build lock.
 
 ## 2. Decide
@@ -28,11 +28,11 @@ Invoke the `code-review` skill and follow it exactly.
 A **critical** finding is one of these:
 - a wrong behaviour or regression a user can hit (data loss, a crash, a lost reminder, a wrong save),
 - a requirement in the issue that is missing or implemented wrong,
-- a broken binding repo rule from CLAUDE.md (for example a care-task save outside `CareTaskWriting`,
+- a broken binding repo rule from AGENTS.md (for example a care-task save outside `CareTaskWriting`,
   a direct `UNUserNotificationCenter.current()` outside `Utilities/`, an edit to schema V1,
   a user-facing string not in `Localizable.xcstrings` with en + tr),
 - a user-visible change whose PR has no `verify-purrtine` proof (see "Verify trial" in
-  CLAUDE.md). Ask the author for that proof.
+  AGENTS.md). Ask the author for that proof.
 
 Style smells, naming, and judgement calls are NOT critical.
 
