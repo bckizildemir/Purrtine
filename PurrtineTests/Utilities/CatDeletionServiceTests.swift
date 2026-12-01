@@ -226,8 +226,8 @@ struct CatDeletionServiceTests {
     }
 
     /// Between the failed save and the save that lands it, a "Remind me" for a task only that cat had
-    /// must not schedule a new snooze: the cascade has not run yet, so the writer cannot rely on the
-    /// task's own delete being staged (#173).
+    /// must not schedule a new snooze. The cascade is staged before the save, so the task's own delete
+    /// already shows in the main context and the writer's staged-delete check refuses it (#173).
     @Test(.bug("https://github.com/bckizildemir/Purrtine/issues/173", id: 173))
     func snoozingATaskOfAFailedCatDeleteIsRefused() async throws {
         let container = try TestModelContainerFactory.makeInMemoryContainer()

@@ -126,7 +126,10 @@ final class CareTaskWriter: CareTaskWriting {
             .contains { $0.persistentModelID == modelId }
         guard isDeleteStaged == false else { throw TaskActionError.taskNotFound }
         // A "Remind me" tapped late, such as on a notification left on the lock screen, can name a day
-        // that is already done; its Complete would be refused later (#173).
+        // that is already done; its Complete would be refused later (#173). The caller's task may predate
+        // another context's Complete (a lock-screen action), so read the store first, as `complete` does.
+        // Synchronous on purpose: no await before the snooze generation (#142).
+        try TaskActionService.refreshFromStore(task, in: taskContext)
         try TaskActionService.validateSnoozeOccurrence(of: task, occurrence: occurrence)
 
         let info = NotificationScheduleInfo(

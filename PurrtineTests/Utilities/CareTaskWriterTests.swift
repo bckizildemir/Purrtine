@@ -405,6 +405,31 @@ struct CareTaskWriterTests {
         #expect(spy.snoozedRequests.isEmpty)
     }
 
+    /// The assistant holds its task in the main context while a reminder's Complete finishes the day in
+    /// another one. The held task still looks open, so the check reads the store first, as `complete`
+    /// does; otherwise an old "postpone" card would carry the finished day (#173).
+    @Test(.bug("https://github.com/bckizildemir/Purrtine/issues/173", id: 173))
+    func snoozingATaskAnotherContextAlreadyFinishedIsRefused() async throws {
+        let (task, _) = makeTask(title: "Vet visit")
+        try await sut.save(task, in: context)
+        context.insert(Caregiver(name: "Primary", role: .primary))
+        try context.save()
+        let otherContext = ModelContext(container)
+        let otherTask = try #require(
+            try otherContext.fetch(FetchDescriptor<CareTask>()).first { $0.id == task.id }
+        )
+        try await CareTaskWriter(scheduler: NotificationSchedulerSpy())
+            .complete(otherTask, with: CareTaskCompletionInput(), in: otherContext)
+        // The held copy has not seen the other context's save.
+        #expect(task.status != .completed)
+
+        await #expect(throws: TaskActionError.occurrenceNotOpen) {
+            try await sut.snooze(task, minutes: 10)
+        }
+
+        #expect(spy.snoozedRequests.isEmpty)
+    }
+
     /// A postpone with no reminder behind it (Whiskers) postpones the occurrence open now.
     @Test
     func aSnoozeWithoutAnOccurrenceCarriesTheOpenOne() async throws {
