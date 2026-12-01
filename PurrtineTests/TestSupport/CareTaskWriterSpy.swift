@@ -18,6 +18,7 @@ final class CareTaskWriterSpy: CareTaskWriting {
     private(set) var snoozes: [(task: CareTask, minutes: Int)] = []
     private(set) var snoozeOccurrences: [Date?] = []
     private(set) var refreshedTaskIds: [[UUID]] = []
+    private(set) var cancelledSnoozeTaskIds: [[UUID]] = []
 
     func save(_ task: CareTask, in context: ModelContext) async throws {
         savedTasks.append(task)
@@ -44,6 +45,10 @@ final class CareTaskWriterSpy: CareTaskWriting {
     func snooze(_ task: CareTask, minutes: Int, occurrence: Date?) async throws {
         snoozes.append((task, minutes))
         snoozeOccurrences.append(occurrence)
+    }
+
+    func cancelSnoozes(forTaskIds taskIds: [UUID]) async {
+        cancelledSnoozeTaskIds.append(taskIds)
     }
 
     func refreshReminders(for taskIds: [UUID], in context: ModelContext) async throws {

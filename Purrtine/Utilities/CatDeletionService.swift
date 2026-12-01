@@ -70,8 +70,9 @@ struct CatDeletionService {
     /// Follows the `CareTaskWriting` failure contract, so `CatDeletionFailure` can sort what it throws:
     /// - A commit failure throws the commit error. The delete is **not** rolled back: it stays staged
     ///   in the shared context, the cat already reads as gone, and the next successful save commits
-    ///   it. No photo is deleted and no reminder is touched before `delete` returns; a watch does both
-    ///   once that later save lands the delete, whoever makes it (#25).
+    ///   it. No photo is deleted and no reminder is resynced before `delete` returns; a watch does both
+    ///   once that later save lands the delete, whoever makes it (#25). The snoozes of the tasks only
+    ///   this cat had are dropped at once (#173).
     /// - `CareTaskRemindersOutOfSyncError` means the delete committed and the photos are gone, but
     ///   the reminders of the cat's tasks could not be brought in line.
     /// - A `CancellationError` after the commit passes through unwrapped; the delete stands, and the
@@ -98,6 +99,9 @@ struct CatDeletionService {
             try saveContext(modelContext)
         } catch {
             Self.logger.error("Cat delete not committed, left staged: \(String(describing: error), privacy: .public)")
+            // The watch is armed before the await below, so a save that runs during it cannot slip past.
+            // The user asked for the cat's own tasks to go, so their snoozes go at once, as for a failed
+            // task delete (#173).
             if wasCommitted {
                 watchForStagedDelete(
                     of: catModelId,
@@ -105,6 +109,7 @@ struct CatDeletionService {
                     in: modelContext
                 )
             }
+            await taskWriter.cancelSnoozes(forTaskIds: deletedTaskIds)
             throw error
         }
 

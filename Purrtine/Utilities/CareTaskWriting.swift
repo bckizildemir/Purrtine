@@ -46,6 +46,11 @@ protocol CareTaskWriting {
     /// action (#141). `nil` means the occurrence open now.
     func snooze(_ task: CareTask, minutes: Int, occurrence: Date?) async throws
 
+    /// Drops the pending snoozes of `taskIds` at once, without touching the store. For a delete that
+    /// is staged but not committed, such as a cat delete whose save failed: the tasks only that cat
+    /// had are going, so a snooze for one must not fire (#173).
+    func cancelSnoozes(forTaskIds taskIds: [UUID]) async
+
     /// Resyncs the reminders after a change *outside* the tasks with `taskIds`, such as a cat rename
     /// or delete. The resync covers every task; `taskIds` names the ones a failure reports as stale,
     /// and an empty list resyncs nothing.

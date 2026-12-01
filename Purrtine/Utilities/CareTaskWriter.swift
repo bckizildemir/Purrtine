@@ -125,6 +125,9 @@ final class CareTaskWriter: CareTaskWriting {
         let isDeleteStaged = taskContext.container.mainContext.deletedModelsArray
             .contains { $0.persistentModelID == modelId }
         guard isDeleteStaged == false else { throw TaskActionError.taskNotFound }
+        // A "Remind me" tapped late, such as on a notification left on the lock screen, can name a day
+        // that is already done; its Complete would be refused later (#173).
+        try TaskActionService.validateSnoozeOccurrence(of: task, occurrence: occurrence)
 
         let info = NotificationScheduleInfo(
             snoozing: task,
@@ -134,6 +137,12 @@ final class CareTaskWriter: CareTaskWriting {
         try await scheduler.scheduleSnoozedNotification(for: info, delayMinutes: minutes)
         await scheduler.removeDeliveredCareTaskNotifications(forTaskId: info.taskId)
         await scheduler.syncBadgeCount()
+    }
+
+    func cancelSnoozes(forTaskIds taskIds: [UUID]) async {
+        for taskId in Set(taskIds) {
+            await scheduler.cancelSnoozedNotifications(forTaskId: taskId)
+        }
     }
 
     func refreshReminders(for taskIds: [UUID], in context: ModelContext) async throws {

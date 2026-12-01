@@ -130,6 +130,20 @@ enum TaskActionService {
         }
     }
 
+    /// Throws `occurrenceNotOpen` when a snooze for `occurrence` would postpone a day that is already
+    /// done. A day before the open one is done, and a finished task has no open day at all. A later day
+    /// stays allowed: a reminder for it can be delivered while an earlier day is still open. A snooze
+    /// that names no day means the open day, so it is refused for a finished task (#173).
+    static func validateSnoozeOccurrence(of task: CareTask, occurrence: Date?) throws {
+        if let occurrence {
+            guard let open = openOccurrence(of: task), Calendar.current.startOfDay(for: occurrence) >= open else {
+                throw TaskActionError.occurrenceNotOpen
+            }
+        } else if task.status == .completed {
+            throw TaskActionError.occurrenceNotOpen
+        }
+    }
+
     // MARK: - Helpers
 
     /// The one check every completion path shares, run before anything is recorded. A completion
