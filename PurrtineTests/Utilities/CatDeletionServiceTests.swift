@@ -197,6 +197,70 @@ struct CatDeletionServiceTests {
         await CatDeletionService.pendingFollowUp(in: context)?.value
     }
 
+    /// The user asked for the cat to go, so the snoozes of the tasks only it had go at once, even
+    /// if the commit failed: a 30-minute snooze must not fire for a task the user deleted. A task
+    /// shared with another cat survives, so its snoozes stay (#173).
+    @Test(.bug("https://github.com/bckizildemir/Purrtine/issues/173", id: 173))
+    func aFailedCatDeleteStillCancelsTheSnoozesOfTheTasksOnlyThatCatHad() async throws {
+        let container = try TestModelContainerFactory.makeInMemoryContainer()
+        let context = container.mainContext
+        let (cat, exclusiveTask) = try insertCatWithTask(in: context)
+        let remainingCat = Cat(name: "Luna")
+        let sharedTask = CareTask(title: "Clean bowls", category: .water)
+        sharedTask.assignedCats = [cat, remainingCat]
+        context.insert(remainingCat)
+        context.insert(sharedTask)
+        try context.save()
+        let spy = NotificationSchedulerSpy()
+        spy.observe(container)
+        let sut = failingService(scheduler: spy, deletePhoto: { _ in })
+
+        await #expect(throws: CommitFailure.self) {
+            try await sut.delete(cat, from: context)
+        }
+
+        #expect(spy.cancelledSnoozeTaskIds == [exclusiveTask.id])
+        // Lands the delete, so the watch it armed stops observing before the test ends.
+        try context.save()
+        await CatDeletionService.pendingFollowUp(in: context)?.value
+    }
+
+    /// Between the failed save and the save that lands it, a "Remind me" for a task only that cat had
+    /// must not schedule a new snooze. The cascade is staged before the save, so the task's own delete
+    /// already shows in the main context and the writer's staged-delete check refuses it (#173).
+    @Test(.bug("https://github.com/bckizildemir/Purrtine/issues/173", id: 173))
+    func snoozingATaskOfAFailedCatDeleteIsRefused() async throws {
+        let container = try TestModelContainerFactory.makeInMemoryContainer()
+        let context = container.mainContext
+        let (cat, task) = try insertCatWithTask(in: context)
+        let schedule = CareTaskSchedule(
+            scheduledDate: Date().addingTimeInterval(3_600),
+            frequency: .daily,
+            frequencyInterval: 1,
+            reminderMinutes: 15
+        )
+        schedule.task = task
+        task.schedules = [schedule]
+        try context.save()
+        let spy = NotificationSchedulerSpy()
+        spy.observe(container)
+        let writer = CareTaskWriter(scheduler: spy)
+        let sut = failingService(scheduler: spy, deletePhoto: { _ in })
+        _ = try? await sut.delete(cat, from: context)
+        let freshTask = try #require(
+            try ModelContext(container).fetch(FetchDescriptor<CareTask>()).first { $0.id == task.id }
+        )
+
+        await #expect(throws: TaskActionError.taskNotFound) {
+            try await writer.snooze(freshTask, minutes: 10)
+        }
+
+        #expect(spy.snoozedRequests.isEmpty)
+        // Lands the delete, so the watch it armed stops observing before the test ends.
+        try context.save()
+        await CatDeletionService.pendingFollowUp(in: context)?.value
+    }
+
     // MARK: - Landed deletes
 
     /// A failed delete stays staged, so some later save commits it. That save, whoever makes it, must

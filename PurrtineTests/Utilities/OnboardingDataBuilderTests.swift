@@ -491,6 +491,8 @@ private final class FirstSaveRecordingWriter: CareTaskWriting {
 
     func snooze(_ task: CareTask, minutes: Int, occurrence: Date?) async throws {}
 
+    func cancelSnoozes(forTaskIds taskIds: [UUID]) async {}
+
     func refreshReminders(for taskIds: [UUID], in context: ModelContext) async throws {}
 }
 

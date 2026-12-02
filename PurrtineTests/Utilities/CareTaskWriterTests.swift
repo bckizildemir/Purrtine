@@ -360,11 +360,74 @@ struct CareTaskWriterTests {
     func aSnoozeCarriesTheOccurrenceOfTheReminderItPostpones() async throws {
         let (task, _) = makeTask(title: "Feed Mochi")
         try await sut.save(task, in: context)
-        let occurrence = Date(timeIntervalSince1970: 1_800_000_000)
+        // A reminder carries its exact due date; the writer compares the day.
+        let occurrence = try #require(task.activeSchedule?.scheduledDate)
 
         try await sut.snooze(task, minutes: 10, occurrence: occurrence)
 
         #expect(spy.snoozedOccurrences == [occurrence])
+    }
+
+    /// "Remind me" tapped late, for example on a notification left on the lock screen, names a day
+    /// that is already done. It schedules nothing, so no snooze Complete is later refused (#173).
+    @Test(.bug("https://github.com/bckizildemir/Purrtine/issues/173", id: 173))
+    func snoozingAnOccurrenceThatIsAlreadyDoneIsRefused() async throws {
+        let (task, _) = makeTask(title: "Feed Mochi", frequency: .daily)
+        try await sut.save(task, in: context)
+        context.insert(Caregiver(name: "Primary", role: .primary))
+        let doneOccurrence = try #require(task.activeSchedule?.scheduledDate)
+        try await sut.complete(task, with: CareTaskCompletionInput(), in: context)
+        let removedBefore = spy.removedDeliveredTaskIds
+        let badgeSyncsBefore = spy.syncBadgeCallCount
+
+        await #expect(throws: TaskActionError.occurrenceNotOpen) {
+            try await sut.snooze(task, minutes: 10, occurrence: doneOccurrence)
+        }
+
+        #expect(spy.snoozedRequests.isEmpty)
+        #expect(spy.removedDeliveredTaskIds == removedBefore)
+        #expect(spy.syncBadgeCallCount == badgeSyncsBefore)
+    }
+
+    /// The assistant's "remind me" names no occurrence, so it means the one open now. A finished
+    /// one-time task has none, so there is nothing to postpone (#173).
+    @Test(.bug("https://github.com/bckizildemir/Purrtine/issues/173", id: 173))
+    func snoozingAFinishedOneTimeTaskWithoutAnOccurrenceIsRefused() async throws {
+        let (task, _) = makeTask(title: "Vet visit")
+        try await sut.save(task, in: context)
+        context.insert(Caregiver(name: "Primary", role: .primary))
+        try await sut.complete(task, with: CareTaskCompletionInput(), in: context)
+
+        await #expect(throws: TaskActionError.occurrenceNotOpen) {
+            try await sut.snooze(task, minutes: 10)
+        }
+
+        #expect(spy.snoozedRequests.isEmpty)
+    }
+
+    /// The assistant holds its task in the main context while a reminder's Complete finishes the day in
+    /// another one. The held task still looks open, so the check reads the store first, as `complete`
+    /// does; otherwise an old "postpone" card would carry the finished day (#173).
+    @Test(.bug("https://github.com/bckizildemir/Purrtine/issues/173", id: 173))
+    func snoozingATaskAnotherContextAlreadyFinishedIsRefused() async throws {
+        let (task, _) = makeTask(title: "Vet visit")
+        try await sut.save(task, in: context)
+        context.insert(Caregiver(name: "Primary", role: .primary))
+        try context.save()
+        let otherContext = ModelContext(container)
+        let otherTask = try #require(
+            try otherContext.fetch(FetchDescriptor<CareTask>()).first { $0.id == task.id }
+        )
+        try await CareTaskWriter(scheduler: NotificationSchedulerSpy())
+            .complete(otherTask, with: CareTaskCompletionInput(), in: otherContext)
+        // The held copy has not seen the other context's save.
+        #expect(task.status != .completed)
+
+        await #expect(throws: TaskActionError.occurrenceNotOpen) {
+            try await sut.snooze(task, minutes: 10)
+        }
+
+        #expect(spy.snoozedRequests.isEmpty)
     }
 
     /// A postpone with no reminder behind it (Whiskers) postpones the occurrence open now.
