@@ -446,3 +446,9 @@ jobs:
 
       - name: Audit production dependencies
         run: npm audit --omit=dev --audit-level=high
+
+      - name: Debug lint
+        run: |
+          swiftlint --version
+          swiftlint lint --config .swiftlint.yml --no-cache --verbose 2>&1 | tail -15
+          swiftlint lint --config .swiftlint.yml --no-cache --only-rule no_print Purrtine/Utilities/AgeUtils.swift 2>&1 | tail -5
