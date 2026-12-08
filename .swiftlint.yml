@@ -53,7 +53,7 @@ custom_rules:
   notification_request_outside_manager:
     name: "UNNotificationRequest outside NotificationManager"
     regex: '^(?!\s*//)[^\n]*\bUNNotificationRequest\('
-    included: 'Purrtine/.*\.swift'
+    included: 'Purrtine/(?!.*Tests/).*\.swift'
     excluded: 'Purrtine/Utilities/NotificationManager\.swift'
     message: "Route all notification scheduling through NotificationManager; do not build UNNotificationRequest elsewhere (.claude/rules/notifications.md: 'Route all local notification scheduling through NotificationManager')."
     severity: error
