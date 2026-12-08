@@ -49,6 +49,9 @@ jobs:
     outputs:
       ui: ${{ steps.filter.outputs.ui }}
       app: ${{ steps.filter.outputs.app }}
+      lint: ${{ steps.filter.outputs.lint }}
+      guard: ${{ steps.filter.outputs.guard }}
+      formal: ${{ steps.filter.outputs.formal }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -79,6 +82,9 @@ jobs:
           write() {
             echo "ui=$1" >> "$GITHUB_OUTPUT"
             echo "app=$2" >> "$GITHUB_OUTPUT"
+            echo "lint=$3" >> "$GITHUB_OUTPUT"
+            echo "guard=$4" >> "$GITHUB_OUTPUT"
+            echo "formal=$5" >> "$GITHUB_OUTPUT"
           }
           if [ "$EVENT" = "pull_request" ]; then
             range="$BASE_SHA...HEAD"
@@ -86,12 +92,12 @@ jobs:
             range="$BEFORE_SHA..HEAD"
           else
             echo "No diff base for a $EVENT event: everything runs."
-            write true true
+            write true true true true true
             exit 0
           fi
           if ! git diff --name-only "$range" > changed.txt; then
             echo "git diff $range failed: everything runs."
-            write true true
+            write true true true true true
             exit 0
           fi
           cat changed.txt
@@ -109,7 +115,28 @@ jobs:
             app=false
             echo "Only docs, agent files or Cloud Function files changed: build and unit tests skipped."
           fi
-          write "$ui" "$app"
+
+          # lint, guard, formal: the three guardrail jobs (Scripts/lint.sh, guard.sh, formal.sh). Each
+          # runs when its inputs or a workflow change.
+          if grep -qE '\.swift$|^\.swiftlint(-baseline)?\.(yml|json)$|^Scripts/lint\.sh$|^\.github/workflows/' changed.txt; then
+            lint=true
+          else
+            lint=false
+            echo "No Swift, SwiftLint config or workflow change: lint skipped."
+          fi
+          if grep -qE '\.xcstrings$|^Scripts/guard\.sh$|^\.github/workflows/' changed.txt; then
+            guard=true
+          else
+            guard=false
+            echo "No string catalog, guard script or workflow change: guard skipped."
+          fi
+          if grep -qE '\.(tla|cfg)$|^Scripts/formal\.sh$|^\.github/workflows/' changed.txt; then
+            formal=true
+          else
+            formal=false
+            echo "No TLA+ model, formal script or workflow change: formal skipped."
+          fi
+          write "$ui" "$app" "$lint" "$guard" "$formal"
 
   app:
     name: Build, unit tests, coverage, Release build
@@ -338,6 +365,53 @@ jobs:
             echo "::error title=UI tests::At least one UI-test shard did not pass ($RESULT). Open the failing shard's log."
             exit 1
           fi
+
+  # Guardrail jobs: the prose rules in AGENTS.md and .claude/rules/ as checks. All three run on
+  # Linux and need no Xcode. `lint` runs in the official SwiftLint image: custom_rules need SourceKit, which the plain runner lacks.
+  lint:
+    name: Lint (SwiftLint custom rules)
+    needs: changes
+    if: ${{ !cancelled() && !github.event.repository.private && (needs.changes.result != 'success' || needs.changes.outputs.lint == 'true') }}
+    runs-on: ubuntu-latest
+    # The official image has SourceKit; custom_rules are skipped without it (seen on the plain runner).
+    container:
+      image: ghcr.io/realm/swiftlint:0.65.1
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+
+      - name: Lint
+        run: Scripts/lint.sh
+
+  guard:
+    name: Guard (string catalog parity)
+    needs: changes
+    if: ${{ !cancelled() && !github.event.repository.private && (needs.changes.result != 'success' || needs.changes.outputs.guard == 'true') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Guard
+        run: Scripts/guard.sh
+
+  formal:
+    name: Formal (TLC models)
+    needs: changes
+    if: ${{ !cancelled() && !github.event.repository.private && (needs.changes.result != 'success' || needs.changes.outputs.formal == 'true') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Check every TLA+ model
+        run: Scripts/formal.sh
 
   functions:
     name: Cloud Function tests
