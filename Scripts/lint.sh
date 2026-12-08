@@ -29,5 +29,12 @@ if [ "${1:-}" = "--write-baseline" ]; then
   exit 0
 fi
 
-swiftlint lint --config .swiftlint.yml --quiet --no-cache --strict --baseline "$BASELINE"
+# A SwiftLint without SourceKit silently skips custom_rules and reports "ok" (seen on the plain Linux runner,
+# 09.12.2026). Treat that warning as a failure so lint can never pass by doing nothing.
+LOG="$(mktemp)"
+rc=0
+swiftlint lint --config .swiftlint.yml --quiet --no-cache --strict --baseline "$BASELINE" 2>"$LOG" || rc=$?
+cat "$LOG" >&2
+if grep -q "Skipping enabled rule" "$LOG"; then echo "lint: custom_rules were skipped (no SourceKit); not a pass" >&2; exit 2; fi
+[ "$rc" -eq 0 ] || exit "$rc"
 echo "lint: ok"
