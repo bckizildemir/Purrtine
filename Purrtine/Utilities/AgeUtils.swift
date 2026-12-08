@@ -62,3 +62,6 @@ nonisolated enum AgeUtils {
         return months
     }
 }
+
+// PLANT
+func plantedPrint() { print("planted") }

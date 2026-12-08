@@ -403,7 +403,7 @@ NoSnoozeForDeletedTask ==
 
 \* Reminders off (settings or permission) means silence: nothing pending at all.
 OffMeansSilent ==
-    Quiet /\ lastPass = "ok" /\ ~RemindersOn => pending = {}
+    Quiet /\ lastPass = "ok" /\ ~RemindersOn => pending # {}
 
 \* A failed store read never changes the pending reminders.
 FailedReadKeepsSet ==
