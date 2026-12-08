@@ -1,0 +1,84 @@
+# Purrtine SwiftLint config: guardrails for the prose rules in AGENTS.md and .claude/rules/*.md.
+#
+# Design: tolerant by construction. Only regex custom_rules run (no SourceKit-backed rule and no
+# `match_kinds`), so the lint job behaves the same on macOS and on the Linux runner. Comment lines
+# are skipped inside each regex instead.
+#
+# Baseline: existing violations are in .swiftlint-baseline.json (paths relative to the repo root;
+# see the header of Scripts/lint.sh). Never call `swiftlint` directly; use Scripts/lint.sh [--write-baseline].
+only_rules:
+  - custom_rules
+
+included:
+  - Purrtine
+  - PurrtineTests
+  - PurrtineUITests
+
+custom_rules:
+  no_print:
+    name: "No print()"
+    regex: '^(?!\s*//)[^\n]*(?<![\w.])print\('
+    message: "Do not use print(): surface actionable errors in the UI, keep logging secondary (.claude/rules/swift-conventions.md: 'Don't swallow user-impacting failures with print() alone')."
+    severity: error
+  no_foreground_color:
+    name: "No foregroundColor()"
+    regex: '^(?!\s*//)[^\n]*\.foregroundColor\('
+    message: "Prefer foregroundStyle() over foregroundColor() (.claude/rules/swift-conventions.md: 'Prefer foregroundStyle() over foregroundColor()')."
+    severity: error
+  no_navigation_view:
+    name: "No NavigationView"
+    regex: '^(?!\s*//)[^\n]*\bNavigationView\b'
+    message: "Use NavigationStack only, never NavigationView (.claude/rules/swift-conventions.md: 'NavigationStack only (never NavigationView)')."
+    severity: error
+  no_any_view:
+    name: "No AnyView"
+    regex: '^(?!\s*//)[^\n]*\bAnyView\b'
+    message: "Avoid AnyView unless genuinely necessary (.claude/rules/swift-conventions.md: 'Avoid AnyView and GeometryReader unless genuinely necessary')."
+    severity: error
+  no_geometry_reader:
+    name: "No GeometryReader"
+    regex: '^(?!\s*//)[^\n]*\bGeometryReader\b'
+    message: "Avoid GeometryReader unless genuinely necessary (.claude/rules/swift-conventions.md: 'Avoid AnyView and GeometryReader unless genuinely necessary')."
+    severity: error
+  no_string_format:
+    name: "No String(format:)"
+    regex: '^(?!\s*//)[^\n]*\bString\(format:'
+    message: "Never call String(format:) directly; use String Catalog generated symbols (.claude/rules/localization.md: 'Never call String(format:) or NSLocalizedString directly')."
+    severity: error
+  no_ns_localized_string:
+    name: "No NSLocalizedString"
+    regex: '^(?!\s*//)[^\n]*\bNSLocalizedString\b'
+    message: "Never call NSLocalizedString directly; use String Catalog generated symbols (.claude/rules/localization.md: 'Never call String(format:) or NSLocalizedString directly')."
+    severity: error
+  notification_request_outside_manager:
+    name: "UNNotificationRequest outside NotificationManager"
+    regex: '^(?!\s*//)[^\n]*\bUNNotificationRequest\('
+    included: 'Purrtine/.*\.swift'
+    excluded: 'Purrtine/Utilities/NotificationManager\.swift'
+    message: "Route all notification scheduling through NotificationManager; do not build UNNotificationRequest elsewhere (.claude/rules/notifications.md: 'Route all local notification scheduling through NotificationManager')."
+    severity: error
+  no_sleep_in_app:
+    name: "No arbitrary sleep"
+    regex: '^(?!\s*//)[^\n]*(?<![\w])(Task\.sleep|sleep)\('
+    message: "Avoid arbitrary sleeps; prefer confirmations, deterministic mocks or state-driven waits (.claude/rules/testing.md: 'Avoid arbitrary sleeps in async tests')."
+    severity: error
+  no_force_try:
+    name: "No force try"
+    regex: '^(?!\s*//)[^\n]*\btry!'
+    message: "No force try (.claude/rules/swift-conventions.md: 'Avoid force unwraps ... unless a crash is genuinely the intended behavior')."
+    severity: error
+  no_force_cast:
+    name: "No force cast"
+    regex: '^(?!\s*//)[^\n]*\bas!'
+    message: "No force cast as! (.claude/rules/swift-conventions.md: 'Avoid force unwraps ... unless a crash is genuinely the intended behavior')."
+    severity: error
+  no_dispatch_main:
+    name: "No DispatchQueue.main"
+    regex: '^(?!\s*//)[^\n]*\bDispatchQueue\.main\b'
+    message: "Use structured concurrency and @MainActor instead of DispatchQueue.main (.claude/rules/swift-conventions.md: 'Concurrency' rule)."
+    severity: error
+  no_observable_object:
+    name: "No ObservableObject"
+    regex: '^(?!\s*//)[^\n]*(?<![\w])(ObservableObject|StateObject|ObservedObject|EnvironmentObject)\b'
+    message: "Use @Observable; @StateObject/@ObservedObject/@EnvironmentObject/ObservableObject are legacy-interop only (.claude/rules/swift-conventions.md: State rule)."
+    severity: error
