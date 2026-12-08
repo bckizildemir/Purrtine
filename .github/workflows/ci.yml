@@ -367,7 +367,7 @@ jobs:
           fi
 
   # Guardrail jobs: the prose rules in AGENTS.md and .claude/rules/ as checks. All three run on
-  # Linux and need no Xcode. `lint` is regex-only (see .swiftlint.yml), so it needs no SourceKit.
+  # Linux and need no Xcode. `lint` runs in the official SwiftLint image: custom_rules need SourceKit, which the plain runner lacks.
   lint:
     name: Lint (SwiftLint custom rules)
     needs: changes

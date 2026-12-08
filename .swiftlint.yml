@@ -1,8 +1,8 @@
 # Purrtine SwiftLint config: guardrails for the prose rules in AGENTS.md and .claude/rules/*.md.
 #
-# Design: tolerant by construction. Only regex custom_rules run (no SourceKit-backed rule and no
-# `match_kinds`), so the lint job behaves the same on macOS and on the Linux runner. Comment lines
-# are skipped inside each regex instead.
+# Design: only regex custom_rules run (no `match_kinds`). They still need SourceKit, so CI runs lint in the
+# official SwiftLint container image; Scripts/lint.sh fails if SwiftLint reports it skipped custom_rules.
+# Comment lines are skipped inside each regex.
 #
 # Baseline: existing violations are in .swiftlint-baseline.json (paths relative to the repo root;
 # see the header of Scripts/lint.sh). Never call `swiftlint` directly; use Scripts/lint.sh [--write-baseline].
