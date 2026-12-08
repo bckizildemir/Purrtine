@@ -29,9 +29,13 @@ decisions, #131, are done). Done 1/7. Items (#125 and #127 depended on #124, now
 
 ## Last updated
 
-2026-11-30
+2026-12-09
 
 Last session:
+- 2026-12-09 (live, 09.12.2026): PR #208 (guardrails: SwiftLint rules, guard script, formal checks in CI) merged
+  2026-12-08. Proof PR #209 closed unmerged. The CI jobs `lint`, `guard` and `formal` are required checks on main
+  (ruleset `main-ci`). Open GitHub PRs: only Dependabot #207 (`actions/setup-node` 7.1.0 → 7.2.0). Not done yet
+  (see "Next step" 8): part B, the TLA+ wrapper checks in CI.
 - 2026-11-30: `AGENTS.md` is now the single rules file; `CLAUDE.md` is `@AGENTS.md` plus the Claude Code only
   lines (docs-only PR). Edit `AGENTS.md`, no copy step.
 - 2026-11-19: #194 (build 15 + STATUS) and #190 (GitHub Actions majors: checkout, cache, setup-node,
@@ -198,6 +202,10 @@ Last session:
    - Done 2026-11-18: "UI tests" is a required check; Dependabot security updates are on.
    - Major dependency upgrades: Firebase iOS SDK 11 → 13 (a planned task). The GitHub actions on Node 20 are done
      (#190, 2026-11-19). firebase-admin 13 → 14 in `functions` is done (#191, deployed 2026-11-19).
+
+8. Guardrails follow-ups after #208 (2026-12-09; start trigger: the owner picks one):
+   - Part B: raise the coverage floor (`MINIMUM_LINE_COVERAGE` 17.5 → ~24) and ratchet it.
+   - The TLA+ wrapper checks (`run.sh`, `check.sh` anchors, sync-commit) are not in CI; `formal` runs TLC only.
 
 ## Waits for the owner
 
