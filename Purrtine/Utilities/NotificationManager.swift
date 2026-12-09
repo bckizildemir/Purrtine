@@ -637,7 +637,7 @@ final class NotificationManager:
 
     /// `userInfo` key of the due date a reminder was made for (seconds since 1970), so its Complete
     /// action completes that occurrence and no other.
-    static let occurrenceDateKey = "occurrenceDate"
+    nonisolated static let occurrenceDateKey = "occurrenceDate"
 
     private func createNotificationContent(
         for info: NotificationScheduleInfo,
@@ -1020,49 +1020,89 @@ final class NotificationManager:
 }
 
 // MARK: - Notification Response Handling
-extension NotificationManager: @preconcurrency UNUserNotificationCenterDelegate {
-    func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification, withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
-        // Show notification even when app is in foreground
-        completionHandler(presentationOptions)
+private struct NotificationResponseSnapshot: Sendable {
+    let requestIdentifier: String
+    let taskId: UUID?
+    let occurrenceDate: Date?
+    let actionIdentifier: String
+    let isTestNotification: Bool
 
-        // Update badge count when notification is presented
-        _Concurrency.Task {
+    nonisolated init(response: UNNotificationResponse) {
+        let userInfo = response.notification.request.content.userInfo
+        requestIdentifier = response.notification.request.identifier
+        taskId = (userInfo["taskId"] as? String).flatMap(UUID.init(uuidString:))
+        occurrenceDate = (userInfo[NotificationManager.occurrenceDateKey] as? Double)
+            .map(Date.init(timeIntervalSince1970:))
+        actionIdentifier = response.actionIdentifier
+        isTestNotification = userInfo["testNotification"] as? Bool == true
+    }
+}
+
+extension NotificationManager: UNUserNotificationCenterDelegate {
+    nonisolated func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        willPresent notification: UNNotification,
+        withCompletionHandler completionHandler: @escaping @Sendable (UNNotificationPresentationOptions) -> Void
+    ) {
+        Task { @MainActor [weak self] in
+            guard let self else {
+                completionHandler([])
+                return
+            }
+
+            // The delegate callback may arrive off the main actor. Read actor-isolated state only
+            // after hopping, then complete the system callback from the same isolated context.
+            completionHandler(presentationOptions)
             await syncBadgeCount()
         }
     }
 
-    func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse, withCompletionHandler completionHandler: @escaping () -> Void) {
-        let userInfo = response.notification.request.content.userInfo
-
-        // Handle test notifications
-        if userInfo["testNotification"] as? Bool == true {
-            _Concurrency.Task {
-                await self.removeDeliveredNotification(
-                    withIdentifier: response.notification.request.identifier,
-                    syncBadgeAfterRemoval: true
-                )
+    nonisolated func userNotificationCenter(
+        _ center: UNUserNotificationCenter,
+        didReceive response: UNNotificationResponse,
+        withCompletionHandler completionHandler: @escaping @Sendable () -> Void
+    ) {
+        let snapshot = NotificationResponseSnapshot(response: response)
+        Task { @MainActor [weak self] in
+            guard let self else {
                 completionHandler()
+                return
             }
-            return
-        }
 
-        guard let taskIdString = userInfo["taskId"] as? String,
-              let taskId = UUID(uuidString: taskIdString) else {
+            await handleNotificationResponse(snapshot, completionHandler: completionHandler)
+        }
+    }
+
+    private func handleNotificationResponse(
+        _ snapshot: NotificationResponseSnapshot,
+        completionHandler: @escaping @Sendable () -> Void
+    ) async {
+        if snapshot.isTestNotification {
+            await removeDeliveredNotification(
+                withIdentifier: snapshot.requestIdentifier,
+                syncBadgeAfterRemoval: true
+            )
             completionHandler()
             return
         }
 
-        if let action = NotificationActionCommand(identifier: response.actionIdentifier) {
-            // Absent on a reminder scheduled before it was added; the action then acts on the open occurrence.
-            let occurrence = (userInfo[Self.occurrenceDateKey] as? Double).map(Date.init(timeIntervalSince1970:))
-            _Concurrency.Task {
-                _ = await self.actionCoordinator?.handle(action, taskId: taskId, occurrence: occurrence)
-                completionHandler()
-            }
+        guard let taskId = snapshot.taskId else {
+            completionHandler()
             return
         }
 
-        switch response.actionIdentifier {
+        if let action = NotificationActionCommand(identifier: snapshot.actionIdentifier) {
+            // Absent on a reminder scheduled before it was added; the action then acts on the open occurrence.
+            _ = await actionCoordinator?.handle(
+                action,
+                taskId: taskId,
+                occurrence: snapshot.occurrenceDate
+            )
+            completionHandler()
+            return
+        }
+
+        switch snapshot.actionIdentifier {
         case "RESCHEDULE_ACTION":
             NotificationCenter.default.post(
                 name: .rescheduleTask,
@@ -1072,15 +1112,13 @@ extension NotificationManager: @preconcurrency UNUserNotificationCenterDelegate 
             completionHandler()
 
         case "VIEW_ACTION", UNNotificationDefaultActionIdentifier:
-            _Concurrency.Task { @MainActor in
-                NavigationRouter.shared.handle(.tasks(taskId: taskId, filter: nil))
-                NotificationCenter.default.post(
-                    name: .taskNotificationTapped,
-                    object: nil,
-                    userInfo: ["taskId": taskId]
-                )
-                completionHandler()
-            }
+            NavigationRouter.shared.handle(.tasks(taskId: taskId, filter: nil))
+            NotificationCenter.default.post(
+                name: .taskNotificationTapped,
+                object: nil,
+                userInfo: ["taskId": taskId]
+            )
+            completionHandler()
 
         case "EMERGENCY_ACTION":
             NotificationCenter.default.post(
@@ -1091,7 +1129,7 @@ extension NotificationManager: @preconcurrency UNUserNotificationCenterDelegate 
             completionHandler()
 
         default:
-            debugLog("Unknown notification action: \(response.actionIdentifier)")
+            debugLog("Unknown notification action: \(snapshot.actionIdentifier)")
             completionHandler()
         }
     }
