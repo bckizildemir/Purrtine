@@ -1,14 +1,18 @@
 import SwiftUI
 import SwiftData
 import UserNotifications
+import OSLog
 
 @main
 struct PurrtineApp: App {
-    let modelContainer: ModelContainer
+    private static let logger = Logger(subsystem: "com.berkecankizildemir.CatCareCalendar", category: "Launch")
+
+    let modelContainer: ModelContainer?
     @AppStorage(SettingsPreferences.appearanceModeKey) private var appearanceModeRawValue = AppearanceMode.system.rawValue
-    private let notificationActionCoordinator: NotificationActionCoordinator
-    private let notificationResyncCoordinator: NotificationResyncCoordinator
+    private let notificationActionCoordinator: NotificationActionCoordinator?
+    private let notificationResyncCoordinator: NotificationResyncCoordinator?
     private let careTaskWriter: any CareTaskWriting
+    private let didFailToOpenStore: Bool
 
     init() {
         let configuration = AppLaunchConfiguration.current
@@ -17,6 +21,11 @@ struct PurrtineApp: App {
         let notificationManager = NotificationManager.shared
         let taskWriter = CareTaskWriter(scheduler: notificationManager)
         careTaskWriter = taskWriter
+
+        var openedContainer: ModelContainer?
+        var actionCoordinator: NotificationActionCoordinator?
+        var resyncCoordinator: NotificationResyncCoordinator?
+        var didFailToOpenStore = false
 
         // Initialize model container
         do {
@@ -50,16 +59,16 @@ struct PurrtineApp: App {
                 refusalNotice: refusalNotice
             )
 
-            modelContainer = container
-            notificationActionCoordinator = coordinator
+            openedContainer = container
+            actionCoordinator = coordinator
             notificationManager.actionCoordinator = coordinator
-            let resyncCoordinator = NotificationResyncCoordinator(
+            let coordinatorForResync = NotificationResyncCoordinator(
                 modelContainer: container,
                 notificationManager: notificationManager
             )
-            notificationResyncCoordinator = resyncCoordinator
-            notificationManager.onFullResyncRequested = { resyncCoordinator.scheduleResync() }
-            notificationManager.onFullResyncAwaited = { try await resyncCoordinator.resync() }
+            resyncCoordinator = coordinatorForResync
+            notificationManager.onFullResyncRequested = { coordinatorForResync.scheduleResync() }
+            notificationManager.onFullResyncAwaited = { try await coordinatorForResync.resync() }
 
             if configuration.isUnitTesting == false {
                 Task { @MainActor in
@@ -77,29 +86,44 @@ struct PurrtineApp: App {
                 }
             }
         } catch {
-            fatalError("Failed to initialize model container: \(error)")
+            didFailToOpenStore = true
+            Self.logger.error("Failed to initialize model container: \(String(describing: error), privacy: .public)")
         }
+
+        modelContainer = openedContainer
+        notificationActionCoordinator = actionCoordinator
+        notificationResyncCoordinator = resyncCoordinator
+        self.didFailToOpenStore = didFailToOpenStore
     }
 
     var body: some Scene {
         WindowGroup {
-            ContentView()
-                .preferredColorScheme(
-                    SettingsPreferences.resolvedAppearanceMode(from: appearanceModeRawValue).preferredColorScheme
-                )
-                .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
-                    // The unit-test host skips this, as it skips the launch-time permission check,
-                    // so a test run never schedules real reminders from the host app's store.
-                    guard AppLaunchConfiguration.current.isUnitTesting == false else { return }
-                    Task {
-                        await NotificationManager.shared.handleAppActivation()
+            if let modelContainer, didFailToOpenStore == false {
+                ContentView()
+                    .preferredColorScheme(
+                        SettingsPreferences.resolvedAppearanceMode(from: appearanceModeRawValue).preferredColorScheme
+                    )
+                    .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
+                        // The unit-test host skips this, as it skips the launch-time permission check,
+                        // so a test run never schedules real reminders from the host app's store.
+                        guard AppLaunchConfiguration.current.isUnitTesting == false else { return }
+                        Task {
+                            await NotificationManager.shared.handleAppActivation()
+                        }
                     }
-                }
+                    .modelContainer(modelContainer)
+            } else {
+                ContentUnavailableView(
+                    String(localized: .errorDataLoad),
+                    systemImage: "externaldrive.badge.exclamationmark",
+                    description: Text(String(localized: .errorGeneric))
+                )
+                .accessibilityIdentifier("store-recovery-view")
+            }
         }
         .environment(\.navigationRouter, NavigationRouter.shared)
         .environment(\.haptics, DefaultHapticsService())
         .environment(\.careTaskWriter, careTaskWriter)
-        .modelContainer(modelContainer)
     }
 
     #if DEBUG
