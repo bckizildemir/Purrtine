@@ -146,8 +146,6 @@ jobs:
     if: ${{ !cancelled() && !github.event.repository.private && (needs.changes.result != 'success' || needs.changes.outputs.app == 'true') }}
     runs-on: macos-26
     timeout-minutes: 60
-    env:
-      MINIMUM_LINE_COVERAGE: "17.5"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
@@ -195,11 +193,10 @@ jobs:
           python3 -I Scripts/ci_test_summary.py --self-test
           python3 -I Scripts/ci_test_summary.py --title "Unit tests" --coverage TestResults/Purrtine.xcresult
 
+      # The floor lives in Scripts/coverage-floor.txt. The script warns when coverage is 1+ point above it.
       - name: Enforce app coverage floor
         run: |
-          bash Scripts/check_coverage.sh \
-            TestResults/Purrtine.xcresult \
-            "${MINIMUM_LINE_COVERAGE}"
+          bash Scripts/check_coverage.sh TestResults/Purrtine.xcresult
 
       # The archive for TestFlight builds Release for a device. Debug-only code (#if DEBUG) that
       # Release code still calls compiles in the steps above and fails only here.
