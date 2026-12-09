@@ -207,8 +207,8 @@ Last session:
 8. Guardrails follow-ups after #208 (2026-12-09; start trigger: the owner picks one):
    - Part B done 2026-12-09 (#211 merged): floor 24.5 from `Scripts/coverage-floor.txt`, ratchet warning, `AGENTS.md` rule,
      `Scripts/test_check_coverage.sh`.
-   - PR open (#213): run `Scripts/test_check_coverage.sh` in the Linux `guard` job (the coverage scripts and the floor file
-     now trigger that job).
+   - Gap fix merged 2026-12-09 (#213): `Scripts/test_check_coverage.sh` runs in the Linux `guard` job (the coverage scripts and
+     the floor file trigger that job).
    - The TLA+ wrapper checks (`run.sh`, `check.sh` anchors, sync-commit) are not in CI; `formal` runs TLC only.
 
 ## Waits for the owner
