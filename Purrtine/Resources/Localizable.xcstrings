@@ -13588,40 +13588,6 @@
         }
       }
     },
-    "task.template.header_primary" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pick a ready-made template to create a task fast"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hazır şablonlardan birini seçerek hızlıca görev oluşturabilirsin"
-          }
-        }
-      }
-    },
-    "task.template.header_secondary" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Use the Add Custom Task button for specific routines"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Özel Görev ekle butonu ile spesifik görevler oluşturabilirsin"
-          }
-        }
-      }
-    },
     "task.unknownTask" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -14458,23 +14424,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Gecikmiş"
-          }
-        }
-      }
-    },
-    "tasks.filter.tile_hint" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Double tap to filter tasks"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Görevleri filtrelemek için çift dokun"
           }
         }
       }
