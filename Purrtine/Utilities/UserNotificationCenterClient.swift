@@ -9,8 +9,6 @@ protocol UserNotificationCenterClient: AnyObject {
     func authorizationStatus() async -> UNAuthorizationStatus
     func deliveredNotificationSnapshots() async -> [DeliveredNotificationSnapshot]
     func pendingNotificationRequests() async -> [UNNotificationRequest]
-    func removeAllDeliveredNotifications()
-    func removeAllPendingNotificationRequests()
     func removeDeliveredNotifications(withIdentifiers identifiers: [String])
     func removePendingNotificationRequests(withIdentifiers identifiers: [String])
     func requestAuthorization(options: UNAuthorizationOptions) async throws -> Bool
@@ -61,14 +59,6 @@ final class SystemUserNotificationCenterClient: UserNotificationCenterClient {
 
     func pendingNotificationRequests() async -> [UNNotificationRequest] {
         await center.pendingNotificationRequests()
-    }
-
-    func removeAllDeliveredNotifications() {
-        center.removeAllDeliveredNotifications()
-    }
-
-    func removeAllPendingNotificationRequests() {
-        center.removeAllPendingNotificationRequests()
     }
 
     func removeDeliveredNotifications(withIdentifiers identifiers: [String]) {
