@@ -196,7 +196,8 @@ Last session:
      public repo; the free plan runs about 5 macOS jobs at once, so a TriQ run may queue.
    - A test summary on the PR page (failed tests, slowest tests, coverage per target) from `xcresulttool`, plus
      `::error` annotations for failed tests; artifact `retention-days`.
-   - Raise the coverage floor (`MINIMUM_LINE_COVERAGE` 17.5, actual 24.48%) to ~24 and ratchet it.
+   - Done 2026-12-09 (#211): the coverage floor is 24.5 (actual 25.14%, live 09.12.2026), kept in `Scripts/coverage-floor.txt`;
+     `Scripts/check_coverage.sh` warns when coverage is 1+ point above it, and `AGENTS.md` holds the ratchet rule.
    - Move `npm audit` out of the required job (weekly schedule or warning only): a new advisory would block every PR.
    - Try a DerivedData cache (measure first).
    - Done 2026-11-18: "UI tests" is a required check; Dependabot security updates are on.
@@ -204,7 +205,10 @@ Last session:
      (#190, 2026-11-19). firebase-admin 13 → 14 in `functions` is done (#191, deployed 2026-11-19).
 
 8. Guardrails follow-ups after #208 (2026-12-09; start trigger: the owner picks one):
-   - Part B: raise the coverage floor (`MINIMUM_LINE_COVERAGE` 17.5 → ~24) and ratchet it.
+   - Part B done 2026-12-09 (#211 merged): floor 24.5 from `Scripts/coverage-floor.txt`, ratchet warning, `AGENTS.md` rule,
+     `Scripts/test_check_coverage.sh`.
+   - PR open (GAPS_PR): run `Scripts/test_check_coverage.sh` in the Linux `guard` job (the coverage scripts and the floor file
+     now trigger that job).
    - The TLA+ wrapper checks (`run.sh`, `check.sh` anchors, sync-commit) are not in CI; `formal` runs TLC only.
 
 ## Waits for the owner
