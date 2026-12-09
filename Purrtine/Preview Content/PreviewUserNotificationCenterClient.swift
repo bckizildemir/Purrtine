@@ -19,8 +19,6 @@ final class PreviewUserNotificationCenterClient: UserNotificationCenterClient {
         []
     }
 
-    func removeAllDeliveredNotifications() { }
-    func removeAllPendingNotificationRequests() { }
     func removeDeliveredNotifications(withIdentifiers identifiers: [String]) { }
     func removePendingNotificationRequests(withIdentifiers identifiers: [String]) { }
 

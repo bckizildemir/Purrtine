@@ -11,8 +11,6 @@ final class FakeUserNotificationCenterClient: UserNotificationCenterClient {
     var addedRequests: [UNNotificationRequest] = []
     var removedDeliveredIdentifiers: [[String]] = []
     var removedPendingIdentifiers: [[String]] = []
-    var removedAllDeliveredNotifications = false
-    var removedAllPendingNotifications = false
     var badgeCounts: [Int] = []
     var categories: [Set<UNNotificationCategory>] = []
     var requestAuthorizationResult = true
@@ -55,16 +53,6 @@ final class FakeUserNotificationCenterClient: UserNotificationCenterClient {
     func pendingNotificationRequests() async -> [UNNotificationRequest] {
         await pendingRequestsHandler?()
         return pendingRequests
-    }
-
-    func removeAllDeliveredNotifications() {
-        removedAllDeliveredNotifications = true
-        deliveredSnapshots = []
-    }
-
-    func removeAllPendingNotificationRequests() {
-        removedAllPendingNotifications = true
-        pendingRequests = []
     }
 
     func removeDeliveredNotifications(withIdentifiers identifiers: [String]) {
