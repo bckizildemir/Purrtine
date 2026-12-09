@@ -124,11 +124,11 @@ jobs:
             lint=false
             echo "No Swift, SwiftLint config or workflow change: lint skipped."
           fi
-          if grep -qE '\.xcstrings$|^Scripts/guard\.sh$|^\.github/workflows/' changed.txt; then
+          if grep -qE '\.xcstrings$|^Scripts/(guard\.sh|check_coverage\.sh|test_check_coverage\.sh|coverage-floor\.txt)$|^\.github/workflows/' changed.txt; then
             guard=true
           else
             guard=false
-            echo "No string catalog, guard script or workflow change: guard skipped."
+            echo "No string catalog, guard or coverage script, or workflow change: guard skipped."
           fi
           if grep -qE '\.(tla|cfg)$|^Scripts/formal\.sh$|^\.github/workflows/' changed.txt; then
             formal=true
@@ -392,6 +392,9 @@ jobs:
 
       - name: Guard
         run: Scripts/guard.sh
+
+      - name: Coverage script tests
+        run: bash Scripts/test_check_coverage.sh
 
   formal:
     name: Formal (TLC models)
