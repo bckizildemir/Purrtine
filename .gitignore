@@ -68,3 +68,6 @@ buildServer.json
 .codex/
 .vscode/
 GEMINI.md
+
+# Backups made by agent-skills/bin/sync-skills.sh
+.claude/skills/.trash/
