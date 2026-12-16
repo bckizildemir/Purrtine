@@ -235,66 +235,6 @@ struct TaskRow: View {
     }
 }
 
-// MARK: - CareTask Status Indicator
-struct CareTaskStatusIndicator: View {
-    let status: CareTaskStatus
-    
-    var body: some View {
-        Image(systemName: iconName)
-            .font(.caption)
-            .foregroundColor(color)
-            .frame(width: 16, height: 16)
-    }
-    
-    private var iconName: String {
-        switch status {
-        case .pending: return "clock"
-        case .inProgress: return "arrow.right.circle"
-        case .completed: return "checkmark.circle.fill"
-        case .overdue: return "exclamationmark.triangle.fill"
-        case .postponed: return "pause.circle"
-        case .cancelled: return "xmark.circle"
-        }
-    }
-    
-    private var color: Color {
-        switch status {
-        case .pending: return .gray
-        case .inProgress: return .blue
-        case .completed: return .green
-        case .overdue: return .red
-        case .postponed: return .orange
-        case .cancelled: return .gray
-        }
-    }
-}
-
-// MARK: - Supporting Components
-
-struct CareTaskPriorityBadge: View {
-    let priority: CareTaskPriority
-    
-    var body: some View {
-        Text(priority.displayName)
-            .font(.caption)
-            .fontWeight(.semibold)
-            .padding(.horizontal, 8)
-            .padding(.vertical, 4)
-            .background(colorForPriority(priority))
-            .foregroundColor(.white)
-            .cornerRadius(8)
-    }
-    
-    private func colorForPriority(_ priority: CareTaskPriority) -> Color {
-        switch priority {
-        case .low: return .gray
-        case .medium: return .blue
-        case .high: return .orange
-        case .urgent: return .red
-        }
-    }
-}
-
 // MARK: - Preview
 #if DEBUG
 #Preview("Task Rows") {

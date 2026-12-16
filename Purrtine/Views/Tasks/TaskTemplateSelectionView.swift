@@ -51,7 +51,6 @@ struct TaskTemplateSelectionView: View {
             ZStack {
                 ScrollView {
                     VStack(spacing: 20) {
-                        //headerSection
                         categoryFilterSection
                         
                         if searchText.isEmpty && selectedCategory == nil {
@@ -92,22 +91,6 @@ struct TaskTemplateSelectionView: View {
                     }
                 }
             }
-        }
-    }
-    
-    // MARK: - Header Section
-    @ViewBuilder
-    private var headerSection: some View {
-        VStack(spacing: 8) {
-            Text(.taskTemplateHeaderPrimary)
-                .font(.title3)
-                .foregroundStyle(.primary)
-                .multilineTextAlignment(.center)
-
-            Text(.taskTemplateHeaderSecondary)
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
         }
     }
     
