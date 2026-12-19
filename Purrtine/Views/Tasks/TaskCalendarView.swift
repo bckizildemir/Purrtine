@@ -189,25 +189,47 @@ struct TaskCalendarView: View {
     }
     
     // MARK: - Week View
+    /// The strip is wider than a phone screen, so it scrolls the selected day (today when the screen
+    /// opens, or after Today) into view: otherwise a day late in the week opens off screen.
     @ViewBuilder
     private func weekView(tasksByDate: [Date: [CareTask]]) -> some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            LazyHStack(spacing: 16) {
-                ForEach(weekDates, id: \.self) { date in
-                    CalendarWeekCell(
-                        date: date,
-                        tasksForDate: TaskCalendarDerivation.tasksForDate(date, in: tasksByDate, calendar: calendar),
-                        isSelected: calendar.isDate(date, inSameDayAs: selectedDate),
-                        isToday: calendar.isDateInToday(date)
-                    ) {
-                        withAnimation(.easeInOut(duration: 0.2)) {
-                            selectedDate = date
+        ScrollViewReader { proxy in
+            ScrollView(.horizontal, showsIndicators: false) {
+                // Seven cells, all laid out, so `scrollTo` always finds the selected one.
+                HStack(spacing: 16) {
+                    ForEach(weekDates, id: \.self) { date in
+                        CalendarWeekCell(
+                            date: date,
+                            tasksForDate: TaskCalendarDerivation.tasksForDate(date, in: tasksByDate, calendar: calendar),
+                            isSelected: calendar.isDate(date, inSameDayAs: selectedDate),
+                            isToday: calendar.isDateInToday(date)
+                        ) {
+                            withAnimation(.easeInOut(duration: 0.2)) {
+                                selectedDate = date
+                            }
                         }
                     }
                 }
+                .padding(.horizontal)
             }
-            .padding(.horizontal)
+            .onAppear {
+                scrollWeekStripToSelectedDay(with: proxy)
+            }
+            .onChange(of: selectedDate) { _, _ in
+                withAnimation(.easeInOut(duration: 0.3)) {
+                    scrollWeekStripToSelectedDay(with: proxy)
+                }
+            }
         }
+    }
+
+    private func scrollWeekStripToSelectedDay(with proxy: ScrollViewProxy) {
+        guard let target = TaskCalendarDerivation.weekStripScrollTarget(
+            for: selectedDate,
+            in: weekDates,
+            calendar: calendar
+        ) else { return }
+        proxy.scrollTo(target, anchor: .center)
     }
     
     // MARK: - Empty State View
@@ -355,16 +377,7 @@ struct TaskCalendarView: View {
     }
     
     private var weekDates: [Date] {
-        let startOfWeek = calendar.dateInterval(of: .weekOfYear, for: selectedDate)?.start ?? selectedDate
-        var dates: [Date] = []
-        
-        for i in 0..<7 {
-            if let date = calendar.date(byAdding: .day, value: i, to: startOfWeek) {
-                dates.append(date)
-            }
-        }
-        
-        return dates
+        TaskCalendarDerivation.weekDates(containing: selectedDate, calendar: calendar)
     }
     
     private var tasksForCurrentMonth: [CareTask] {
