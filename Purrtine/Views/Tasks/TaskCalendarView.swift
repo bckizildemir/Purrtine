@@ -354,10 +354,9 @@ struct TaskCalendarView: View {
         viewModel.handleCalendarCompletion(of: task, on: selectedDate)
     }
     
+    /// Asks first, like the list: the screen's confirmation alert does the delete.
     private func deleteTask(_ task: CareTask) {
-        withAnimation {
-            _ = viewModel.deleteCareTask(task)
-        }
+        viewModel.requestTaskDeletion(task)
     }
     
     // MARK: - Computed Properties

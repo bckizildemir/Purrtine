@@ -8,6 +8,19 @@ struct TaskCreationRequest: Identifiable {
     let template: CareTaskTemplate?
 }
 
+/// A delete that waits for the person to confirm it. The title is copied at request time: the alert's text
+/// is read again while it animates away, after the task may already be deleted, and reading a property of a
+/// deleted `@Model` traps.
+struct TaskDeletionRequest {
+    let task: CareTask
+    let title: String
+
+    init(task: CareTask) {
+        self.task = task
+        title = task.title
+    }
+}
+
 struct TaskCompletionRequest: Identifiable {
     let task: CareTask
     let completedForDate: Date?
@@ -88,6 +101,17 @@ final class TaskManagementViewModel {
     var isShowingActionFailure = false {
         didSet {
             if isShowingActionFailure == false { showNextPendingAlertAfterAlertCloses() }
+        }
+    }
+
+    /// The delete the list or the calendar asked to confirm. Kept after the alert closes, so the
+    /// alert's text does not change while it animates away.
+    private(set) var deletionRequest: TaskDeletionRequest?
+
+    /// Drives the delete confirmation alert for `deletionRequest`.
+    var isShowingDeleteConfirmation = false {
+        didSet {
+            if isShowingDeleteConfirmation == false { showNextPendingAlertAfterAlertCloses() }
         }
     }
 
@@ -350,7 +374,10 @@ final class TaskManagementViewModel {
     /// Shows one pending alert, the action failure first, when no sheet and no other alert is up.
     /// The rest stay pending until the shown alert closes.
     private func showNextPendingAlert() {
-        guard sheetsOnScreen.isEmpty, isShowingActionFailure == false, isShowingReminderWarning == false else {
+        guard sheetsOnScreen.isEmpty,
+              isShowingActionFailure == false,
+              isShowingReminderWarning == false,
+              isShowingDeleteConfirmation == false else {
             return
         }
         if pendingActionFailures.isEmpty == false {
@@ -378,6 +405,23 @@ final class TaskManagementViewModel {
     }
 
     @discardableResult
+    /// A delete from a task row (list or calendar). It asks first: deleting a task also deletes its
+    /// completion history, and nothing restores either.
+    func requestTaskDeletion(_ task: CareTask) {
+        deletionRequest = TaskDeletionRequest(task: task)
+        isShowingDeleteConfirmation = true
+    }
+
+    /// The alert's Delete button. Takes the request the alert showed, not `deletionRequest`, so the order
+    /// in which SwiftUI runs the button and clears the alert's binding cannot matter.
+    @discardableResult
+    func confirmTaskDeletion(_ request: TaskDeletionRequest) -> Task<Void, Never>? {
+        isShowingDeleteConfirmation = false
+        // Deleted elsewhere while the alert was up (an edit sheet, the assistant): nothing left to delete.
+        guard request.task.isDeleted == false, request.task.modelContext != nil else { return nil }
+        return deleteCareTask(request.task)
+    }
+
     func deleteCareTask(_ task: CareTask) -> Task<Void, Never> {
         Task { @MainActor in
             do {
