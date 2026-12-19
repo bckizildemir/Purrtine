@@ -408,6 +408,32 @@ struct TaskManagementViewModelTests {
     }
 
     @Test
+    func rowDeleteWaitsForConfirmationAndCancelDoesNotWrite() async throws {
+        let fixture = try makeCompletionFixture()
+        let spy = CareTaskWriterSpy()
+        let sut = TaskManagementViewModel(taskWriter: spy)
+        sut.configure(with: fixture.context, tasks: [fixture.task])
+        let id = fixture.task.id
+
+        sut.requestTaskDeletion(fixture.task)
+        #expect(sut.isShowingDeleteConfirmation)
+        #expect(spy.deletedTaskIds.isEmpty)
+
+        sut.isShowingDeleteConfirmation = false
+        #expect(spy.deletedTaskIds.isEmpty)
+        #expect(sut.groupedTasks.flatMap(\.tasks).map(\.id) == [id])
+
+        sut.requestTaskDeletion(fixture.task)
+        let request = try #require(sut.deletionRequest)
+        fixture.task.title = "Changed while the confirmation was shown"
+        #expect(request.title == "Feed")
+        let deletion = try #require(sut.confirmTaskDeletion(request))
+        await deletion.value
+        #expect(spy.deletedTaskIds == [id])
+        #expect(sut.groupedTasks.isEmpty)
+    }
+
+    @Test
     func awaitedDeletionHandsTheTaskToTheWriterAndDropsItFromTheList() async throws {
         let container = try TestModelContainerFactory.makeInMemoryContainer()
         let context = container.mainContext

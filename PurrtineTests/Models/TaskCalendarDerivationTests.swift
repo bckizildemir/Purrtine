@@ -118,6 +118,66 @@ struct TaskCalendarDerivationTests {
         #expect(tasksByDate[nextDay]?.map(\.id) == [task.id])
     }
 
+    @Test
+    func visibleMonthUsesCalendarAndTimeZoneInsteadOfA42DayGrid() throws {
+        var calendar = Calendar(identifier: .hebrew)
+        calendar.timeZone = try #require(TimeZone(identifier: "America/Los_Angeles"))
+        let day = try #require(Self.date(2024, 3, 10, calendar: Self.gregorianCalendar()))
+        let interval = try #require(calendar.dateInterval(of: .month, for: day))
+
+        let days = TaskCalendarDerivation.daysInMonth(containing: day, calendar: calendar)
+
+        #expect(days.first == interval.start)
+        #expect(days.contains(calendar.startOfDay(for: day)))
+        #expect(days.count == calendar.range(of: .day, in: .month, for: day)?.count)
+        #expect(days.allSatisfy { interval.start <= $0 && $0 < interval.end && calendar.startOfDay(for: $0) == $0 })
+    }
+
+    @Test
+    func dayDecorationsUseCategoryAndOpenFirstWithThreeDotCap() async throws {
+        let fixture = try makeFixture(frequency: .once, endDate: nil)
+        fixture.task.category = .medication
+        try await fixture.sut.complete(fixture.task, with: CareTaskCompletionInput(), in: fixture.context)
+        let day = Calendar.current.startOfDay(for: fixture.schedule.scheduledDate)
+        let otherDay = try #require(Calendar.current.date(byAdding: .day, value: 1, to: day))
+        let feed = CareTask(title: "Eat", category: .feeding)
+        let water = CareTask(title: "Drink", category: .water)
+        let play = CareTask(title: "Play", category: .exercise)
+        let twoOpen = TaskCalendarDerivation.dotStates(
+            for: [day, otherDay], in: [day: [fixture.task, feed, water]], calendar: .current
+        )
+        let threeOpen = TaskCalendarDerivation.dotStates(
+            for: [day], in: [day: [fixture.task, feed, water, play]], calendar: .current
+        )
+
+        #expect(twoOpen[day] == [
+            .init(category: .feeding, isCompleted: false),
+            .init(category: .water, isCompleted: false),
+            .init(category: .medication, isCompleted: true)
+        ])
+        #expect(twoOpen[otherDay] == nil)
+        #expect(threeOpen[day] == [
+            .init(category: .feeding, isCompleted: false),
+            .init(category: .water, isCompleted: false),
+            .init(category: .exercise, isCompleted: false)
+        ])
+    }
+
+    @Test
+    func decorationReloadsOnlyChangedAddedAndRemovedDays() {
+        let unchanged = Date(timeIntervalSince1970: 0)
+        let changed = Date(timeIntervalSince1970: 86_400)
+        let removed = Date(timeIntervalSince1970: 172_800)
+        let added = Date(timeIntervalSince1970: 259_200)
+        let pending = TaskCalendarDerivation.DotState(category: .water, isCompleted: false)
+        let completed = TaskCalendarDerivation.DotState(category: .water, isCompleted: true)
+        let previous = [unchanged: [pending], changed: [pending], removed: [pending]]
+        let next = [unchanged: [pending], changed: [completed], added: [pending]]
+
+        #expect(TaskCalendarDerivation.changedDecorationDays(from: previous, to: next) == [changed, removed, added])
+        #expect(TaskCalendarDerivation.changedDecorationDays(from: next, to: next).isEmpty)
+    }
+
     private func makeFixture(
         frequency: CareTaskFrequency,
         endDate: Date?

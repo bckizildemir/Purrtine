@@ -1,41 +1,67 @@
 import SwiftUI
-import SwiftData
 
 struct TaskCalendarView: View {
-    let tasks: [CareTask]
-    @Binding var selectedDate: Date
-    let viewModel: TaskManagementViewModel
-    
-    @State private var currentMonth: Date = Date()
-    @State private var showingWeekView: Bool = false
-    
-    // Calendar helpers
-    private let calendar = Calendar.current
+    @Environment(\.calendar) private var environmentCalendar
+    @Environment(\.locale) private var locale
+    @Environment(\.timeZone) private var timeZone
 
-    // Task grouping by date - includes both pending and completed tasks.
-    // Computed once per body render (below) and threaded into the grid/panel, instead of being
-    // recomputed inside every calendar cell and each panel access.
-    private var currentTasksByDate: [Date: [CareTask]] {
-        let relevantDates = showingWeekView ? weekDates : monthDates
-        return TaskCalendarDerivation.tasksByDate(from: tasks, in: relevantDates, calendar: calendar)
+    @State private var visibleMonth: Date?
+    @State private var todayRevision = 0
+
+    @Binding var selectedDate: Date
+    let tasks: [CareTask]
+    let viewModel: TaskManagementViewModel
+
+    init(tasks: [CareTask], selectedDate: Binding<Date>, viewModel: TaskManagementViewModel) {
+        self.tasks = tasks
+        self._selectedDate = selectedDate
+        self.viewModel = viewModel
     }
 
-    // Check if a task has been completed for a specific date
-    private func hasCompletionForDate(_ task: CareTask, date: Date) -> Bool {
-        TaskCalendarDerivation.hasCompletion(for: task, on: date, calendar: calendar)
+    private var calendar: Calendar {
+        var calendar = environmentCalendar
+        calendar.locale = locale
+        calendar.timeZone = timeZone
+        return calendar
     }
 
     var body: some View {
-        let tasksByDate = currentTasksByDate
-        return VStack(spacing: 0) {
-            calendarHeader
+        let calendar = calendar
+        let monthDays = TaskCalendarDerivation.daysInMonth(containing: visibleMonth ?? selectedDate, calendar: calendar)
+        let selectedDay = calendar.startOfDay(for: selectedDate)
+        // Keep the day panel meaningful while the user browses a month without selecting another day.
+        let days = monthDays.contains(selectedDay) ? monthDays : monthDays + [selectedDay]
+        let tasksByDate = TaskCalendarDerivation.tasksByDate(from: tasks, in: days, calendar: calendar)
+        let monthDots = TaskCalendarDerivation.dotStates(for: monthDays, in: tasksByDate, calendar: calendar)
 
-            if showingWeekView {
-                weekView(tasksByDate: tasksByDate)
-            } else {
-                monthView(tasksByDate: tasksByDate)
+        return VStack(spacing: 0) {
+            HStack {
+                Spacer()
+                Button {
+                    let today = calendar.startOfDay(for: Date())
+                    selectedDate = today
+                    visibleMonth = today
+                    todayRevision += 1
+                } label: {
+                    Text(.generalToday)
+                        .frame(minWidth: 44, minHeight: 44)
+                }
+                .buttonStyle(.bordered)
+                .tint(Theme.accent)
+                .accessibilityIdentifier("taskCalendar.todayButton")
             }
-            Spacer()
+            .padding(.horizontal)
+
+            TaskMonthCalendar(
+                selectedDate: $selectedDate,
+                visibleMonth: $visibleMonth,
+                calendar: calendar,
+                dots: monthDots,
+                todayRevision: todayRevision
+            )
+            .padding(.horizontal, 12)
+
+            Spacer(minLength: 0)
             Divider()
                 .background(Color(.systemFill))
                 .padding(.horizontal, 12)
@@ -47,169 +73,7 @@ struct TaskCalendarView: View {
             }
         }
     }
-    
-    // MARK: - Calendar Header
-    @ViewBuilder
-    private var calendarHeader: some View {
-        VStack(spacing: 16) {
-            HStack {
-                Button {
-                    withAnimation(.easeInOut(duration: 0.3)) {
-                        currentMonth = calendar.date(byAdding: .month, value: -1, to: currentMonth) ?? currentMonth
-                    }
-                } label: {
-                    Image(systemName: "chevron.left")
-                        .font(.title2)
-                        .foregroundColor(.blue)
-                        .padding(.horizontal)
-                }
-                
-                Spacer()
-                
-                VStack(spacing: 4) {
-                    Text(currentMonth.formatted(
-                        .verbatim("\(month: .wide) \(year: .defaultDigits)", locale: .current, timeZone: .current, calendar: calendar)
-                    ))
-                        .font(.title2)
-                        .fontWeight(.semibold)
-                        .foregroundStyle(.primary)
 
-                    Text(String(localized: .taskCalendarMonthTotal(Int32(tasksForCurrentMonth.count))))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-                
-                Spacer()
-                
-                Button {
-                    withAnimation(.easeInOut(duration: 0.3)) {
-                        currentMonth = calendar.date(byAdding: .month, value: 1, to: currentMonth) ?? currentMonth
-                    }
-                } label: {
-                    Image(systemName: "chevron.right")
-                        .font(.title2)
-                        .foregroundColor(.blue)
-                        .padding(.horizontal)
-                }
-            }
-            
-            HStack {
-                Button {
-                    withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
-                        showingWeekView = false
-                    }
-                } label: {
-                    Text(.taskCalendarTabMonth)
-                        .font(.subheadline)
-                        .fontWeight(.medium)
-                        .foregroundStyle(showingWeekView ? Color.secondary : Color.white)
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 8)
-                        .background(
-                            RoundedRectangle(cornerRadius: 20)
-                                .fill(showingWeekView ? Color.clear : Color.blue)
-                        )
-                }
-                
-                Button {
-                    withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
-                        showingWeekView = true
-                    }
-                } label: {
-                    Text(.taskCalendarTabWeek)
-                        .font(.subheadline)
-                        .fontWeight(.medium)
-                        .foregroundStyle(showingWeekView ? Color.white : Color.secondary)
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 8)
-                        .background(
-                            RoundedRectangle(cornerRadius: 20)
-                                .fill(showingWeekView ? Color.blue : Color.clear)
-                        )
-                }
-                
-                Spacer()
-                
-                Button {
-                    withAnimation(.easeInOut(duration: 0.3)) {
-                        currentMonth = Date()
-                        selectedDate = Date()
-                    }
-                } label: {
-                    Text(.generalToday)
-                        .font(.subheadline)
-                        .foregroundColor(.blue)
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 6)
-                        .background(
-                            RoundedRectangle(cornerRadius: 12)
-                                .stroke(Color.blue, lineWidth: 1)
-                        )
-                }
-            }
-        }
-        .padding()
-    }
-    
-    // MARK: - Month View
-    @ViewBuilder
-    private func monthView(tasksByDate: [Date: [CareTask]]) -> some View {
-        VStack(spacing: 0) {
-            // Days of week header
-            HStack {
-                ForEach(Array(calendar.veryShortWeekdaySymbols.enumerated()), id: \.offset) { _, weekday in
-                    Text(weekday)
-                        .font(.caption)
-                        .fontWeight(.medium)
-                        .foregroundColor(.gray)
-                        .frame(maxWidth: .infinity)
-                }
-            }
-            .padding(.horizontal)
-            .padding(.bottom, 8)
-
-            // Calendar grid
-            LazyVGrid(columns: Array(repeating: GridItem(.flexible()), count: 7), spacing: 8) {
-                ForEach(monthDates, id: \.self) { date in
-                    CalendarDayCell(
-                        date: date,
-                        tasksForDate: TaskCalendarDerivation.tasksForDate(date, in: tasksByDate, calendar: calendar),
-                        isSelected: calendar.isDate(date, inSameDayAs: selectedDate),
-                        isCurrentMonth: calendar.isDate(date, equalTo: currentMonth, toGranularity: .month),
-                        isToday: calendar.isDateInToday(date)
-                    ) {
-                        withAnimation(.easeInOut(duration: 0.2)) {
-                            selectedDate = date
-                        }
-                    }
-                }
-            }
-            .padding(.horizontal)
-        }
-    }
-    
-    // MARK: - Week View
-    @ViewBuilder
-    private func weekView(tasksByDate: [Date: [CareTask]]) -> some View {
-        ScrollView(.horizontal, showsIndicators: false) {
-            LazyHStack(spacing: 16) {
-                ForEach(weekDates, id: \.self) { date in
-                    CalendarWeekCell(
-                        date: date,
-                        tasksForDate: TaskCalendarDerivation.tasksForDate(date, in: tasksByDate, calendar: calendar),
-                        isSelected: calendar.isDate(date, inSameDayAs: selectedDate),
-                        isToday: calendar.isDateInToday(date)
-                    ) {
-                        withAnimation(.easeInOut(duration: 0.2)) {
-                            selectedDate = date
-                        }
-                    }
-                }
-            }
-            .padding(.horizontal)
-        }
-    }
-    
     // MARK: - Empty State View
     @ViewBuilder
     private var emptyStateView: some View {
@@ -217,7 +81,7 @@ struct TaskCalendarView: View {
             Image(systemName: "calendar.badge.plus")
                 .font(.system(size: 64))
                 .foregroundColor(.gray.opacity(0.6))
-            
+
             VStack(spacing: 8) {
                 Text(.tasksNoTasksFound)
                     .font(.title2)
@@ -236,14 +100,16 @@ struct TaskCalendarView: View {
         .background(Color(.secondarySystemBackground))
         .cornerRadius(16, corners: [.topLeft, .topRight])
     }
-    
+
     // MARK: - Selected Date Tasks
     @ViewBuilder
     private func selectedDateTasks(tasksByDate: [Date: [CareTask]]) -> some View {
         VStack(alignment: .leading, spacing: 16) {
             HStack {
                 VStack(alignment: .leading, spacing: 4) {
-                    Text(selectedDate.formatted(date: .complete, time: .omitted))
+                    Text(selectedDate.formatted(Date.FormatStyle(
+                        date: .complete, time: .omitted, locale: locale, calendar: calendar, timeZone: timeZone
+                    )))
                         .font(.headline)
                         .foregroundStyle(.primary)
 
@@ -261,7 +127,7 @@ struct TaskCalendarView: View {
             }
             .padding(.horizontal)
             .padding(.top)
-            
+
             if let tasksForDay = tasksByDate[calendar.startOfDay(for: selectedDate)], !tasksForDay.isEmpty {
                 selectedDateTasksList(for: tasksForDay)
                     .padding(.horizontal)
@@ -315,7 +181,18 @@ struct TaskCalendarView: View {
                 } onComplete: {
                     handleTaskCompletion(task)
                 } onDelete: {
-                    deleteTask(task)
+                    viewModel.requestTaskDeletion(task)
+                }
+                // Rows sit in a ScrollView here, where List's swipe actions are not always available.
+                .contextMenu {
+                    Button(role: .destructive) {
+                        viewModel.requestTaskDeletion(task)
+                    } label: {
+                        Label(String(localized: .tasksRowDelete), systemImage: "trash")
+                    }
+                }
+                .accessibilityAction(named: Text(.tasksRowDelete)) {
+                    viewModel.requestTaskDeletion(task)
                 }
                 .padding(.horizontal, 4)
             }
@@ -325,249 +202,13 @@ struct TaskCalendarView: View {
 
     // MARK: - Helper Methods
     private func handleTaskCompletion(_ task: CareTask) {
-        guard hasCompletionForDate(task, date: selectedDate) == false else { return }
+        guard !TaskCalendarDerivation.hasCompletion(for: task, on: selectedDate, calendar: calendar) else { return }
 
         // The row offers Complete only on a day the rules accept. A refusal here is a race (the state
         // changed since the row was drawn); the view model shows it before any sheet opens.
         viewModel.handleCalendarCompletion(of: task, on: selectedDate)
     }
-    
-    private func deleteTask(_ task: CareTask) {
-        withAnimation {
-            _ = viewModel.deleteCareTask(task)
-        }
-    }
-    
-    // MARK: - Computed Properties
-    private var monthDates: [Date] {
-        let startOfMonth = calendar.dateInterval(of: .month, for: currentMonth)?.start ?? currentMonth
-        let startOfCalendar = calendar.dateInterval(of: .weekOfYear, for: startOfMonth)?.start ?? startOfMonth
-        
-        var dates: [Date] = []
-        var date = startOfCalendar
-        
-        for _ in 0..<42 { // 6 weeks * 7 days
-            dates.append(date)
-            date = calendar.date(byAdding: .day, value: 1, to: date) ?? date
-        }
-        
-        return dates
-    }
-    
-    private var weekDates: [Date] {
-        let startOfWeek = calendar.dateInterval(of: .weekOfYear, for: selectedDate)?.start ?? selectedDate
-        var dates: [Date] = []
-        
-        for i in 0..<7 {
-            if let date = calendar.date(byAdding: .day, value: i, to: startOfWeek) {
-                dates.append(date)
-            }
-        }
-        
-        return dates
-    }
-    
-    private var tasksForCurrentMonth: [CareTask] {
-        let monthStart = calendar.dateInterval(of: .month, for: currentMonth)?.start ?? currentMonth
-        let monthEnd = calendar.dateInterval(of: .month, for: currentMonth)?.end ?? currentMonth
 
-        // Create a range of dates for the entire month
-        var monthDates: [Date] = []
-        var date = monthStart
-        while date < monthEnd {
-            monthDates.append(date)
-            date = calendar.date(byAdding: .day, value: 1, to: date) ?? date
-        }
-
-        // Find tasks that have occurrences in this month
-        var tasksInMonth: Set<CareTask> = []
-        let derivedTasksByDate = TaskCalendarDerivation.tasksByDate(from: tasks, in: monthDates, calendar: calendar)
-        for tasksForDate in derivedTasksByDate.values {
-            for task in tasksForDate {
-                tasksInMonth.insert(task)
-            }
-        }
-
-        return Array(tasksInMonth)
-    }
-}
-
-// MARK: - Calendar Day Cell
-struct CalendarDayCell: View {
-    let date: Date
-    let tasksForDate: (pending: [CareTask], completed: [CareTask])
-    let isSelected: Bool
-    let isCurrentMonth: Bool
-    let isToday: Bool
-    let onTap: () -> Void
-
-    var tasks: [CareTask] {
-        tasksForDate.pending + tasksForDate.completed
-    }
-    
-    private let calendar = Calendar.current
-    
-    var body: some View {
-        Button(action: onTap) {
-            VStack(spacing: 4) {
-                Text(verbatim: "\(calendar.component(.day, from: date))")
-                    .font(.subheadline)
-                    .fontWeight(isToday ? .bold : .medium)
-                    .foregroundColor(textColor)
-                
-                if !tasks.isEmpty {
-                    HStack(spacing: 2) {
-                        ForEach(Array(tasks.prefix(3).enumerated()), id: \.offset) { index, task in
-                            Circle()
-                                .fill(colorForTask(task))
-                                .frame(width: 4, height: 4)
-                        }
-                        
-                        if tasks.count > 3 {
-                            Text(verbatim: "+\(tasks.count - 3)")
-                                .font(.system(size: 8))
-                                .foregroundColor(.gray)
-                        }
-                    }
-                }
-            }
-            .frame(width: 40, height: 40)
-            .background(
-                RoundedRectangle(cornerRadius: 8)
-                    .fill(backgroundColor)
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 8)
-                            .stroke(isToday ? Color.blue : Color.clear, lineWidth: 2)
-                    )
-            )
-        }
-        .buttonStyle(.plain)
-    }
-    
-    private var textColor: Color {
-        if isSelected {
-            return .white
-        } else if isCurrentMonth {
-            return .primary
-        } else {
-            return .gray.opacity(0.5)
-        }
-    }
-    
-    private var backgroundColor: Color {
-        if isSelected {
-            return .blue
-        } else if isToday {
-            return .blue.opacity(0.2)
-        } else {
-            return .clear
-        }
-    }
-
-    private func colorForTask(_ task: CareTask) -> Color {
-        // Show completed tasks in gray
-        if tasksForDate.completed.contains(task) {
-            return .gray
-        }
-
-        switch task.priority {
-        case .urgent:
-            return .red
-        case .high:
-            return .orange
-        case .medium:
-            return .blue
-        case .low:
-            return .green
-        }
-    }
-}
-
-// MARK: - Calendar Week Cell
-struct CalendarWeekCell: View {
-    let date: Date
-    let tasksForDate: (pending: [CareTask], completed: [CareTask])
-    let isSelected: Bool
-    let isToday: Bool
-    let onTap: () -> Void
-
-    var tasks: [CareTask] {
-        tasksForDate.pending + tasksForDate.completed
-    }
-    
-    private let calendar = Calendar.current
-
-    var body: some View {
-        Button(action: onTap) {
-            VStack(spacing: 8) {
-                Text(date.formatted(
-                    .verbatim("\(weekday: .abbreviated)", locale: .current, timeZone: .current, calendar: calendar)
-                ))
-                    .font(.caption)
-                    .fontWeight(.medium)
-                    .foregroundColor(.gray)
-                
-                Text(verbatim: "\(calendar.component(.day, from: date))")
-                    .font(.title2)
-                    .fontWeight(isToday ? .bold : .semibold)
-                    .foregroundStyle(isSelected ? Color.white : Color.primary)
-                
-                VStack(spacing: 2) {
-                    ForEach(Array(tasks.prefix(2).enumerated()), id: \.offset) { index, task in
-                        RoundedRectangle(cornerRadius: 2)
-                            .fill(colorForTask(task))
-                            .frame(width: 30, height: 3)
-                    }
-                    
-                    if tasks.count > 2 {
-                        Text(verbatim: "+\(tasks.count - 2)")
-                            .font(.system(size: 10))
-                            .foregroundColor(.gray)
-                    }
-                }
-                .frame(height: 20)
-            }
-            .padding(.vertical, 12)
-            .padding(.horizontal, 16)
-            .background(
-                RoundedRectangle(cornerRadius: 12)
-                    .fill(backgroundColor)
-                    .overlay(
-                        RoundedRectangle(cornerRadius: 12)
-                            .stroke(isToday ? Color.blue : Color.clear, lineWidth: 2)
-                    )
-            )
-        }
-        .buttonStyle(.plain)
-    }
-    
-    private var backgroundColor: Color {
-        if isSelected {
-            return .blue.opacity(0.8)
-        } else if isToday {
-            return .blue.opacity(0.2)
-        } else {
-            return Color(.systemFill)
-        }
-    }
-
-    private func colorForTask(_ task: CareTask) -> Color {
-        // Show completed tasks in gray
-        if tasksForDate.completed.contains(task) {
-            return .gray
-        }
-
-        switch task.priority {
-        case .urgent:
-            return .red
-        case .high:
-            return .orange
-        case .medium:
-            return .blue
-        case .low:
-            return .green
-        }
-    }
 }
 
 // MARK: - Corner Radius Extension
@@ -600,5 +241,5 @@ nonisolated struct RoundedCorner: Shape {
             viewModel: TaskManagementViewModel()
         )
     }
-} 
+}
 #endif

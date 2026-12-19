@@ -546,6 +546,15 @@ final class CriticalFlowsUITests: XCTestCase {
         }
         deleteButton.tap()
 
+        let confirmation = app.alerts["Delete Task"]
+        XCTAssertTrue(confirmation.waitForExistence(timeout: uiTimeout))
+        confirmation.buttons["Cancel"].tap()
+        XCTAssertTrue(updatedRow.waitForExistence(timeout: uiTimeout))
+
+        performGesture(on: updatedRow, revealing: deleteButton) { updatedRow.swipeLeft() }
+        deleteButton.tap()
+        XCTAssertTrue(confirmation.waitForExistence(timeout: uiTimeout))
+        confirmation.buttons["Delete"].tap()
         XCTAssertFalse(updatedRow.waitForExistence(timeout: 2))
     }
 

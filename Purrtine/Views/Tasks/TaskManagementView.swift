@@ -128,6 +128,19 @@ struct TaskManagementView: View {
     .alert(String(localized: .errorReminderSchedule), isPresented: $viewModel.isShowingReminderWarning) {
       Button(String(localized: .actionOk)) {}
     }
+    // A delete from a row in the list or the calendar asks first: it also deletes the task's history.
+    .alert(
+      String(localized: .tasksDeleteConfirmationTitle),
+      isPresented: $viewModel.isShowingDeleteConfirmation,
+      presenting: viewModel.deletionRequest
+    ) { request in
+      Button(String(localized: .actionCancel), role: .cancel) {}
+      Button(String(localized: .actionDelete), role: .destructive) {
+        viewModel.confirmTaskDeletion(request)
+      }
+    } message: { request in
+      Text(.tasksDeleteConfirmationMessage(request.title))
+    }
     // A one-tap complete or a delete from the list or the calendar that did not save.
     .alert(
       viewModel.actionFailure?.title ?? "",
@@ -286,7 +299,7 @@ struct TaskManagementView: View {
             } onComplete: {
               handleTaskCompletion(task)
             } onDelete: {
-              viewModel.deleteCareTask(task)
+              viewModel.requestTaskDeletion(task)
             }
             .listRowSeparator(.hidden)
             .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))

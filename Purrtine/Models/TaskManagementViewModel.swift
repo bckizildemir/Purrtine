@@ -8,6 +8,17 @@ struct TaskCreationRequest: Identifiable {
     let template: CareTaskTemplate?
 }
 
+/// A delete awaiting confirmation. The alert keeps a title snapshot after the task is deleted.
+struct TaskDeletionRequest {
+    let task: CareTask
+    let title: String
+
+    init(task: CareTask) {
+        self.task = task
+        title = task.title
+    }
+}
+
 struct TaskCompletionRequest: Identifiable {
     let task: CareTask
     let completedForDate: Date?
@@ -88,6 +99,14 @@ final class TaskManagementViewModel {
     var isShowingActionFailure = false {
         didSet {
             if isShowingActionFailure == false { showNextPendingAlertAfterAlertCloses() }
+        }
+    }
+
+    /// Shared by task-row actions in the list and calendar.
+    private(set) var deletionRequest: TaskDeletionRequest?
+    var isShowingDeleteConfirmation = false {
+        didSet {
+            if !isShowingDeleteConfirmation { showNextPendingAlertAfterAlertCloses() }
         }
     }
 
@@ -350,7 +369,8 @@ final class TaskManagementViewModel {
     /// Shows one pending alert, the action failure first, when no sheet and no other alert is up.
     /// The rest stay pending until the shown alert closes.
     private func showNextPendingAlert() {
-        guard sheetsOnScreen.isEmpty, isShowingActionFailure == false, isShowingReminderWarning == false else {
+        guard sheetsOnScreen.isEmpty, !isShowingActionFailure, !isShowingReminderWarning,
+              !isShowingDeleteConfirmation else {
             return
         }
         if pendingActionFailures.isEmpty == false {
@@ -375,6 +395,18 @@ final class TaskManagementViewModel {
     ) {
         let reason = error.underlyingError.localizedDescription
         logger.error("\(action.rawValue) '\(task.title)' but could not update its reminders: \(reason)")
+    }
+
+    func requestTaskDeletion(_ task: CareTask) {
+        deletionRequest = TaskDeletionRequest(task: task)
+        isShowingDeleteConfirmation = true
+    }
+
+    @discardableResult
+    func confirmTaskDeletion(_ request: TaskDeletionRequest) -> Task<Void, Never>? {
+        isShowingDeleteConfirmation = false
+        guard !request.task.isDeleted, request.task.modelContext != nil else { return nil }
+        return deleteCareTask(request.task)
     }
 
     @discardableResult

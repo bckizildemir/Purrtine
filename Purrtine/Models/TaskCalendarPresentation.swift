@@ -1,6 +1,49 @@
 import Foundation
 
 enum TaskCalendarDerivation {
+    struct DotState: Equatable {
+        let category: CareTaskCategory
+        let isCompleted: Bool
+    }
+
+    static func daysInMonth(containing date: Date, calendar: Calendar) -> [Date] {
+        guard let month = calendar.dateInterval(of: .month, for: date) else { return [] }
+        var day = calendar.startOfDay(for: month.start)
+        var result: [Date] = []
+        while day < month.end {
+            result.append(day)
+            guard let next = calendar.date(byAdding: .day, value: 1, to: day), next > day else { break }
+            day = calendar.startOfDay(for: next)
+        }
+        return result
+    }
+
+    static func dotStates(
+        for days: [Date],
+        in tasksByDate: [Date: [CareTask]],
+        calendar: Calendar
+    ) -> [Date: [DotState]] {
+        var dots: [Date: [DotState]] = [:]
+        for day in days {
+            let tasks = tasksForDate(day, in: tasksByDate, calendar: calendar)
+            let open = tasks.pending.prefix(3).map { DotState(category: $0.category, isCompleted: false) }
+            let done = tasks.completed.prefix(3 - open.count).map {
+                DotState(category: $0.category, isCompleted: true)
+            }
+            if !open.isEmpty || !done.isEmpty {
+                dots[calendar.startOfDay(for: day)] = open + done
+            }
+        }
+        return dots
+    }
+
+    static func changedDecorationDays(
+        from previous: [Date: [DotState]],
+        to updated: [Date: [DotState]]
+    ) -> [Date] {
+        Set(previous.keys).union(updated.keys).filter { previous[$0] != updated[$0] }.sorted()
+    }
+
     static func tasksByDate(
         from tasks: [CareTask],
         in dateRange: [Date],
