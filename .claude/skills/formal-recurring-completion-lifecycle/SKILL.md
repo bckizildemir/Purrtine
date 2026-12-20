@@ -119,8 +119,7 @@ refused rather than mapped to the open one, which would break `CompletesTheOccur
 
 `run.sh` lists the exact anchor lines per file.
 
-**Sync commit:** `68d73b1` (origin/main, 2026-11-30; #163 refusals read into `Valid` from code, TLC not re-run, see below). Before you trust a result, run
-`git log --oneline 68d73b1..HEAD -- Purrtine/Utilities/TaskActionService.swift Purrtine/Models/CareTask.swift Purrtine/Utilities/CareTaskWriter.swift Purrtine/Utilities/NotificationActionCoordinator.swift Purrtine/Views/Tasks/TaskCalendarView.swift Purrtine/Models/TaskCalendarPresentation.swift Purrtine/Models/TaskFormPersistence.swift Purrtine/Models/TaskManagementViewModel.swift Purrtine/Models/TaskAssistantViewModel.swift Purrtine/Utilities/TaskAssistantInterpreter.swift Purrtine/Utilities/CatDeletionService.swift Purrtine/Utilities/NotificationManager.swift`.
+Sync commit: `dda07c54442678a08054791f79885bef3b8506b7` (2026-12-20; re-read #205 against the model: it adds `validateSnoozeOccurrence` and a store refresh to `CareTaskWriter.snooze`, and cancels the snoozes of a failed cat delete's tasks; snooze and a failed staged delete are left out of this model (Bounds), so the model still describes the code. TLC re-run on 2026-12-20: GATE PASS. Previous sync `68d73b1`, 2026-11-30). The list of files is `covered.txt`; `Scripts/formal-skills.sh` fails as STALE when one changed after the sync commit.
 Any commit listed may have changed what the model describes, even when the anchors still match. Move the
 sync commit forward only after you re-read those changes and confirm the model still describes them.
 
