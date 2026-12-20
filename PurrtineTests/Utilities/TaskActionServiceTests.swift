@@ -598,6 +598,48 @@ struct TaskActionServiceTests {
     }
 
     @Test
+    func completionInFreshContextCreditsSoleSurvivorAfterAssignedCaregiverDeletion() throws {
+        let container: ModelContainer
+        let taskID: UUID
+        let survivorID: UUID
+        do {
+            let fixture = try makeFixture(frequency: .once, endDate: nil)
+            let assigned = try #require(fixture.caregiver)
+            let survivor = Caregiver(name: "Surviving Caregiver", role: .member)
+            fixture.context.insert(survivor)
+            fixture.task.assignedCaregiver = assigned
+            try fixture.context.save()
+
+            fixture.context.delete(assigned)
+            try fixture.context.save()
+            container = fixture.container
+            taskID = fixture.task.id
+            survivorID = survivor.id
+        }
+
+        let context = ModelContext(container)
+        let fetchedTask = try TaskActionService.fetchTask(taskID, in: context)
+        let task = try #require(fetchedTask)
+        let scheduledDate = try #require(task.activeSchedule?.scheduledDate)
+        try TaskActionService.recordCompletion(
+            of: task,
+            with: CareTaskCompletionInput(),
+            in: context,
+            now: scheduledDate
+        )
+        try context.save()
+
+        let storeContext = ModelContext(container)
+        let completions = try storeContext.fetch(FetchDescriptor<CareTaskCompletion>())
+        #expect(completions.count == 1)
+        let completion = try #require(completions.first)
+        #expect(completion.task?.id == taskID)
+        #expect(completion.caregiver?.id == survivorID)
+        let caregivers = try storeContext.fetch(FetchDescriptor<Caregiver>())
+        #expect(caregivers.map(\.id) == [survivorID])
+    }
+
+    @Test
     func completionRejectsDeletedExplicitCaregiverEvenWithLiveAssignment() throws {
         let fixture = try makeFixture(frequency: .daily, endDate: nil)
         let selected = Caregiver(name: "Selected Caregiver", role: .member)
@@ -649,6 +691,7 @@ struct TaskActionServiceTests {
             }
         }
 
+        #expect(!fixture.context.hasChanges)
         #expect(fixture.task.completions.isEmpty)
         #expect(try fixture.context.fetchCount(FetchDescriptor<CareTaskCompletion>()) == 0)
         #expect(fixture.task.schedules.map(\.id) == [scheduleID])
