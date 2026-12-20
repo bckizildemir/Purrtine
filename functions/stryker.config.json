@@ -1,0 +1,12 @@
+{
+  "$schema": "./node_modules/@stryker-mutator/core/schema/stryker-schema.json",
+  "_comment": "Mutation test of the Whiskers cloud proxy (npm run test:mutation). A mutant that survives is a change to the proxy no test notices. The 45 survivors at 90.80 are log and error message text, optional chaining after a guard, and checks a later Set lookup repeats. Raise thresholds.break when the score rises; never lower it without the owner's yes.",
+  "testRunner": "command",
+  "commandRunner": { "command": "node --test" },
+  "mutate": ["taskInterpreterProxy.js"],
+  "coverageAnalysis": "off",
+  "concurrency": 4,
+  "timeoutMS": 20000,
+  "thresholds": { "high": 95, "low": 90, "break": 90 },
+  "reporters": ["clear-text", "progress"]
+}
