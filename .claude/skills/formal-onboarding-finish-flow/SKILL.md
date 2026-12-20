@@ -72,7 +72,7 @@ the text `run.sh` greps for.
 
 ## Coverage record
 
-Sync commit: the #140 fix (on top of `922b1cb`, 2026-11-14). Covered code:
+Sync commit: `dda07c54442678a08054791f79885bef3b8506b7` (2026-12-20; re-read #155, #156 and #205 against the model: `PurrtineApp.init` now passes a completion refusal notice to `NotificationActionCoordinator`, and `CareTaskWriting` gained `snooze(_:minutes:occurrence:)` and `cancelSnoozes`; `completeIfStoreHoldsCat` still runs once per launch before the UI and `save` still commits first, so the model still describes the code; first sync: the #140 fix, 2026-11-14). The list of files is `covered.txt`. Covered code:
 
 - `Purrtine/Models/OnboardingTaskSetupModel.swift`: `finish()`, `retry()`, `continueWithoutSaving()`,
   `saveCatAndTasks()` (catch order), `isFinishing`, `isShowingSaveFailure`, `reminderPrompt`.
@@ -92,7 +92,7 @@ Sync commit: the #140 fix (on top of `922b1cb`, 2026-11-14). Covered code:
 - `Purrtine/Utilities/NavigationRouter.swift` `handle(_:)` (`.onboarding` route resets the router only).
 - `Purrtine/Views/Settings/SettingsDebugViews.swift`: `resetOnboarding()` (DEBUG only).
 
-**Is my change covered?** `git diff 922b1cb -- <the files above>`. If it touches them, re-read the
+**Is my change covered?** `Scripts/formal-skills.sh onboarding` fails as STALE when a file in `covered.txt` changed after the sync commit. If it touches them, re-read the
 changed code against the action comments in `OnboardingFinish.tla`, run the check, and compare
 with the expected result. Move the sync commit forward (here and in `charts/`) only after you have
 confirmed that the model still describes the code at the new commit.

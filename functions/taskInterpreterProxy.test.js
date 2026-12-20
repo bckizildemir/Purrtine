@@ -337,3 +337,281 @@ test("a non-gpt-oss model gets no reasoning_effort field", async () => {
     }),
   });
 });
+
+// The model's answer is untrusted input. Each test below pins one way the proxy refuses or narrows it
+// (found as surviving mutants in a Stryker run, 2026-12-20).
+function interpretWith(content, tasks = [feedLuna, feedMochi]) {
+  return interpretTaskAssistantRequest({
+    ...baseOptions,
+    data: { text: "I fed the cats", tasks },
+    fetchImpl: successFetch(typeof content === "string" ? content : JSON.stringify(content)),
+  });
+}
+
+test("a match value outside confirmed, clarify and none is refused, not read as confirmed", async () => {
+  await assert.rejects(
+    () => interpretWith({ match: "probably", command: "complete", taskId: "task-luna" }),
+    (error) => error.code === "data-loss" && error.details.reason === "invalid-shape"
+  );
+});
+
+test("a command outside complete, postpone and open is refused for a confirmed match", async () => {
+  await assert.rejects(
+    () => interpretWith({ match: "confirmed", command: "delete", taskId: "task-luna" }),
+    (error) => error.code === "data-loss" && /invalid command/.test(error.message)
+  );
+});
+
+test("a JSON answer that is not an object is refused as an invalid shape", async () => {
+  for (const content of ["42", "null", "\"confirmed\""]) {
+    await assert.rejects(
+      () => interpretWith(content),
+      (error) => error.code === "data-loss" && /not a JSON object/.test(error.message),
+      content
+    );
+  }
+});
+
+test("a none answer from the model is passed on as none, with no other field", async () => {
+  assert.deepEqual(await interpretWith({ match: "none", command: "complete", taskId: "task-luna" }), { match: "none" });
+});
+
+test("a clarify answer drops repeated candidate ids before it counts them", async () => {
+  assert.deepEqual(
+    await interpretWith({ match: "clarify", command: "complete", candidateTaskIds: ["task-luna", "task-luna"] }),
+    { match: "none" }
+  );
+  assert.deepEqual(
+    await interpretWith({ match: "clarify", command: "open", candidateTaskIds: ["task-mochi", "task-luna", "task-mochi"] }),
+    { match: "clarify", command: "open", candidateTaskIds: ["task-mochi", "task-luna"] }
+  );
+});
+
+test("candidate and cat ids that are not lists are read as empty lists", async () => {
+  assert.deepEqual(
+    await interpretWith({ match: "clarify", command: "complete", candidateTaskIds: "task-luna,task-mochi" }),
+    { match: "none" }
+  );
+  const result = await interpretWith({ match: "confirmed", command: "complete", taskId: "task-luna", catIds: "cat-luna" });
+  assert.deepEqual(result.catIds, []);
+});
+
+test("an answer in a json code fence, with or without the tag, is read; text after the fence is not", async () => {
+  const answer = JSON.stringify({ match: "confirmed", command: "open", taskId: "task-mochi" });
+  for (const content of ["```json\n" + answer + "\n```", "  ```\n" + answer + "\n```  ", "```JSON " + answer + "```"]) {
+    const result = await interpretWith(content);
+    assert.equal(result.taskId, "task-mochi", content);
+  }
+  await assert.rejects(
+    () => interpretWith("```json\n" + answer + "\n``` I hope this helps"),
+    (error) => error.code === "data-loss" && error.details.reason === "parsing"
+  );
+});
+
+// What the app sends is untrusted too: it bounds what reaches the provider (and what it costs).
+function sentPayload(data) {
+  let sent;
+  return interpretTaskAssistantRequest({
+    ...baseOptions,
+    data,
+    fetchImpl: successFetch(JSON.stringify({ match: "none" }), (url, options) => {
+      sent = JSON.parse(JSON.parse(options.body).messages[1].content);
+    }),
+  }).then(() => sent);
+}
+
+test("the request text is required, whitespace is collapsed, and over 300 characters is refused", async () => {
+  for (const text of [undefined, 42, "   \n\t "]) {
+    await assert.rejects(
+      () => sentPayload({ text, tasks: [feedLuna] }),
+      (error) => error.code === "invalid-argument" && error.message === "text is required.",
+      String(text)
+    );
+  }
+  assert.equal((await sentPayload({ text: "  I   fed\n\nLuna ", tasks: [feedLuna] })).request, "I fed Luna");
+  assert.equal((await sentPayload({ text: "a".repeat(300), tasks: [feedLuna] })).request.length, 300);
+  await assert.rejects(
+    () => sentPayload({ text: "a".repeat(301), tasks: [feedLuna] }),
+    (error) => error.code === "invalid-argument" && error.message === "text is too long."
+  );
+});
+
+test("a valid reference date is sent as ISO, and a missing or invalid one becomes now", async () => {
+  assert.equal(
+    (await sentPayload({ text: "I fed Luna", referenceDate: "2026-07-17T13:00:00+03:00", tasks: [feedLuna] })).referenceDate,
+    "2026-07-17T10:00:00.000Z"
+  );
+  for (const referenceDate of [undefined, "not a date", 1752746400000]) {
+    const before = Date.now();
+    const sent = Date.parse((await sentPayload({ text: "I fed Luna", referenceDate, tasks: [feedLuna] })).referenceDate);
+    assert.ok(sent >= before && sent <= Date.now(), String(referenceDate));
+  }
+});
+
+test("tasks without an id or title, and non-objects, are dropped; the rest are trimmed and capped", async () => {
+  const cats = Array.from({ length: 12 }, (_, index) => ({ id: `cat-${index}`, name: ` ${"n".repeat(120)} ` }));
+  const sent = await sentPayload({
+    text: "I fed the cats",
+    tasks: [
+      null,
+      "task-x",
+      { id: "", title: "No id" },
+      { id: "task-no-title", title: "   " },
+      { id: 7, title: "Numeric id" },
+      { id: "task-a", title: ` ${"T".repeat(250)} `, category: "water", isOverdue: "yes", isDueToday: true, cats },
+      { id: "task-b", title: "Brush", category: "grooming", isOverdue: true, cats: [{ id: "c1" }, null, { id: "c2", name: "Mochi" }] },
+      { id: "task-c", title: "No cats list", cats: "cat-1" },
+    ],
+  });
+
+  assert.deepEqual(sent.tasks.map((task) => task.id), ["task-a", "task-b", "task-c"]);
+  const [a, b, c] = sent.tasks;
+  assert.equal(a.title, "T".repeat(200));
+  assert.equal(a.category, "water");
+  assert.equal(a.isOverdue, false);
+  assert.equal(a.isDueToday, true);
+  assert.equal(a.cats.length, 10);
+  assert.equal(a.cats[0].name, "n".repeat(100));
+  assert.deepEqual(b.cats, [{ id: "c2", name: "Mochi" }]);
+  assert.equal(b.isOverdue, true);
+  assert.equal(b.isDueToday, false);
+  assert.deepEqual(c.cats, []);
+});
+
+test("a task list that is not an array, or has no valid task, short-circuits to none", async () => {
+  let called = false;
+  for (const tasks of ["task-luna", { id: "task-luna" }, [{ id: "", title: "x" }]]) {
+    const result = await interpretTaskAssistantRequest({
+      ...baseOptions,
+      data: { text: "I fed Luna", tasks },
+      fetchImpl: async () => { called = true; throw new Error("provider must not be called"); },
+    });
+    assert.deepEqual(result, { match: "none" });
+  }
+  assert.equal(called, false);
+});
+
+test("provider errors map to a code and a reason the logs can tell apart", () => {
+  const { mapProviderHTTPError } = require("./taskInterpreterProxy");
+  const cases = [
+    [401, "unauthenticated", "api-key-invalid"],
+    [403, "permission-denied", "provider-permission-denied"],
+    [429, "resource-exhausted", "rate-limit"],
+    [500, "unavailable", "server-error"],
+    [599, "unavailable", "server-error"],
+    [499, "invalid-argument", "provider-invalid-request"],
+    [600, "invalid-argument", "provider-invalid-request"],
+  ];
+  for (const [status, code, reason] of cases) {
+    const error = mapProviderHTTPError(status, { error: { message: "upstream says no" } });
+    assert.equal(error.code, code, String(status));
+    assert.equal(error.details.reason, reason, String(status));
+  }
+  assert.equal(mapProviderHTTPError(403, { error: { message: "upstream says no" } }).message, "upstream says no");
+  assert.equal(mapProviderHTTPError(400, {}).message, "AI provider request failed.");
+  assert.equal(mapProviderHTTPError(503, {}).details.status, 503);
+});
+
+function sentRequest(options = {}) {
+  let sent;
+  return interpretTaskAssistantRequest({
+    ...baseOptions,
+    data: { text: "I fed Luna", tasks: [feedLuna] },
+    ...options,
+    fetchImpl: successFetch(JSON.stringify({ match: "none" }), (url, request) => {
+      sent = { url, request, body: JSON.parse(request.body) };
+    }),
+  }).then(() => sent);
+}
+
+test("each provider call is a POST capped at 300 tokens, deterministic and not streamed", async () => {
+  const { request, body } = await sentRequest();
+  assert.equal(request.method, "POST");
+  assert.equal(request.headers["Content-Type"], "application/json");
+  assert.equal(body.max_tokens, 300);
+  assert.equal(body.temperature, 0);
+  assert.equal(body.top_p, 1);
+  assert.equal(body.stream, false);
+  assert.match(body.messages[0].content, /classifier for a cat-care task assistant/);
+  assert.deepEqual(JSON.parse(body.messages[1].content).tasks.map((task) => task.id), ["task-luna"]);
+});
+
+test("the provider name, key and model are trimmed; an unknown provider or blank key is a configuration error", async () => {
+  const { request, body } = await sentRequest({ provider: " GROQ ", groqApiKey: "  groq-key  ", model: "  test-model " });
+  assert.equal(request.headers.Authorization, "Bearer groq-key");
+  assert.equal(body.model, "test-model");
+  assert.equal((await sentRequest({ model: "   " })).body.model, "openai/gpt-oss-120b");
+  assert.equal((await sentRequest({ provider: 7 })).url, "https://api.groq.com/openai/v1/chat/completions");
+
+  await assert.rejects(
+    () => sentRequest({ provider: "openai" }),
+    (error) => error.code === "failed-precondition" && error.details.reason === "configuration"
+      && error.message === "AI provider is not configured."
+  );
+  await assert.rejects(
+    () => sentRequest({ groqApiKey: "   " }),
+    (error) => error.code === "failed-precondition" && error.details.reason === "configuration"
+  );
+});
+
+test("a network failure, an unreadable body and an empty answer each surface as their own error", async () => {
+  const call = (fetchImpl) => interpretTaskAssistantRequest({
+    ...baseOptions,
+    data: { text: "I fed Luna", tasks: [feedLuna] },
+    fetchImpl,
+  });
+
+  await assert.rejects(
+    () => call(async () => { throw new Error("socket hang up"); }),
+    (error) => error.code === "unavailable" && error.details.reason === "network"
+  );
+  await assert.rejects(
+    () => call(async () => ({ ok: true, status: 200, json: async () => { throw new SyntaxError("bad json"); } })),
+    (error) => error.code === "data-loss" && error.details.reason === "parsing"
+  );
+  for (const payload of [{}, { choices: [] }, { choices: [{ message: { content: "  " } }] }, { choices: [{ message: { content: 5 } }] }]) {
+    await assert.rejects(
+      () => call(async () => ({ ok: true, status: 200, json: async () => payload })),
+      (error) => error.code === "data-loss" && error.details.reason === "invalid-response",
+      JSON.stringify(payload)
+    );
+  }
+});
+
+test("every known category is kept as sent", async () => {
+  const categories = ["feeding", "water", "medication", "grooming", "health", "exercise", "litter", "vet", "general"];
+  const sent = await sentPayload({
+    text: "I did it",
+    tasks: categories.map((category, index) => ({ id: `task-${index}`, title: category, category })),
+  });
+  assert.deepEqual(sent.tasks.map((task) => task.category), categories);
+});
+
+test("notes from the model are trimmed, whitespace collapsed, cut at 300, and dropped when empty", async () => {
+  const notesFor = async (notes) => (await interpretWith({ match: "confirmed", command: "complete", taskId: "task-luna", notes })).notes;
+  assert.equal(await notesFor("  gave   the\n pill "), "gave the pill");
+  assert.equal(await notesFor("x".repeat(350)), "x".repeat(300));
+  assert.equal(await notesFor("   "), null);
+  assert.equal(await notesFor(12), null);
+});
+
+test("malformed values that would crash the proxy are refused or dropped instead", async () => {
+  const sent = await sentPayload({
+    text: "I fed the cats",
+    tasks: [{ id: "   ", title: "Blank id" }, { id: "task-n", title: 5 }, feedLuna],
+  });
+  assert.deepEqual(sent.tasks.map((task) => task.id), ["task-luna"]);
+
+  await assert.rejects(
+    () => sentRequest({ groqApiKey: undefined }),
+    (error) => error.code === "failed-precondition" && error.details.reason === "configuration"
+  );
+  await assert.rejects(
+    () => interpretTaskAssistantRequest({
+      ...baseOptions,
+      data: { text: "I fed Luna", tasks: [feedLuna] },
+      fetchImpl: failureFetch(500, null),
+    }),
+    (error) => error.code === "unavailable" && error.message === "AI provider server error."
+  );
+});

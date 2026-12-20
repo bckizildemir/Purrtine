@@ -36,10 +36,7 @@ Files: `Purrtine/Utilities/NotificationResyncCoordinator.swift`, `NotificationMa
 `CareTaskReminderSelection.swift`, `CareTaskWriter.swift`, `NotificationActionCoordinator.swift`,
 `CatDeletionService.swift`, `StagedDeleteWatch.swift`, `Purrtine/PurrtineApp.swift`.
 
-Sync commit: `68d73b1` (origin/main, 2026-11-30). The old sync `4678334` was a branch commit; the #142 squash
-`62daef5` changed the snooze order. On 2026-11-30 `SnoozeCommit` was reordered to check, then drop, then add,
-from code reading only: TLC was not re-run (no `tla2tools.jar` on that Mac). Run both configs before you
-call a result proof. The take-back after a slow `add` is not modeled. `run.sh` lists the covered files that changed since then.
+Sync commit: `dda07c54442678a08054791f79885bef3b8506b7` (2026-12-20; re-read #205 against the model: `CareTaskWriter.snooze` now also refreshes the task from the store and refuses a snooze for a day already done (`validateSnoozeOccurrence`), and a cat delete whose save failed drops its tasks' snoozes at once (`cancelSnoozes`). Both only remove snoozes, so the model over-approximates them and every rule still holds; they are not modelled. TLC re-run on 2026-12-20: every rule holds on both configs. Previous sync `68d73b1`, 2026-11-30, where `SnoozeCommit` was reordered to check, then drop, then add from code reading; the 2026-12-20 TLC run covers that order). The take-back after a slow `add` is not modeled. The list of files is `covered.txt`. `run.sh` lists the covered files that changed since the sync commit.
 Move the sync commit forward only after you re-read the changed functions and confirmed (or fixed)
 the model at the new commit.
 
