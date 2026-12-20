@@ -59,6 +59,24 @@ enum TaskCalendarDerivation {
         }
     }
 
+    /// The seven days of the week that holds `date`, each at the start of its day, in the order the
+    /// calendar's first weekday sets (Sunday first in en_US, Monday first in tr_TR).
+    static func weekDates(containing date: Date, calendar: Calendar = .current) -> [Date] {
+        let startOfWeek = calendar.dateInterval(of: .weekOfYear, for: date)?.start ?? calendar.startOfDay(for: date)
+        return (0..<7).compactMap { calendar.date(byAdding: .day, value: $0, to: startOfWeek) }
+    }
+
+    /// The week strip's cell to bring on screen: the one for `selectedDate`. The strip is wider than a
+    /// phone screen, and without a scroll the days late in the week start off screen.
+    /// Returns the element of `weekDates` itself, because the strip identifies its cells by these dates.
+    static func weekStripScrollTarget(
+        for selectedDate: Date,
+        in weekDates: [Date],
+        calendar: Calendar = .current
+    ) -> Date? {
+        weekDates.first { calendar.isDate($0, inSameDayAs: selectedDate) }
+    }
+
     private static func append(
         _ task: CareTask,
         on date: Date,

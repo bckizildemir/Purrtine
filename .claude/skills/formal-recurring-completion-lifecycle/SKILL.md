@@ -119,8 +119,7 @@ refused rather than mapped to the open one, which would break `CompletesTheOccur
 
 `run.sh` lists the exact anchor lines per file.
 
-**Sync commit:** `68d73b1` (origin/main, 2026-11-30; #163 refusals read into `Valid` from code, TLC not re-run, see below). Before you trust a result, run
-`git log --oneline 68d73b1..HEAD -- Purrtine/Utilities/TaskActionService.swift Purrtine/Models/CareTask.swift Purrtine/Utilities/CareTaskWriter.swift Purrtine/Utilities/NotificationActionCoordinator.swift Purrtine/Views/Tasks/TaskCalendarView.swift Purrtine/Models/TaskCalendarPresentation.swift Purrtine/Models/TaskFormPersistence.swift Purrtine/Models/TaskManagementViewModel.swift Purrtine/Models/TaskAssistantViewModel.swift Purrtine/Utilities/TaskAssistantInterpreter.swift Purrtine/Utilities/CatDeletionService.swift Purrtine/Utilities/NotificationManager.swift`.
+Sync commit: `805e550075564005d6062c23ee635006aa3f227e` (2026-12-20; re-read #226 against the model: opening or cancelling the delete alert does not persist anything, and confirmation uses the existing CareTaskWriter delete path represented by DeleteTask. The week strip scrolls the selected day but does not change calendar completion dates or validation. No TLA+ transition changes. Previous sync `dda07c5`).
 Any commit listed may have changed what the model describes, even when the anchors still match. Move the
 sync commit forward only after you re-read those changes and confirm the model still describes them.
 

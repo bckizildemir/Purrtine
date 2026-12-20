@@ -546,6 +546,12 @@ final class CriticalFlowsUITests: XCTestCase {
         }
         deleteButton.tap()
 
+        // The row's Delete asks first: deleting a task also deletes its history.
+        let confirmDeleteButton = app.alerts.buttons["Delete"].firstMatch
+        XCTAssertTrue(confirmDeleteButton.waitForExistence(timeout: uiTimeout))
+        XCTAssertTrue(updatedRow.exists, "The task must stay until the delete is confirmed.")
+        confirmDeleteButton.tap()
+
         XCTAssertFalse(updatedRow.waitForExistence(timeout: 2))
     }
 
