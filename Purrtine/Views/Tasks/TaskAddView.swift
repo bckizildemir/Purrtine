@@ -199,10 +199,7 @@ struct TaskAddView: View {
                         sectionHeader(.tasksConfigTaskDetails)
 
                         VStack(spacing: 0) {
-                            TaskAddPrioritySection(
-                                selectedPriority: selectedPriority,
-                                onSelect: handlePrioritySelection
-                            )
+                            TaskAddPrioritySection(selectedPriority: $selectedPriority)
                             TaskAddCategorySection(
                                 selectedCategory: selectedCategory,
                                 iconColor: colorForCategory(selectedCategory),
@@ -347,10 +344,6 @@ struct TaskAddView: View {
     private func handleCategorySelection(_ category: CareTaskCategory) {
         selectedCategory = category
         iconName = category.iconName
-    }
-
-    private func handlePrioritySelection(_ priority: CareTaskPriority) {
-        selectedPriority = priority
     }
 
     private func handleFrequencySelection(_ freq: CareTaskFrequency) {
