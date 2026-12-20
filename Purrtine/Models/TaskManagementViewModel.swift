@@ -404,7 +404,6 @@ final class TaskManagementViewModel {
         logger.error("\(action.rawValue) '\(task.title)' but could not update its reminders: \(reason)")
     }
 
-    @discardableResult
     /// A delete from a task row (list or calendar). It asks first: deleting a task also deletes its
     /// completion history, and nothing restores either.
     func requestTaskDeletion(_ task: CareTask) {
@@ -422,6 +421,7 @@ final class TaskManagementViewModel {
         return deleteCareTask(request.task)
     }
 
+    @discardableResult
     func deleteCareTask(_ task: CareTask) -> Task<Void, Never> {
         Task { @MainActor in
             do {
