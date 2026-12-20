@@ -119,7 +119,7 @@ refused rather than mapped to the open one, which would break `CompletesTheOccur
 
 `run.sh` lists the exact anchor lines per file.
 
-Sync commit: `dda07c54442678a08054791f79885bef3b8506b7` (2026-12-20; re-read #205 against the model: it adds `validateSnoozeOccurrence` and a store refresh to `CareTaskWriter.snooze`, and cancels the snoozes of a failed cat delete's tasks; snooze and a failed staged delete are left out of this model (Bounds), so the model still describes the code. TLC re-run on 2026-12-20: GATE PASS. Previous sync `68d73b1`, 2026-11-30). The list of files is `covered.txt`; `Scripts/formal-skills.sh` fails as STALE when one changed after the sync commit.
+Sync commit: `805e550075564005d6062c23ee635006aa3f227e` (2026-12-20; re-read #226 against the model: opening or cancelling the delete alert does not persist anything, and confirmation uses the existing CareTaskWriter delete path represented by DeleteTask. The week strip scrolls the selected day but does not change calendar completion dates or validation. No TLA+ transition changes. Previous sync `dda07c5`).
 Any commit listed may have changed what the model describes, even when the anchors still match. Move the
 sync commit forward only after you re-read those changes and confirm the model still describes them.
 
