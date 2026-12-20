@@ -8770,6 +8770,23 @@
         }
       }
     },
+    "onboarding.step_position" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Step %1$d of %2$d"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Adım %1$d / %2$d"
+          }
+        }
+      }
+    },
     "onboarding.task_setup.reminder_row.allow" : {
       "extractionState" : "manual",
       "localizations" : {
