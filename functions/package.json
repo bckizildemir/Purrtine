@@ -17,6 +17,14 @@
     "firebase-functions": "^7.4.0"
   },
   "devDependencies": {
-    "@stryker-mutator/core": "9.6.1"
+    "@stryker-mutator/core": "10.2.0"
+  },
+  "overrides": {
+    "typed-rest-client": {
+      "qs": "6.17.2"
+    },
+    "@stryker-mutator/core": {
+      "minimatch": "11.0.19"
+    }
   }
 }
