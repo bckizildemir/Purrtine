@@ -475,6 +475,97 @@ struct TaskManagementViewModelTests {
         #expect(sut.isShowingActionFailure == false)
     }
 
+    // MARK: - Delete asks first
+
+    /// A row's Delete (list or calendar) only asks: the task and its history stay until the person confirms.
+    @Test
+    func requestingADeleteAsksFirstAndDeletesNothing() throws {
+        let fixture = try makeCompletionFixture()
+        let spy = CareTaskWriterSpy()
+        let sut = TaskManagementViewModel(taskWriter: spy)
+        sut.configure(with: fixture.context, tasks: [fixture.task])
+
+        sut.requestTaskDeletion(fixture.task)
+
+        #expect(sut.isShowingDeleteConfirmation)
+        #expect(sut.deletionRequest?.task.id == fixture.task.id)
+        #expect(sut.deletionRequest?.title == "Feed")
+        #expect(spy.deletedTaskIds.isEmpty)
+        #expect(sut.groupedTasks.flatMap(\.tasks).map(\.id) == [fixture.task.id])
+    }
+
+    @Test
+    func confirmingTheDeleteHandsTheTaskToTheWriterAndClosesTheAlert() async throws {
+        let fixture = try makeCompletionFixture()
+        let spy = CareTaskWriterSpy()
+        let sut = TaskManagementViewModel(taskWriter: spy)
+        sut.configure(with: fixture.context, tasks: [fixture.task])
+        sut.requestTaskDeletion(fixture.task)
+        let request = try #require(sut.deletionRequest)
+
+        let deletion = try #require(sut.confirmTaskDeletion(request))
+        await deletion.value
+
+        #expect(spy.deletedTaskIds == [fixture.task.id])
+        #expect(sut.groupedTasks.isEmpty)
+        #expect(sut.isShowingDeleteConfirmation == false)
+    }
+
+    /// Cancel closes the alert through its binding and nothing is deleted.
+    @Test
+    func cancellingTheDeleteKeepsTheTask() throws {
+        let fixture = try makeCompletionFixture()
+        let spy = CareTaskWriterSpy()
+        let sut = TaskManagementViewModel(taskWriter: spy)
+        sut.configure(with: fixture.context, tasks: [fixture.task])
+        sut.requestTaskDeletion(fixture.task)
+
+        sut.isShowingDeleteConfirmation = false
+
+        #expect(spy.deletedTaskIds.isEmpty)
+        #expect(sut.groupedTasks.flatMap(\.tasks).map(\.id) == [fixture.task.id])
+    }
+
+    /// The task went away while the alert was up (deleted from its edit sheet, say): Delete does nothing.
+    @Test
+    func confirmingADeleteForATaskAlreadyGoneDoesNothing() throws {
+        let fixture = try makeCompletionFixture()
+        let spy = CareTaskWriterSpy()
+        let sut = TaskManagementViewModel(taskWriter: spy)
+        sut.configure(with: fixture.context, tasks: [fixture.task])
+        sut.requestTaskDeletion(fixture.task)
+        let request = try #require(sut.deletionRequest)
+        fixture.context.delete(fixture.task)
+
+        let deletion = sut.confirmTaskDeletion(request)
+
+        #expect(deletion == nil)
+        #expect(spy.deletedTaskIds.isEmpty)
+        #expect(sut.isShowingDeleteConfirmation == false)
+        #expect(request.title == "Feed")
+    }
+
+    /// Another write's failure that lands while the delete alert is up waits for that alert to close.
+    @Test
+    func aFailureRaisedWhileTheDeleteAlertIsUpShowsOnceItCloses() async throws {
+        let fixture = try makeCompletionFixture()
+        let spy = CareTaskWriterSpy()
+        spy.completeError = TaskActionError.caregiverUnavailable
+        let sut = TaskManagementViewModel(taskWriter: spy)
+        sut.configure(with: fixture.context, tasks: [fixture.task])
+        sut.requestTaskDeletion(fixture.task)
+
+        await sut.completeCareTask(fixture.task, by: nil).value
+
+        #expect(sut.isShowingActionFailure == false)
+
+        sut.isShowingDeleteConfirmation = false
+        await sut.nextAlertPresentation?.value
+
+        #expect(sut.actionFailure == .completionNotSaved)
+        #expect(sut.isShowingActionFailure)
+    }
+
     // MARK: - Alerts wait for an open sheet
 
     /// An alert raised under an open sheet cannot present, so it waits for the sheet to close.
