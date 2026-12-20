@@ -126,6 +126,7 @@ struct HistoryView: View {
       .buttonStyle(.borderedProminent)
       .accessibilityIdentifier("history.createFirstTaskButton")
     }
+    .accessibilityElement(children: .contain)
     .accessibilityIdentifier("history.state.noTasks")
   }
 
