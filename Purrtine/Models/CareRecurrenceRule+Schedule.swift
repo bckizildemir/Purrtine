@@ -6,8 +6,7 @@ import Foundation
 extension CareRecurrenceRule {
     /// The rule for a stored schedule's settings, or nil for a one-time task. `customDays` holds weekdays
     /// as 0 (Sunday) to 6 (Saturday); values outside that range are ignored, as the schedule ignores them.
-    @MainActor
-    static func legacy(
+    nonisolated static func legacy(
         frequency: CareTaskFrequency,
         interval: Int,
         customDays: [Int]?,
