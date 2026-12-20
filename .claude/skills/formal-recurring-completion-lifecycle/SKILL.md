@@ -119,7 +119,7 @@ refused rather than mapped to the open one, which would break `CompletesTheOccur
 
 `run.sh` lists the exact anchor lines per file.
 
-Sync commit: `805e550075564005d6062c23ee635006aa3f227e` (2026-12-20; re-read #226 against the model: opening or cancelling the delete alert does not persist anything, and confirmation uses the existing CareTaskWriter delete path represented by DeleteTask. The week strip scrolls the selected day but does not change calendar completion dates or validation. No TLA+ transition changes. Previous sync `dda07c5`).
+Sync commit: `017848112f342a72f6fe61e5753d0b6bf89c247e` (2026-12-21; re-read caregiver resolution against the recurring model. Only an existing caregiver from the current context can be credited. An unavailable caregiver is refused before any completion or schedule mutation; the caregiver identity is outside the model bounds. Valid completion dates, schedule advancement, and writer commit/undo are unchanged. No TLA+ or anchor changes. Previous sync `805e550`).
 Any commit listed may have changed what the model describes, even when the anchors still match. Move the
 sync commit forward only after you re-read those changes and confirm the model still describes them.
 
