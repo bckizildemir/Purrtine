@@ -451,5 +451,10 @@ jobs:
       - name: Unit tests
         run: npm test
 
+      # Mutation test of the Whiskers proxy (functions/stryker.config.json): fails when a change to
+      # taskInterpreterProxy.js survives the tests, below the score in thresholds.break. Under a minute.
+      - name: Mutation test of the Whiskers proxy (Stryker)
+        run: npm run test:mutation
+
       - name: Audit production dependencies
         run: npm audit --omit=dev --audit-level=high
