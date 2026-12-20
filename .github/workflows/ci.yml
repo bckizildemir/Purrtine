@@ -124,7 +124,7 @@ jobs:
             lint=false
             echo "No Swift, SwiftLint config or workflow change: lint skipped."
           fi
-          if grep -qE '\.xcstrings$|^Scripts/(guard\.sh|check_coverage\.sh|test_check_coverage\.sh|coverage-floor\.txt)$|^\.github/workflows/' changed.txt; then
+          if grep -qE '\.xcstrings$|^Scripts/(guard\.sh|check_coverage\.sh|test_check_coverage\.sh|coverage-floor\.txt|evidence-gate\.sh|test_evidence-gate\.sh)$|^\.github/workflows/' changed.txt; then
             guard=true
           else
             guard=false
@@ -395,6 +395,9 @@ jobs:
 
       - name: Coverage script tests
         run: bash Scripts/test_check_coverage.sh
+
+      - name: PR evidence gate tests
+        run: bash Scripts/test_evidence-gate.sh
 
   formal:
     name: Formal (TLC models)
