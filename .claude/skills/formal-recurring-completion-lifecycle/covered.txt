@@ -1,0 +1,15 @@
+# Files this model describes, one per line. Scripts/formal-skills.sh fails when one of them changed
+# since the sync commit in SKILL.md: re-read the change against the model, then move the sync commit.
+Purrtine/Utilities/TaskActionService.swift
+Purrtine/Models/CareTask.swift
+Purrtine/Utilities/CareTaskWriter.swift
+Purrtine/Utilities/NotificationActionCoordinator.swift
+Purrtine/Views/Tasks/TaskCalendarView.swift
+Purrtine/Models/TaskCalendarPresentation.swift
+Purrtine/Models/TaskFormPersistence.swift
+Purrtine/Models/TaskManagementViewModel.swift
+Purrtine/Models/TaskAssistantViewModel.swift
+Purrtine/Utilities/TaskAssistantInterpreter.swift
+Purrtine/Utilities/TaskAssistantCloudInterpreter.swift
+Purrtine/Utilities/CatDeletionService.swift
+Purrtine/Utilities/NotificationManager.swift

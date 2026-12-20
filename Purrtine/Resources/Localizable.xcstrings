@@ -14326,6 +14326,40 @@
         }
       }
     },
+    "tasks.delete_confirmation.message" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ and its completion history will be deleted. This action cannot be undone."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ görevi ve tamamlama geçmişi silinecek. Bu işlem geri alınamaz."
+          }
+        }
+      }
+    },
+    "tasks.delete_confirmation.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete Task"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Görevi Sil"
+          }
+        }
+      }
+    },
     "tasks.delete_pending.message" : {
       "extractionState" : "manual",
       "localizations" : {

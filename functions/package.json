@@ -9,10 +9,22 @@
     "lint": "echo 'No lint configured'",
     "test": "node --test",
     "serve": "firebase emulators:start --only functions",
-    "deploy": "firebase deploy --only functions"
+    "deploy": "firebase deploy --only functions",
+    "test:mutation": "stryker run"
   },
   "dependencies": {
     "firebase-admin": "^14.6.0",
     "firebase-functions": "^7.4.0"
+  },
+  "devDependencies": {
+    "@stryker-mutator/core": "10.2.0"
+  },
+  "overrides": {
+    "typed-rest-client": {
+      "qs": "6.17.2"
+    },
+    "@stryker-mutator/core": {
+      "minimatch": "11.0.19"
+    }
   }
 }

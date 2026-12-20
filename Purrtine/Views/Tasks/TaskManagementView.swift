@@ -24,7 +24,6 @@ struct TaskManagementView: View {
   @State private var viewModel = TaskManagementViewModel()
   @State private var showingAddCat = false
   @State private var hasAppliedDefaultTaskView = false
-  @State private var calendarViewportHeight: CGFloat = 0
 
   init(
     selectedTaskId: Binding<UUID?> = .constant(nil),
@@ -127,6 +126,19 @@ struct TaskManagementView: View {
     // stands, so the alert only acknowledges the stale reminders and offers no retry.
     .alert(String(localized: .errorReminderSchedule), isPresented: $viewModel.isShowingReminderWarning) {
       Button(String(localized: .actionOk)) {}
+    }
+    // A delete from a row in the list or the calendar asks first: it also deletes the task's history.
+    .alert(
+      String(localized: .tasksDeleteConfirmationTitle),
+      isPresented: $viewModel.isShowingDeleteConfirmation,
+      presenting: viewModel.deletionRequest
+    ) { request in
+      Button(String(localized: .actionCancel), role: .cancel) {}
+      Button(String(localized: .actionDelete), role: .destructive) {
+        viewModel.confirmTaskDeletion(request)
+      }
+    } message: { request in
+      Text(.tasksDeleteConfirmationMessage(request.title))
     }
     // A one-tap complete or a delete from the list or the calendar that did not save.
     .alert(
@@ -255,23 +267,13 @@ struct TaskManagementView: View {
     .accessibilityIdentifier("taskManagement.addMenuButton")
   }
 
-  @ViewBuilder
+  /// The calendar scrolls itself: its month grid and the selected day's tasks share one `List`.
   private var calendarView: some View {
-    ScrollView {
-      TaskCalendarView(
-        tasks: viewModel.groupedTasks.flatMap(\.tasks),
-        selectedDate: $viewModel.selectedDate,
-        viewModel: viewModel
-      )
-      // ScrollView sizes content to its ideal height, so the day panel
-      // needs an explicit minimum to reach the bottom on short task lists.
-      .frame(minHeight: calendarViewportHeight, alignment: .top)
-    }
-    .onGeometryChange(for: CGFloat.self) { proxy in
-      proxy.size.height
-    } action: { height in
-      calendarViewportHeight = height
-    }
+    TaskCalendarView(
+      tasks: viewModel.groupedTasks.flatMap(\.tasks),
+      selectedDate: $viewModel.selectedDate,
+      viewModel: viewModel
+    )
     .accessibilityIdentifier("taskManagement.calendar")
   }
 
@@ -286,7 +288,7 @@ struct TaskManagementView: View {
             } onComplete: {
               handleTaskCompletion(task)
             } onDelete: {
-              viewModel.deleteCareTask(task)
+              viewModel.requestTaskDeletion(task)
             }
             .listRowSeparator(.hidden)
             .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
