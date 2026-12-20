@@ -24,7 +24,6 @@ struct TaskManagementView: View {
   @State private var viewModel = TaskManagementViewModel()
   @State private var showingAddCat = false
   @State private var hasAppliedDefaultTaskView = false
-  @State private var calendarViewportHeight: CGFloat = 0
 
   init(
     selectedTaskId: Binding<UUID?> = .constant(nil),
@@ -271,23 +270,13 @@ struct TaskManagementView: View {
     .accessibilityIdentifier("taskManagement.addMenuButton")
   }
 
-  @ViewBuilder
+  /// The calendar scrolls itself: its month grid and the selected day's tasks share one `List`.
   private var calendarView: some View {
-    ScrollView {
-      TaskCalendarView(
-        tasks: viewModel.groupedTasks.flatMap(\.tasks),
-        selectedDate: $viewModel.selectedDate,
-        viewModel: viewModel
-      )
-      // ScrollView sizes content to its ideal height, so the day panel
-      // needs an explicit minimum to reach the bottom on short task lists.
-      .frame(minHeight: calendarViewportHeight, alignment: .top)
-    }
-    .onGeometryChange(for: CGFloat.self) { proxy in
-      proxy.size.height
-    } action: { height in
-      calendarViewportHeight = height
-    }
+    TaskCalendarView(
+      tasks: viewModel.groupedTasks.flatMap(\.tasks),
+      selectedDate: $viewModel.selectedDate,
+      viewModel: viewModel
+    )
     .accessibilityIdentifier("taskManagement.calendar")
   }
 

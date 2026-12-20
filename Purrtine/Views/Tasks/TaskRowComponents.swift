@@ -45,7 +45,7 @@ struct TaskRow: View {
         if task.status == .completed && !task.isRecurring {
             return .gray // One-time completed tasks stay gray
         } else if task.status == .completed {
-            return categoryColor // Recurring tasks use category color when completed
+            return task.category.tint // Recurring tasks use category color when completed
         } else {
             return .clear // Uncompleted tasks have empty circle
         }
@@ -58,22 +58,7 @@ struct TaskRow: View {
         } else if task.isOverdue {
             return .red
         } else {
-            return categoryColor
-        }
-    }
-    
-    /// Category-based color
-    private var categoryColor: Color {
-        switch task.category.color {
-        case "systemOrange": return .orange
-        case "systemBlue": return .blue
-        case "systemRed": return .red
-        case "systemturquoise": return Color(red: 0.25, green: 0.78, blue: 0.88)
-        case "systemPink": return .pink
-        case "systemGreen": return .green
-        case "systemBrown": return .brown
-        case "systemPurple": return .purple
-        default: return .gray
+            return task.category.tint
         }
     }
     
@@ -177,8 +162,10 @@ struct TaskRow: View {
         .padding(.horizontal, 16)
         .taskCardSurface(cornerRadius: 20, legacyCornerRadius: 12)
         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-            // Delete action
-            Button(role: .destructive) {
+            // Not `role: .destructive`: a destructive swipe action makes `List` remove the row at once,
+            // but Delete only asks first. On Cancel the row vanished while the task stayed, and the next
+            // list update crashed ("invalid number of items in section"). The red tint keeps the look.
+            Button {
                 onDelete()
             } label: {
                 Label(String(localized: .tasksRowDelete), systemImage: "trash")
