@@ -569,6 +569,40 @@ struct TaskActionServiceTests {
         #expect(fixture.task.completions.isEmpty)
     }
 
+    @Test
+    func completingTaskAfterDeletingItsOnlyAssignedCaregiverThrowsWithoutChanges() throws {
+        let fixture = try makeFixture(frequency: .daily, endDate: nil)
+        let caregiver = try #require(fixture.caregiver)
+        fixture.task.assignedCaregiver = caregiver
+        try fixture.context.save()
+        try #require(fixture.task.assignedCaregiver === caregiver)
+
+        fixture.context.delete(caregiver)
+        try fixture.context.save()
+        let storeContext = ModelContext(fixture.container)
+        let caregiverCount = try storeContext.fetchCount(FetchDescriptor<Caregiver>())
+        try #require(caregiverCount == 0)
+
+        let scheduledDate = fixture.schedule.scheduledDate
+        let scheduleID = fixture.schedule.id
+        // Use the same task and keep the assigned caregiver alive across the one-tap call.
+        withExtendedLifetime(caregiver) {
+            #expect(throws: TaskActionError.caregiverUnavailable) {
+                try TaskActionService.recordCompletion(
+                    of: fixture.task,
+                    with: CareTaskCompletionInput(),
+                    in: fixture.context
+                )
+            }
+        }
+
+        #expect(fixture.task.completions.isEmpty)
+        #expect(try fixture.context.fetchCount(FetchDescriptor<CareTaskCompletion>()) == 0)
+        #expect(fixture.task.schedules.map(\.id) == [scheduleID])
+        #expect(fixture.task.activeSchedule?.id == scheduleID)
+        #expect(fixture.schedule.scheduledDate == scheduledDate)
+    }
+
     /// These messages reach the completion sheet alert and the Task Assistant, so each must come
     /// from the String Catalog. A hard-coded literal would fail here.
     @Test(arguments: [
