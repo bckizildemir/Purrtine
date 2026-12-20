@@ -1,6 +1,54 @@
 import Foundation
 
 enum TaskCalendarDerivation {
+    /// One dot under a day of the month grid: the task's category, filled while open, a ring once done.
+    struct DotState: Equatable {
+        let category: CareTaskCategory
+        let isCompleted: Bool
+    }
+
+    /// Every day of the month that holds `date`, each at the start of its day, in `calendar`'s own
+    /// month (the grid follows the calendar and time zone the person uses).
+    static func daysInMonth(containing date: Date, calendar: Calendar) -> [Date] {
+        guard let month = calendar.dateInterval(of: .month, for: date) else { return [] }
+        var day = calendar.startOfDay(for: month.start)
+        var result: [Date] = []
+        while day < month.end {
+            result.append(day)
+            guard let next = calendar.date(byAdding: .day, value: 1, to: day), next > day else { break }
+            day = calendar.startOfDay(for: next)
+        }
+        return result
+    }
+
+    /// Up to three dots per day: open tasks first, then completed ones. Days with no task get no entry.
+    static func dotStates(
+        for days: [Date],
+        in tasksByDate: [Date: [CareTask]],
+        calendar: Calendar
+    ) -> [Date: [DotState]] {
+        var dots: [Date: [DotState]] = [:]
+        for day in days {
+            let tasks = tasksForDate(day, in: tasksByDate, calendar: calendar)
+            let open = tasks.pending.prefix(3).map { DotState(category: $0.category, isCompleted: false) }
+            let done = tasks.completed.prefix(3 - open.count).map {
+                DotState(category: $0.category, isCompleted: true)
+            }
+            if !open.isEmpty || !done.isEmpty {
+                dots[calendar.startOfDay(for: day)] = open + done
+            }
+        }
+        return dots
+    }
+
+    /// The days whose dots changed, so the grid reloads only those decorations.
+    static func changedDecorationDays(
+        from previous: [Date: [DotState]],
+        to updated: [Date: [DotState]]
+    ) -> [Date] {
+        Set(previous.keys).union(updated.keys).filter { previous[$0] != updated[$0] }.sorted()
+    }
+
     static func tasksByDate(
         from tasks: [CareTask],
         in dateRange: [Date],
@@ -59,22 +107,26 @@ enum TaskCalendarDerivation {
         }
     }
 
-    /// The seven days of the week that holds `date`, each at the start of its day, in the order the
-    /// calendar's first weekday sets (Sunday first in en_US, Monday first in tr_TR).
-    static func weekDates(containing date: Date, calendar: Calendar = .current) -> [Date] {
-        let startOfWeek = calendar.dateInterval(of: .weekOfYear, for: date)?.start ?? calendar.startOfDay(for: date)
-        return (0..<7).compactMap { calendar.date(byAdding: .day, value: $0, to: startOfWeek) }
-    }
-
-    /// The week strip's cell to bring on screen: the one for `selectedDate`. The strip is wider than a
-    /// phone screen, and without a scroll the days late in the week start off screen.
-    /// Returns the element of `weekDates` itself, because the strip identifies its cells by these dates.
-    static func weekStripScrollTarget(
-        for selectedDate: Date,
-        in weekDates: [Date],
+    /// The selected day's tasks for the calendar's day panel, earliest due first; a task with no due
+    /// date goes last. Ties keep the title order, so the panel does not reshuffle between renders.
+    static func dayPanelTasks(
+        on date: Date,
+        in tasksByDate: [Date: [CareTask]],
         calendar: Calendar = .current
-    ) -> Date? {
-        weekDates.first { calendar.isDate($0, inSameDayAs: selectedDate) }
+    ) -> [CareTask] {
+        let tasks = tasksByDate[calendar.startOfDay(for: date)] ?? []
+        return tasks.sorted { lhs, rhs in
+            switch (lhs.nextDueDate, rhs.nextDueDate) {
+            case let (left?, right?) where left != right:
+                return left < right
+            case (.some, nil):
+                return true
+            case (nil, .some):
+                return false
+            default:
+                return lhs.title.localizedStandardCompare(rhs.title) == .orderedAscending
+            }
+        }
     }
 
     private static func append(
