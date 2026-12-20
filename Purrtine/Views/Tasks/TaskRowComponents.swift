@@ -162,8 +162,10 @@ struct TaskRow: View {
         .padding(.horizontal, 16)
         .taskCardSurface(cornerRadius: 20, legacyCornerRadius: 12)
         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-            // Delete action
-            Button(role: .destructive) {
+            // Not `role: .destructive`: a destructive swipe action makes `List` remove the row at once,
+            // but Delete only asks first. On Cancel the row vanished while the task stayed, and the next
+            // list update crashed ("invalid number of items in section"). The red tint keeps the look.
+            Button {
                 onDelete()
             } label: {
                 Label(String(localized: .tasksRowDelete), systemImage: "trash")

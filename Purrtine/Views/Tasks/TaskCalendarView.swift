@@ -39,41 +39,33 @@ struct TaskCalendarView: View {
         let dayTasks = TaskCalendarDerivation.dayPanelTasks(on: selectedDay, in: tasksByDate, calendar: calendar)
 
         List {
+            TaskMonthCalendar(
+                selectedDate: $selectedDate,
+                visibleMonth: $visibleMonth,
+                calendar: calendar,
+                dots: monthDots,
+                todayRevision: todayRevision
+            )
+            .listRowInsets(EdgeInsets(top: 0, leading: 12, bottom: 0, trailing: 12))
+            .listRowSeparator(.hidden)
+            .listRowBackground(Color.clear)
+
             Section {
-                todayButton(calendar: calendar)
-                    .listRowSeparator(.hidden)
-                    .listRowBackground(Color.clear)
-
-                TaskMonthCalendar(
-                    selectedDate: $selectedDate,
-                    visibleMonth: $visibleMonth,
-                    calendar: calendar,
-                    dots: monthDots,
-                    todayRevision: todayRevision
-                )
-                .listRowInsets(EdgeInsets(top: 0, leading: 12, bottom: 8, trailing: 12))
-                .listRowSeparator(.hidden)
-                .listRowBackground(Color.clear)
-            }
-
-            if tasks.isEmpty {
-                noTasksView
-                    .listRowSeparator(.hidden)
-                    .listRowBackground(Color.clear)
-            } else {
-                Section {
-                    if dayTasks.isEmpty {
-                        noTasksOnDayView
-                            .listRowSeparator(.hidden)
-                            .listRowBackground(Color.clear)
-                    } else {
-                        ForEach(dayTasks) { task in
-                            taskRow(task, calendar: calendar)
-                        }
+                if tasks.isEmpty {
+                    noTasksView
+                        .listRowSeparator(.hidden)
+                        .listRowBackground(Color.clear)
+                } else if dayTasks.isEmpty {
+                    noTasksOnDayView
+                        .listRowSeparator(.hidden)
+                        .listRowBackground(Color.clear)
+                } else {
+                    ForEach(dayTasks) { task in
+                        taskRow(task, calendar: calendar)
                     }
-                } header: {
-                    dayHeader(taskCount: dayTasks.count, calendar: calendar)
                 }
+            } header: {
+                dayHeader(taskCount: dayTasks.count, calendar: calendar)
             }
         }
         .listStyle(.plain)
@@ -81,46 +73,49 @@ struct TaskCalendarView: View {
         .addingFloatingTabBarScrollClearance()
     }
 
+    /// Today sits in the day header, which stays pinned while the day's tasks scroll: the month grid already
+    /// fills most of a phone screen, and a row of its own would push the day further down.
     private func todayButton(calendar: Calendar) -> some View {
-        HStack {
-            Spacer()
-            Button {
-                let today = calendar.startOfDay(for: Date())
-                selectedDate = today
-                visibleMonth = today
-                todayRevision += 1
-            } label: {
-                Text(.generalToday)
-                    .frame(minWidth: 44, minHeight: 44)
-            }
-            .buttonStyle(.bordered)
-            .tint(Theme.accent)
-            .accessibilityIdentifier("taskCalendar.todayButton")
+        Button {
+            let today = calendar.startOfDay(for: Date())
+            selectedDate = today
+            visibleMonth = today
+            todayRevision += 1
+        } label: {
+            Text(.generalToday)
+                .frame(minWidth: 44, minHeight: 44)
         }
+        .buttonStyle(.bordered)
+        .tint(Theme.accent)
+        .accessibilityIdentifier("taskCalendar.todayButton")
     }
 
     private func dayHeader(taskCount: Int, calendar: Calendar) -> some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(selectedDate.formatted(Date.FormatStyle(
-                date: .complete, time: .omitted, locale: locale, calendar: calendar, timeZone: timeZone
-            )))
-            .font(.headline)
-            .foregroundStyle(.primary)
+        HStack(alignment: .center, spacing: 12) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text(selectedDate.formatted(Date.FormatStyle(
+                    date: .complete, time: .omitted, locale: locale, calendar: calendar, timeZone: timeZone
+                )))
+                .font(.headline)
+                .foregroundStyle(.primary)
 
-            Group {
-                if taskCount > 0 {
-                    Text(String(localized: .taskCalendarDayTaskCount(Int32(taskCount))))
-                } else {
-                    Text(.taskCalendarNoTasks)
+                Group {
+                    if taskCount > 0 {
+                        Text(String(localized: .taskCalendarDayTaskCount(Int32(taskCount))))
+                    } else {
+                        Text(.taskCalendarNoTasks)
+                    }
                 }
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
             }
-            .font(.subheadline)
-            .foregroundStyle(.secondary)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isHeader)
+
+            todayButton(calendar: calendar)
         }
         .textCase(nil)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(.isHeader)
     }
 
     /// The same row and swipe actions as list mode. Delete asks first, through the screen's alert.
