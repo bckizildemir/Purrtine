@@ -118,6 +118,67 @@ struct TaskCalendarDerivationTests {
         #expect(tasksByDate[nextDay]?.map(\.id) == [task.id])
     }
 
+    // MARK: - Week strip
+
+    /// The week strip opens on a Saturday with a Sunday-first week: Saturday is the last cell, which
+    /// the strip starts with off screen, so the strip must scroll to it.
+    @Test
+    func weekStripScrollsToSaturdayAtTheEndOfASundayFirstWeek() throws {
+        var calendar = Self.gregorianCalendar()
+        calendar.firstWeekday = 1
+        let saturday = try #require(Self.date(2026, 12, 19, calendar: calendar))
+        let selectedAfternoon = try #require(calendar.date(byAdding: .hour, value: 15, to: saturday))
+
+        let week = TaskCalendarDerivation.weekDates(containing: selectedAfternoon, calendar: calendar)
+        let target = TaskCalendarDerivation.weekStripScrollTarget(for: selectedAfternoon, in: week, calendar: calendar)
+
+        #expect(week.count == 7)
+        #expect(week.first == Self.date(2026, 12, 13, calendar: calendar))
+        #expect(week.last == saturday)
+        #expect(target == saturday)
+    }
+
+    /// Turkish weeks start on Monday, so Sunday is the last cell there.
+    @Test
+    func weekStripScrollsToSundayAtTheEndOfAMondayFirstWeek() throws {
+        var calendar = Self.gregorianCalendar()
+        calendar.firstWeekday = 2
+        let sunday = try #require(Self.date(2026, 12, 20, calendar: calendar))
+
+        let week = TaskCalendarDerivation.weekDates(containing: sunday, calendar: calendar)
+        let target = TaskCalendarDerivation.weekStripScrollTarget(for: sunday, in: week, calendar: calendar)
+
+        #expect(week.first == Self.date(2026, 12, 14, calendar: calendar))
+        #expect(week.last == sunday)
+        #expect(target == sunday)
+    }
+
+    /// Every day of the week targets its own cell, so the strip's cell ids always contain the target.
+    @Test(arguments: 0..<7)
+    func weekStripTargetIsTheSelectedDaysOwnCell(dayOffset: Int) throws {
+        let calendar = Self.gregorianCalendar()
+        let monday = try #require(Self.date(2026, 12, 14, calendar: calendar))
+        let selected = try #require(calendar.date(byAdding: .day, value: dayOffset, to: monday))
+
+        let week = TaskCalendarDerivation.weekDates(containing: selected, calendar: calendar)
+        let target = try #require(
+            TaskCalendarDerivation.weekStripScrollTarget(for: selected, in: week, calendar: calendar)
+        )
+
+        #expect(week.contains(target))
+        #expect(calendar.isDate(target, inSameDayAs: selected))
+    }
+
+    @Test
+    func weekStripHasNoTargetForADayOutsideTheWeek() throws {
+        let calendar = Self.gregorianCalendar()
+        let saturday = try #require(Self.date(2026, 12, 19, calendar: calendar))
+        let nextMonth = try #require(Self.date(2027, 1, 19, calendar: calendar))
+        let week = TaskCalendarDerivation.weekDates(containing: saturday, calendar: calendar)
+
+        #expect(TaskCalendarDerivation.weekStripScrollTarget(for: nextMonth, in: week, calendar: calendar) == nil)
+    }
+
     private func makeFixture(
         frequency: CareTaskFrequency,
         endDate: Date?
