@@ -503,6 +503,7 @@ struct TaskActionServiceTests {
         let secondCat = Cat(name: "Luna")
         let selectedCaregiver = Caregiver(name: "Evening Caregiver", role: .member)
         fixture.task.assignedCats = [fixture.cat, secondCat]
+        fixture.task.assignedCaregiver = try #require(fixture.caregiver)
         fixture.context.insert(secondCat)
         fixture.context.insert(selectedCaregiver)
         try fixture.context.save()
@@ -569,6 +570,58 @@ struct TaskActionServiceTests {
         #expect(fixture.task.completions.isEmpty)
     }
 
+    @Test(arguments: [false, true])
+    func completionUsesLiveAssignmentOrFallsBackToPrimary(deletesAssignment: Bool) throws {
+        let fixture = try makeFixture(frequency: .daily, endDate: nil)
+        let primary = try #require(fixture.caregiver)
+        let assigned = Caregiver(name: "Assigned Caregiver", role: .member)
+        fixture.context.insert(assigned)
+        fixture.task.assignedCaregiver = assigned
+        try fixture.context.save()
+        let expectedID = deletesAssignment ? primary.persistentModelID : assigned.persistentModelID
+
+        if deletesAssignment {
+            fixture.context.delete(assigned)
+            try fixture.context.save()
+        }
+
+        try withExtendedLifetime(assigned) {
+            try TaskActionService.recordCompletion(
+                of: fixture.task,
+                with: CareTaskCompletionInput(),
+                in: fixture.context
+            )
+        }
+
+        let completion = try #require(fixture.task.completions.first)
+        #expect(completion.caregiver?.persistentModelID == expectedID)
+    }
+
+    @Test
+    func completionRejectsDeletedExplicitCaregiverEvenWithLiveAssignment() throws {
+        let fixture = try makeFixture(frequency: .daily, endDate: nil)
+        let selected = Caregiver(name: "Selected Caregiver", role: .member)
+        fixture.context.insert(selected)
+        fixture.task.assignedCaregiver = try #require(fixture.caregiver)
+        try fixture.context.save()
+        fixture.context.delete(selected)
+        try fixture.context.save()
+
+        let scheduleID = fixture.schedule.id
+        #expect(throws: TaskActionError.caregiverUnavailable) {
+            try TaskActionService.recordCompletion(
+                of: fixture.task,
+                with: CareTaskCompletionInput(caregiver: selected),
+                in: fixture.context
+            )
+        }
+
+        #expect(fixture.task.completions.isEmpty)
+        #expect(try fixture.context.fetchCount(FetchDescriptor<CareTaskCompletion>()) == 0)
+        #expect(fixture.task.schedules.map(\.id) == [scheduleID])
+        #expect(fixture.task.activeSchedule?.id == scheduleID)
+    }
+
     @Test
     func completingTaskAfterDeletingItsOnlyAssignedCaregiverThrowsWithoutChanges() throws {
         let fixture = try makeFixture(frequency: .daily, endDate: nil)
@@ -586,7 +639,7 @@ struct TaskActionServiceTests {
         let scheduledDate = fixture.schedule.scheduledDate
         let scheduleID = fixture.schedule.id
         // Use the same task and keep the assigned caregiver alive across the one-tap call.
-        withExtendedLifetime(caregiver) {
+        _ = withExtendedLifetime(caregiver) {
             #expect(throws: TaskActionError.caregiverUnavailable) {
                 try TaskActionService.recordCompletion(
                     of: fixture.task,

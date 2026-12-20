@@ -216,22 +216,22 @@ enum TaskActionService {
         preferred caregiver: Caregiver?,
         in context: ModelContext
     ) throws -> Caregiver? {
+        // A held relationship or selection can outlive deletion. Attach only a row fetched in this context.
+        let caregivers = try context.fetch(FetchDescriptor<Caregiver>())
+        guard caregivers.isEmpty == false else { return nil }
+
         if let caregiver {
-            return caregiver
+            // An explicit selection must still exist to credit the intended caregiver.
+            let preferredID = caregiver.persistentModelID
+            return caregivers.first { $0.persistentModelID == preferredID }
         }
 
-        if let caregiver = task.assignedCaregiver {
-            return caregiver
+        if let assignedID = task.assignedCaregiver?.persistentModelID,
+           let assigned = caregivers.first(where: { $0.persistentModelID == assignedID }) {
+            return assigned
         }
 
-        let descriptor = FetchDescriptor<Caregiver>()
-        let caregivers = try context.fetch(descriptor)
-
-        if let primary = caregivers.first(where: { $0.isPrimary }) {
-            return primary
-        }
-
-        return caregivers.first
+        return caregivers.first(where: \.isPrimary) ?? caregivers.first
     }
 
     /// When the care was really done, or `nil` for a fill-in with no real time.
