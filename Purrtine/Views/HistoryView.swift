@@ -60,13 +60,13 @@ struct HistoryView: View {
 
         switch presentationState {
         case .noTasks:
-          emptyStateView
+          ScrollableEmptyState { emptyStateView }
         case .noCompletions:
-          noCompletionsStateView
+          ScrollableEmptyState { noCompletionsStateView }
         case .taskNoCompletions:
-          taskNoCompletionsStateView
+          ScrollableEmptyState { taskNoCompletionsStateView }
         case .searchEmpty:
-          searchEmptyStateView
+          ScrollableEmptyState { searchEmptyStateView }
         case .content:
           ScrollView {
             LazyVStack(spacing: 12) {
@@ -103,7 +103,6 @@ struct HistoryView: View {
     } description: {
       Text(.tasksNoTasksFilterDescription)
     }
-    .accessibilityElement(children: .contain)
     .accessibilityIdentifier("history.state.searchEmpty")
   }
 
@@ -127,7 +126,6 @@ struct HistoryView: View {
       .buttonStyle(.borderedProminent)
       .accessibilityIdentifier("history.createFirstTaskButton")
     }
-    .accessibilityElement(children: .contain)
     .accessibilityIdentifier("history.state.noTasks")
   }
 
@@ -141,7 +139,6 @@ struct HistoryView: View {
     } description: {
       Text(.historyEmptyNoStatsDescription)
     }
-    .accessibilityElement(children: .contain)
     .accessibilityIdentifier("history.state.noCompletions")
   }
 
@@ -155,7 +152,6 @@ struct HistoryView: View {
     } description: {
       Text(.historyTaskEmptyDescription)
     }
-    .accessibilityElement(children: .contain)
     .accessibilityIdentifier("history.state.taskNoCompletions")
   }
 }

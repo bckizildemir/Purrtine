@@ -214,7 +214,6 @@ struct CatsTabView: View {
             .buttonStyle(.borderedProminent)
             .accessibilityIdentifier("cats.empty.addButton")
         }
-        .accessibilityElement(children: .contain)
         .accessibilityIdentifier("cats.emptyState")
     }
 }

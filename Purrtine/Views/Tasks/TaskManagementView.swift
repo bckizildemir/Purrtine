@@ -172,7 +172,10 @@ struct TaskManagementView: View {
   private var mainContentView: some View {
     VStack {
       if allCats.isEmpty {
-        emptyStateView
+        ScrollableEmptyState {
+          emptyStateView
+            .padding(.bottom, 24)
+        }
       } else {
         // The navigation bar minimizes only for a scroll view that reaches the bar's bottom edge.
         // The filter row therefore sits in a top safe-area inset instead of a stack above the
