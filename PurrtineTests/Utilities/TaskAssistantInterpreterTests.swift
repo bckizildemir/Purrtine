@@ -198,6 +198,23 @@ struct TaskAssistantInterpreterTests {
         assertNoMatch(fixture.interpreter.interpret(text: "kum", tasks: fixture.tasks))
     }
 
+    /// "Overdue" is judged at the reference date the answer works from, not at the wall clock. "Feed Luna"
+    /// was due yesterday: as of yesterday noon it was not yet overdue, though the clock is past its due time.
+    /// The assistant ranks with the same reference date, so a run that crosses midnight cannot mix two days.
+    @Test
+    func overdueIsJudgedAtTheReferenceDate() throws {
+        let fixture = try makeFixture()
+        let feedLuna = try #require(fixture.tasks.first { $0.title == "Feed Luna" })
+        let dueDate = try #require(feedLuna.activeDueDate)
+        let yesterdayNoon = try #require(
+            Calendar.current.date(bySettingHour: 12, minute: 0, second: 0, of: dueDate)
+        )
+
+        #expect(feedLuna.isOverdue)
+        #expect(feedLuna.isOverdue(at: yesterdayNoon) == false)
+        #expect(feedLuna.isOverdue(at: fixture.interpreter.referenceDate))
+    }
+
     @Test
     func genericCompletionWithoutEvidenceReturnsNoMatch() throws {
         let fixture = try makeFixture()
@@ -490,9 +507,9 @@ struct TaskAssistantInterpreterTests {
     ])
     func aStatedTimeWithANamedDayIsACompletionTimeNotAPostpone(text: String, hour: Int, minute: Int) throws {
         let fixture = try makeFixture()
-        let referenceDate = Date()
+        let referenceDate = fixture.interpreter.referenceDate
 
-        let result = fixture.interpreter.interpret(text: text, tasks: fixture.tasks, referenceDate: referenceDate)
+        let result = fixture.interpreter.interpret(text: text, tasks: fixture.tasks)
 
         guard case .confirmation(let confirmation) = result,
               case .complete(let task, let completedForDate, let completedAtTime, _, _) = confirmation.action else {
@@ -577,14 +594,31 @@ struct TaskAssistantInterpreterTests {
         #expect(completedAtTime == nil)
     }
 
+    /// The interpreter with "now" pinned to the moment the fixture was built. Without it, a run that crossed
+    /// midnight between building the fixture and asking saw the fixture's "today" tasks as overdue, and
+    /// `weakSingleTokenMatchReturnsNoMatch` failed in CI at 00:00 UTC.
+    private struct PinnedInterpreter {
+        let referenceDate: Date
+        private let interpreter = TaskAssistantInterpreter()
+
+        init(referenceDate: Date) {
+            self.referenceDate = referenceDate
+        }
+
+        func interpret(text: String, tasks: [CareTask]) -> TaskAssistantInterpreter.Interpretation {
+            interpreter.interpret(text: text, tasks: tasks, referenceDate: referenceDate)
+        }
+    }
+
     private func makeFixture() throws -> (
         container: ModelContainer,
         tasks: [CareTask],
-        interpreter: TaskAssistantInterpreter
+        interpreter: PinnedInterpreter
     ) {
         let container = try TestModelContainerFactory.makeInMemoryContainer()
         let context = container.mainContext
-        let today = Calendar.current.startOfDay(for: Date())
+        let referenceDate = Date()
+        let today = Calendar.current.startOfDay(for: referenceDate)
 
         let luna = Cat(name: "Luna")
         let mochi = Cat(name: "Mochi")
@@ -631,7 +665,7 @@ struct TaskAssistantInterpreterTests {
         return (
             container: container,
             tasks: [overdueFeeding, todayFeeding, litterTask, waterTask],
-            interpreter: TaskAssistantInterpreter()
+            interpreter: PinnedInterpreter(referenceDate: referenceDate)
         )
     }
 

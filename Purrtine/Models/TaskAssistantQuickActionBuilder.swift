@@ -8,7 +8,7 @@ enum TaskAssistantQuickActionBuilder {
             .filter { $0.status != .completed && $0.status != .cancelled }
             .filter { task in
                 guard let dueDate = task.activeDueDate else { return false }
-                return task.isOverdue || Calendar.current.isDate(dueDate, inSameDayAs: referenceDate)
+                return task.isOverdue(at: referenceDate) || Calendar.current.isDate(dueDate, inSameDayAs: referenceDate)
             }
             .sorted { ($0.activeDueDate ?? .distantFuture) < ($1.activeDueDate ?? .distantFuture) }
             .prefix(limit)
