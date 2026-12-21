@@ -184,7 +184,10 @@ struct TaskManagementView: View {
   private var mainContentView: some View {
     VStack {
       if allCats.isEmpty {
-        emptyStateView
+        ScrollableEmptyState {
+          emptyStateView
+            .padding(.bottom, 24)
+        }
       } else {
         // The navigation bar minimizes only for a scroll view that reaches the bar's bottom edge.
         // The filter row therefore sits in a top safe-area inset instead of a stack above the
@@ -310,44 +313,28 @@ struct TaskManagementView: View {
     .accessibilityIdentifier("taskManagement.list")
   }
 
-  @ViewBuilder
   private var emptyStateView: some View {
-    VStack(spacing: 32) {
-      VStack(spacing: 16) {
+    ContentUnavailableView {
+      Label {
+        Text(.catsNoCatsTitle)
+      } icon: {
         Image(systemName: "cat.circle.fill")
-          .font(.system(size: 80, weight: .light))
-          .foregroundStyle(.secondary)
-
-        VStack(spacing: 8) {
-          Text(.catsNoCatsTitle)
-            .font(.title2)
-            .fontWeight(.semibold)
-            .foregroundStyle(.primary)
-
-          Text(.catsNoCatsDescription)
-            .font(.body)
-            .foregroundStyle(.secondary)
-            .multilineTextAlignment(.center)
-            .padding(.horizontal, 20)
-        }
       }
-
+    } description: {
+      Text(.catsNoCatsDescription)
+    } actions: {
       Button(action: presentAddCat) {
-        HStack(spacing: 8) {
-          Image(systemName: "plus.circle.fill")
+        Label {
           Text(.catsAddFirstCat)
+        } icon: {
+          Image(systemName: "plus.circle.fill")
         }
         .font(.headline)
-        .foregroundStyle(.white)
-        .frame(height: 50)
-        .frame(maxWidth: 280)
-        .background(.blue, in: RoundedRectangle(cornerRadius: 12))
-        .shadow(color: .blue.opacity(0.3), radius: 8, x: 0, y: 4)
       }
-      .buttonStyle(.plain)
+      .buttonStyle(.borderedProminent)
     }
-    .padding(.horizontal, 40)
-    .frame(maxWidth: .infinity, maxHeight: .infinity)
+    .accessibilityElement(children: .contain)
+    .accessibilityIdentifier("taskManagement.noCatsState")
   }
 
   @ViewBuilder
