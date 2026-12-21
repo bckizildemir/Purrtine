@@ -293,6 +293,35 @@ struct TaskAssistantViewModelTests {
         #expect(message.offersOpenSettings)
     }
 
+    @Test(.bug("https://github.com/bckizildemir/Purrtine/issues/204", id: 204))
+    func postponingATaskCompletedAfterTheCardOpenedReportsNoReminderWasSet() async throws {
+        let fixture = try makeFixture()
+        let context = fixture.container.mainContext
+        let caregiver = Caregiver(name: "Primary", role: .primary)
+        context.insert(caregiver)
+        fixture.task.assignedCaregiver = caregiver
+        try context.save()
+
+        let scheduler = NotificationSchedulerSpy()
+        let writer = CareTaskWriter(scheduler: scheduler)
+        let sut = TaskAssistantViewModel(taskWriter: writer)
+        sut.pendingConfirmation = TaskAssistantConfirmation(
+            title: fixture.task.title,
+            message: "Postpone?",
+            action: .postpone(task: fixture.task, minutes: 30)
+        )
+        try await writer.complete(fixture.task, with: CareTaskCompletionInput(), in: context)
+        try #require(fixture.task.status == .completed)
+
+        _ = await sut.confirmPendingAction(in: context)
+
+        let message = try #require(sut.messages.last)
+        #expect(message.style == .failure)
+        #expect(message.text == String(localized: .errorTaskActionSnoozeOccurrenceNotOpen))
+        #expect(message.offersOpenSettings == false)
+        #expect(scheduler.snoozedRequests.isEmpty)
+    }
+
     /// Settings cannot fix any other snooze failure, so its bubble offers no button.
     @Test
     func postponeWithOtherFailureDoesNotOfferSettings() async throws {

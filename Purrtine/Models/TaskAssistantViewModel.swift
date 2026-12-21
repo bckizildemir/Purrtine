@@ -576,10 +576,15 @@ final class TaskAssistantViewModel {
                     )
                 )
             } catch {
+                let text = if error as? TaskActionError == .occurrenceNotOpen {
+                    String(localized: .errorTaskActionSnoozeOccurrenceNotOpen)
+                } else {
+                    error.localizedDescription
+                }
                 messages.append(
                     TaskAssistantMessage(
                         role: .assistant,
-                        text: error.localizedDescription,
+                        text: text,
                         style: .failure,
                         offersOpenSettings: error as? NotificationSchedulingError == .unauthorized
                     )
