@@ -74,6 +74,11 @@ enum OnboardingStep: String, CaseIterable {
     case firstCatSetup
     case taskSetup
 
+    /// The step's place in onboarding, counted from 1, as the step indicator reads it out.
+    var number: Int {
+        (Self.allCases.firstIndex(of: self) ?? 0) + 1
+    }
+
     var title: String {
         switch self {
         case .welcome:

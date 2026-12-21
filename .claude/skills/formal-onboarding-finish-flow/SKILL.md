@@ -72,7 +72,7 @@ the text `run.sh` greps for.
 
 ## Coverage record
 
-Sync commit: `dda07c54442678a08054791f79885bef3b8506b7` (2026-12-20; re-read #155, #156 and #205 against the model: `PurrtineApp.init` now passes a completion refusal notice to `NotificationActionCoordinator`, and `CareTaskWriting` gained `snooze(_:minutes:occurrence:)` and `cancelSnoozes`; `completeIfStoreHoldsCat` still runs once per launch before the UI and `save` still commits first, so the model still describes the code; first sync: the #140 fix, 2026-11-14). The list of files is `covered.txt`. Covered code:
+Sync commit: `1e174773da52e289ccd5774cc6c8256b00557120` (2026-12-20; re-read #232 against the model: `OnboardingManager.swift` only gained `OnboardingStep.number`, the step's place counted from 1, which the header's page dots read for VoiceOver. It changes no step order, no finish, flag or launch-recovery path. No TLA+ changes. Previous sync `dda07c5`).
 
 - `Purrtine/Models/OnboardingTaskSetupModel.swift`: `finish()`, `retry()`, `continueWithoutSaving()`,
   `saveCatAndTasks()` (catch order), `isFinishing`, `isShowingSaveFailure`, `reminderPrompt`.
