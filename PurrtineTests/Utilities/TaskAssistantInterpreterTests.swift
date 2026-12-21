@@ -597,6 +597,7 @@ struct TaskAssistantInterpreterTests {
     /// The interpreter with "now" pinned to the moment the fixture was built. Without it, a run that crossed
     /// midnight between building the fixture and asking saw the fixture's "today" tasks as overdue, and
     /// `weakSingleTokenMatchReturnsNoMatch` failed in CI at 00:00 UTC.
+    @MainActor
     private struct PinnedInterpreter {
         let referenceDate: Date
         private let interpreter = TaskAssistantInterpreter()
