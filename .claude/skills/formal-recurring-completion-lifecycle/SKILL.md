@@ -119,7 +119,7 @@ refused rather than mapped to the open one, which would break `CompletesTheOccur
 
 `run.sh` lists the exact anchor lines per file.
 
-Sync commit: `71bc2322cab375c91431e7b025a847144328b1d9` (2026-12-20; re-read #229 against the model: the calendar is now `UICalendarView` with the selected day's tasks in one `List`. Tapping or swiping Complete still goes through `TaskCalendarView.handleTaskCompletion`, which skips a day that already has a completion and then calls `TaskManagementViewModel.handleCalendarCompletion` with the selected day, as before; the guard now reads the environment's calendar (with the locale and time zone the grid uses) instead of `Calendar.current`. `TaskCalendarDerivation.tasksByDate` and the per-day completion refusal are unchanged; the new month-grid helpers (`daysInMonth`, `dotStates`, `dayPanelTasks`) only read. Delete still asks first and confirms through `DeleteTask`. The week strip is gone. Anchor updated in `run.sh`; no TLA+ transition changes. Previous sync `805e550`).
+Sync commit: `3a0e16288ca33e0ffdeb7d22c277d7ed2b842b8e` (2026-12-21; re-read the assistant overdue fix against the model: `CareTask.isOverdue` now delegates to `isOverdue(at:)`, and `TaskAssistantInterpreter` ranks with `isOverdue(at: referenceDate)` instead of the wall clock. Only the ranking bonus for an overdue task moves; which task is completed, `completedForDate`, `detectCompletionDate` and validation are unchanged. No TLA+ changes. Previous sync `71bc232`).
 Any commit listed may have changed what the model describes, even when the anchors still match. Move the
 sync commit forward only after you re-read those changes and confirm the model still describes them.
 
