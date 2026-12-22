@@ -76,3 +76,7 @@ jobs:
       - name: Test the PR loop
         if: ${{ !cancelled() }}
         run: python3 -I Scripts/pr-loop/test_pr_loop.py
+
+      - name: Test the idea flow
+        if: ${{ !cancelled() }}
+        run: python3 -I Scripts/flow/test_flow.py

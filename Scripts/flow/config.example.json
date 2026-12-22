@@ -1,0 +1,13 @@
+{
+  "state_dir": "~/.local/state/flow",
+  "agent_minutes": 60,
+  "agents": {
+    "plan": ["/ABSOLUTE/PATH/claude", "-p", "{prompt}", "--model", "opus", "--permission-mode", "auto", "--add-dir", "/ABSOLUTE/HOME/.local/state/flow"],
+    "break": ["/ABSOLUTE/PATH/codex", "exec", "--sandbox", "workspace-write", "--add-dir", "/ABSOLUTE/HOME/.local/state/flow", "{prompt}"],
+    "build": ["/ABSOLUTE/PATH/codex", "exec", "--sandbox", "workspace-write", "--add-dir", "/ABSOLUTE/HOME/.local/state/flow", "--add-dir", "/ABSOLUTE/PATH/Purrtine/.git", "{prompt}"]
+  },
+  "repos": {
+    "purrtine": {"slug": "bckizildemir/purrtine", "path": "/ABSOLUTE/PATH/Purrtine"},
+    "triq": {"slug": "bckizildemir/triq", "path": "/ABSOLUTE/PATH/TriQ", "copy": {"TTB/Secrets.xcconfig": "TTB/Secrets.xcconfig.template"}}
+  }
+}
