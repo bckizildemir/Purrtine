@@ -60,7 +60,7 @@ Purrtine/Models/TaskAssistantViewModel.swift|expectedOccurrence: completedForDat
 Purrtine/Utilities/TaskAssistantCloudInterpreter.swift|case "today": referenceDate
 Purrtine/Models/TaskFormPersistence.swift|Calendar.current.isDate($0, inSameDayAs: draft.scheduledDate)
 Purrtine/Models/TaskFormPersistence.swift|if writesScheduledDate {
-Purrtine/Views/Tasks/TaskCalendarView.swift|guard hasCompletionForDate(task, date: selectedDate) == false else { return }
+Purrtine/Views/Tasks/TaskCalendarView.swift|guard !TaskCalendarDerivation.hasCompletion(for: task, on: selectedDate, calendar: calendar) else { return }
 Purrtine/Models/TaskCalendarPresentation.swift|calendar.isDate(occurrence, inSameDayAs: date) else {
 Purrtine/Models/TaskFormPersistence.swift|if let schedule = task.schedules.first(where: { $0.isActive }) ?? task.schedules.first {
 Purrtine/Models/TaskFormPersistence.swift|schedule.scheduledDate = draft.scheduledDate

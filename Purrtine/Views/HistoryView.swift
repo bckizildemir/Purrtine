@@ -60,13 +60,13 @@ struct HistoryView: View {
 
         switch presentationState {
         case .noTasks:
-          emptyStateView
+          ScrollableEmptyState { emptyStateView }
         case .noCompletions:
-          noCompletionsStateView
+          ScrollableEmptyState { noCompletionsStateView }
         case .taskNoCompletions:
-          taskNoCompletionsStateView
+          ScrollableEmptyState { taskNoCompletionsStateView }
         case .searchEmpty:
-          searchEmptyStateView
+          ScrollableEmptyState { searchEmptyStateView }
         case .content:
           ScrollView {
             LazyVStack(spacing: 12) {
@@ -93,108 +93,66 @@ struct HistoryView: View {
     navigationRouter.selectedHistoryTaskId = nil
   }
 
-  @ViewBuilder
   private var searchEmptyStateView: some View {
-    VStack(spacing: 16) {
-      Image(systemName: "magnifyingglass")
-        .font(.system(size: 48))
-        .foregroundStyle(.secondary)
-
-      Text(.tasksNoTasksFound)
-        .font(.title3)
-        .fontWeight(.semibold)
-        .foregroundStyle(.primary)
-
+    ContentUnavailableView {
+      Label {
+        Text(.tasksNoTasksFound)
+      } icon: {
+        Image(systemName: "magnifyingglass")
+      }
+    } description: {
       Text(.tasksNoTasksFilterDescription)
-        .font(.subheadline)
-        .foregroundStyle(.secondary)
-        .multilineTextAlignment(.center)
-        .padding(.horizontal, 24)
     }
-    .frame(maxWidth: .infinity, maxHeight: .infinity)
     .accessibilityIdentifier("history.state.searchEmpty")
   }
 
-  @ViewBuilder
   private var emptyStateView: some View {
-    VStack(spacing: 24) {
-      Image(systemName: "clock.arrow.circlepath")
-        .font(.system(size: 64))
-        .foregroundStyle(.secondary)
-
-      VStack(spacing: 8) {
+    ContentUnavailableView {
+      Label {
         Text(.historyEmptyNoTasks)
-          .font(.title2)
-          .fontWeight(.semibold)
-          .foregroundStyle(.primary)
-
-        Text(.historyEmptyNoTasksDescription)
-          .font(.subheadline)
-          .foregroundStyle(.secondary)
-          .multilineTextAlignment(.center)
+      } icon: {
+        Image(systemName: "clock.arrow.circlepath")
       }
-
+    } description: {
+      Text(.historyEmptyNoTasksDescription)
+    } actions: {
       Button {
         navigationRouter.selectedTab = .tasks
         navigationRouter.shouldTriggerAddTask = true
       } label: {
         Text(.historyEmptyCreateFirstTask)
           .font(.headline)
-          .foregroundColor(.white)
-          .padding(.horizontal, 24)
-          .padding(.vertical, 12)
-          .background(Color.blue)
-          .cornerRadius(12)
       }
+      .buttonStyle(.borderedProminent)
       .accessibilityIdentifier("history.createFirstTaskButton")
     }
-    .frame(maxWidth: .infinity, maxHeight: .infinity)
+    .accessibilityElement(children: .contain)
     .accessibilityIdentifier("history.state.noTasks")
   }
 
-  @ViewBuilder
   private var noCompletionsStateView: some View {
-    VStack(spacing: 24) {
-      Image(systemName: "clock.badge.questionmark")
-        .font(.system(size: 64))
-        .foregroundStyle(.secondary)
-
-      VStack(spacing: 8) {
+    ContentUnavailableView {
+      Label {
         Text(.historyEmptyNoStats)
-          .font(.title2)
-          .fontWeight(.semibold)
-          .foregroundStyle(.primary)
-
-        Text(.historyEmptyNoStatsDescription)
-          .font(.subheadline)
-          .foregroundStyle(.secondary)
-          .multilineTextAlignment(.center)
+      } icon: {
+        Image(systemName: "clock.badge.questionmark")
       }
+    } description: {
+      Text(.historyEmptyNoStatsDescription)
     }
-    .frame(maxWidth: .infinity, maxHeight: .infinity)
     .accessibilityIdentifier("history.state.noCompletions")
   }
 
-  @ViewBuilder
   private var taskNoCompletionsStateView: some View {
-    VStack(spacing: 24) {
-      Image(systemName: "clock.badge.questionmark")
-        .font(.system(size: 64))
-        .foregroundStyle(.secondary)
-
-      VStack(spacing: 8) {
+    ContentUnavailableView {
+      Label {
         Text(.historyTaskEmptyTitle)
-          .font(.title2)
-          .fontWeight(.semibold)
-          .foregroundStyle(.primary)
-
-        Text(.historyTaskEmptyDescription)
-          .font(.subheadline)
-          .foregroundStyle(.secondary)
-          .multilineTextAlignment(.center)
+      } icon: {
+        Image(systemName: "clock.badge.questionmark")
       }
+    } description: {
+      Text(.historyTaskEmptyDescription)
     }
-    .frame(maxWidth: .infinity, maxHeight: .infinity)
     .accessibilityIdentifier("history.state.taskNoCompletions")
   }
 }

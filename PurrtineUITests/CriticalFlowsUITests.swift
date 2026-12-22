@@ -546,8 +546,18 @@ final class CriticalFlowsUITests: XCTestCase {
         }
         deleteButton.tap()
 
-        // The row's Delete asks first: deleting a task also deletes its history.
-        let confirmDeleteButton = app.alerts.buttons["Delete"].firstMatch
+        // The row's Delete asks first: deleting a task also deletes its history. Cancel keeps the task.
+        let confirmation = app.alerts["Delete Task"]
+        XCTAssertTrue(confirmation.waitForExistence(timeout: uiTimeout))
+        confirmation.buttons["Cancel"].tap()
+        XCTAssertTrue(confirmation.waitForNonExistence(timeout: uiTimeout))
+        XCTAssertTrue(updatedRow.waitForExistence(timeout: uiTimeout))
+
+        performGesture(on: updatedRow, revealing: deleteButton) {
+            updatedRow.swipeLeft()
+        }
+        deleteButton.tap()
+        let confirmDeleteButton = confirmation.buttons["Delete"]
         XCTAssertTrue(confirmDeleteButton.waitForExistence(timeout: uiTimeout))
         XCTAssertTrue(updatedRow.exists, "The task must stay until the delete is confirmed.")
         confirmDeleteButton.tap()
@@ -1430,9 +1440,13 @@ final class CriticalFlowsUITests: XCTestCase {
         let viewModeButton = app.buttons["taskManagement.viewModeButton"]
         XCTAssertTrue(viewModeButton.waitForExistence(timeout: uiTimeout))
         viewModeButton.tap()
-        XCTAssertTrue(app.descendants(matching: .any)["taskManagement.calendar"].waitForExistence(timeout: uiTimeout))
+        let calendar = app.descendants(matching: .any)["taskManagement.calendar"]
+        XCTAssertTrue(calendar.waitForExistence(timeout: uiTimeout))
 
+        // The day's tasks sit under the month grid, below the fold on a phone, and the list makes a
+        // row only once it scrolls into view.
         let completeButton = app.buttons["taskRow.complete.UI Solo Task"]
+        scrollCalendar(calendar, toReveal: completeButton, in: app)
         XCTAssertTrue(completeButton.waitForExistence(timeout: uiTimeout))
         completeButton.tap()
 
@@ -1866,6 +1880,18 @@ final class CriticalFlowsUITests: XCTestCase {
     ///
     /// `recover` runs before the retry. It puts the screen back when the first attempt did
     /// something other than a no-op, such as a long press that landed as a tap and pushed a screen.
+    /// Swipes the calendar up until `element` exists and sits clear of the tab bar, so a tap lands on it.
+    private func scrollCalendar(_ calendar: XCUIElement, toReveal element: XCUIElement, in app: XCUIApplication) {
+        let tabBar = app.tabBars.firstMatch
+        for _ in 0..<8 {
+            if element.exists, element.isHittable,
+               !tabBar.exists || element.frame.maxY <= tabBar.frame.minY {
+                return
+            }
+            calendar.swipeUp()
+        }
+    }
+
     private func performGesture(
         on target: XCUIElement,
         revealing revealed: XCUIElement,

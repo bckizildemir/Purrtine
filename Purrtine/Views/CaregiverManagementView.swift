@@ -52,41 +52,30 @@ struct CaregiverManagementView: View {
         showingAvatarNotSavedNote = true
     }
     
-    @ViewBuilder
     private var emptyStateView: some View {
-        VStack(spacing: 24) {
-            Image(systemName: "person.2.circle")
-                .font(.system(size: 64))
-                .foregroundStyle(.secondary)
-
-            VStack(spacing: 8) {
+        ContentUnavailableView {
+            Label {
                 Text(.caregiverListEmptyTitle)
-                    .font(.title2)
-                    .fontWeight(.semibold)
-                    .foregroundStyle(.primary)
-
-                Text(.caregiverListEmptyDescription)
-                    .font(.body)
-                    .foregroundStyle(.secondary)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal)
+            } icon: {
+                Image(systemName: "person.2.circle")
             }
-            
+        } description: {
+            Text(.caregiverListEmptyDescription)
+        } actions: {
             Button {
                 showingAddCaregiver = true
             } label: {
-                HStack {
-                    Image(systemName: "plus.circle.fill")
+                Label {
                     Text(.caregiverListAddFirst)
+                } icon: {
+                    Image(systemName: "plus.circle.fill")
                 }
                 .font(.headline)
-                .foregroundColor(.white)
-                .padding()
-                .background(Color.blue)
-                .cornerRadius(12)
             }
+            .buttonStyle(.borderedProminent)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("caregivers.emptyState")
     }
     
     @ViewBuilder
