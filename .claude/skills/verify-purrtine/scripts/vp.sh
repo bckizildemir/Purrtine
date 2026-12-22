@@ -17,6 +17,10 @@
 #                                         once more unless --once (use --once on taps that save data)
 #   reminders [TITLE...]                  pending local notifications -> evidence; requests per title
 #   memory                                physical footprint of the device's processes
+#   expect NAME --has TEXT [--missing TEXT]
+#                                         record one check read from the app's tree (PASS or FAIL)
+#   mark NAME pass|fail|blocked [NOTE]    record one check that only an eye can judge
+#   finish                                write and sign the evidence package; run it before cleanup
 #   revive                                boot the device again after another session shut it down
 #   cleanup                               delete the device, drop the lock, keep the evidence
 #   status                                print the run state
@@ -43,6 +47,7 @@ set -euo pipefail
 
 LOCK_DIR="${VP_LOCK_DIR:-/tmp/verify-purrtine.lock}"
 REPO_ROOT="$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)"
+cd "$REPO_ROOT"  # the build must come from this checkout, wherever the script was called
 SLIM_SIM="$REPO_ROOT/Scripts/slim-sim.sh"
 SLIM_PROFILE="$REPO_ROOT/Scripts/simslim-profile.json"
 LOCK_TIMEOUT="${VP_LOCK_TIMEOUT:-3600}"
@@ -57,6 +62,9 @@ HOLD_MAX="${VP_HOLD_MAX:-1800}"
 
 fail() { printf 'vp: error: %s\n' "$*" >&2; exit 1; }
 say() { printf 'vp: %s\n' "$*"; }
+
+# shellcheck source=/dev/null
+source "$REPO_ROOT/Scripts/evidence-run.sh"
 
 state() { cat "$LOCK_DIR/$1" 2>/dev/null || true; }
 need_run() {
@@ -139,8 +147,8 @@ hold_alive() {
 
 next_evidence_name() {
   local dir="$1" name="$2" n
-  # Every evidence file counts (png, json, plist), run.txt does not, so numbers never repeat.
-  n=$(find "$dir" -maxdepth 1 -type f ! -name run.txt | wc -l | tr -d ' ')
+  # Every evidence file counts (png, json, plist), run.txt and the package files do not, so numbers never repeat.
+  n=$(find "$dir" -maxdepth 1 -type f -name '[0-9]*-*' | wc -l | tr -d ' ')
   printf '%s/%02d-%s' "$dir" $((n + 1)) "$name"
 }
 
@@ -170,6 +178,7 @@ cmd_start() {
   evidence="$EVIDENCE_ROOT/$(date '+%Y-%m-%d')-$run_id"
   name="$DEVICE_PREFIX$run_id"
   mkdir -p "$evidence"
+  evidence_started
   echo "$run_id" > "$LOCK_DIR/run_id"
   echo "$evidence" > "$LOCK_DIR/evidence"
   echo "$name" > "$LOCK_DIR/device_name"
@@ -231,6 +240,7 @@ cmd_build() {
   trap 'kill "$beat" 2>/dev/null' EXIT
   trap 'kill "$beat" 2>/dev/null; exit 130' INT
   trap 'kill "$beat" 2>/dev/null; exit 143' TERM
+  evidence_before_build
   # Build against this run's own device, so the build never names a shared simulator.
   set +e
   # xcb finds the device by name on one runtime, so give it this run's iOS version too.
@@ -252,6 +262,7 @@ cmd_build() {
   if [[ -n "$(find "$(dirname "$log")" -name '*.log' -newer "$log" 2>/dev/null)" ]]; then
     fail "another Purrtine build ran after ours; run vp.sh build again"
   fi
+  evidence_after_build
   touch "$LOCK_DIR/heartbeat"
   say "app copied to $LOCK_DIR/app/$(basename "$app")"
 }
@@ -304,6 +315,7 @@ cmd_install() {
     echo "revived=$(date '+%H:%M:%S')" >> "$(state evidence)/run.txt"
   fi
   xcrun simctl install "$(state udid)" "$app"
+  evidence_installed
   say "installed $(basename "$app")"
 }
 
@@ -505,6 +517,7 @@ cmd_cleanup() {
   rm -rf "$LOCK_DIR"
   say "lock released"
   if [[ -n "$evidence" && -d "$evidence" ]]; then
+    [[ -f "$evidence/package.json" ]] || say "WARN no evidence package (finish was not run): the gate cannot accept this run"
     say "evidence kept: $evidence ($(find "$evidence" -type f | wc -l | tr -d ' ') files)"
   fi
   du -sh "$EVIDENCE_ROOT"
@@ -535,6 +548,9 @@ case "$sub" in
   reminders) cmd_reminders "$@" ;;
   ui) cmd_ui ;;
   tap) cmd_tap "$@" ;;
+  expect) cmd_expect "$@" ;;
+  mark) cmd_mark "$@" ;;
+  finish) cmd_finish ;;
   revive) cmd_revive ;;
   cleanup) cmd_cleanup ;;
   status) cmd_status ;;
