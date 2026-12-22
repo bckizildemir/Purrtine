@@ -967,10 +967,42 @@ final class CriticalFlowsUITests: XCTestCase {
     }
 
     func testHistoryShowsNoTasksStateWhenSeededWithNoTasks() {
-        let app = makeApp(additionalArguments: ["-complete-onboarding", "-launch-route", "history"])
+        assertHistoryFirstTaskAction(
+            language: "en",
+            locale: "en_US",
+            description: "Tap “Create Your First Task” to get started.",
+            buttonTitle: "Create Your First Task"
+        )
+    }
+
+    func testHistoryShowsNoTasksStateInTurkish() {
+        assertHistoryFirstTaskAction(
+            language: "tr",
+            locale: "tr_TR",
+            description: "Başlamak için “İlk Görevini Oluştur” düğmesine dokun.",
+            buttonTitle: "İlk Görevini Oluştur"
+        )
+    }
+
+    private func assertHistoryFirstTaskAction(
+        language: String,
+        locale: String,
+        description: String,
+        buttonTitle: String
+    ) {
+        let app = makeApp(
+            additionalArguments: ["-complete-onboarding", "-launch-route", "history", "-seed-single-cat"],
+            language: language,
+            locale: locale
+        )
         app.launch()
 
-        XCTAssertTrue(app.buttons["Create Your First Task"].waitForExistence(timeout: uiTimeout))
+        let button = app.buttons["history.createFirstTaskButton"]
+        XCTAssertTrue(button.waitForExistence(timeout: uiTimeout))
+        XCTAssertEqual(button.label, buttonTitle)
+        XCTAssertTrue(app.staticTexts[description].exists, "History should name the visible first-task action.")
+        button.tap()
+        XCTAssertTrue(app.textFields["taskAdd.titleField"].waitForExistence(timeout: uiTimeout))
     }
 
     func testHistoryShowsCompletionsWhenSeeded() {
@@ -1596,14 +1628,18 @@ final class CriticalFlowsUITests: XCTestCase {
         XCTAssertEqual(app.buttons.matching(identifier: "taskRow.\(taskTitle)").count, 1)
     }
 
-    private func makeApp(additionalArguments: [String]) -> XCUIApplication {
+    private func makeApp(
+        additionalArguments: [String],
+        language: String = "en",
+        locale: String = "en_US"
+    ) -> XCUIApplication {
         let app = XCUIApplication()
         app.launchArguments = [
             "-ui-testing",
             "-AppleLanguages",
-            "(en)",
+            "(\(language))",
             "-AppleLocale",
-            "en_US"
+            locale
         ] + additionalArguments
         return app
     }
