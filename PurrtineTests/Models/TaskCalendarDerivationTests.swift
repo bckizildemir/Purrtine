@@ -118,65 +118,101 @@ struct TaskCalendarDerivationTests {
         #expect(tasksByDate[nextDay]?.map(\.id) == [task.id])
     }
 
-    // MARK: - Week strip
+    // MARK: - Month grid and day panel
 
-    /// The week strip opens on a Saturday with a Sunday-first week: Saturday is the last cell, which
-    /// the strip starts with off screen, so the strip must scroll to it.
     @Test
-    func weekStripScrollsToSaturdayAtTheEndOfASundayFirstWeek() throws {
-        var calendar = Self.gregorianCalendar()
-        calendar.firstWeekday = 1
-        let saturday = try #require(Self.date(2026, 12, 19, calendar: calendar))
-        let selectedAfternoon = try #require(calendar.date(byAdding: .hour, value: 15, to: saturday))
+    func visibleMonthUsesCalendarAndTimeZoneInsteadOfA42DayGrid() throws {
+        var calendar = Calendar(identifier: .hebrew)
+        calendar.timeZone = try #require(TimeZone(identifier: "America/Los_Angeles"))
+        let day = try #require(Self.date(2024, 3, 10, calendar: Self.gregorianCalendar()))
+        let interval = try #require(calendar.dateInterval(of: .month, for: day))
 
-        let week = TaskCalendarDerivation.weekDates(containing: selectedAfternoon, calendar: calendar)
-        let target = TaskCalendarDerivation.weekStripScrollTarget(for: selectedAfternoon, in: week, calendar: calendar)
+        let days = TaskCalendarDerivation.daysInMonth(containing: day, calendar: calendar)
 
-        #expect(week.count == 7)
-        #expect(week.first == Self.date(2026, 12, 13, calendar: calendar))
-        #expect(week.last == saturday)
-        #expect(target == saturday)
+        #expect(days.first == interval.start)
+        #expect(days.contains(calendar.startOfDay(for: day)))
+        #expect(days.count == calendar.range(of: .day, in: .month, for: day)?.count)
+        #expect(days.allSatisfy { interval.start <= $0 && $0 < interval.end && calendar.startOfDay(for: $0) == $0 })
     }
 
-    /// Turkish weeks start on Monday, so Sunday is the last cell there.
     @Test
-    func weekStripScrollsToSundayAtTheEndOfAMondayFirstWeek() throws {
-        var calendar = Self.gregorianCalendar()
-        calendar.firstWeekday = 2
-        let sunday = try #require(Self.date(2026, 12, 20, calendar: calendar))
-
-        let week = TaskCalendarDerivation.weekDates(containing: sunday, calendar: calendar)
-        let target = TaskCalendarDerivation.weekStripScrollTarget(for: sunday, in: week, calendar: calendar)
-
-        #expect(week.first == Self.date(2026, 12, 14, calendar: calendar))
-        #expect(week.last == sunday)
-        #expect(target == sunday)
-    }
-
-    /// Every day of the week targets its own cell, so the strip's cell ids always contain the target.
-    @Test(arguments: 0..<7)
-    func weekStripTargetIsTheSelectedDaysOwnCell(dayOffset: Int) throws {
-        let calendar = Self.gregorianCalendar()
-        let monday = try #require(Self.date(2026, 12, 14, calendar: calendar))
-        let selected = try #require(calendar.date(byAdding: .day, value: dayOffset, to: monday))
-
-        let week = TaskCalendarDerivation.weekDates(containing: selected, calendar: calendar)
-        let target = try #require(
-            TaskCalendarDerivation.weekStripScrollTarget(for: selected, in: week, calendar: calendar)
+    func dayDecorationsUseCategoryAndOpenFirstWithThreeDotCap() async throws {
+        let fixture = try makeFixture(frequency: .once, endDate: nil)
+        fixture.task.category = .medication
+        try await fixture.sut.complete(fixture.task, with: CareTaskCompletionInput(), in: fixture.context)
+        let day = Calendar.current.startOfDay(for: fixture.schedule.scheduledDate)
+        let otherDay = try #require(Calendar.current.date(byAdding: .day, value: 1, to: day))
+        let feed = CareTask(title: "Eat", category: .feeding)
+        let water = CareTask(title: "Drink", category: .water)
+        let play = CareTask(title: "Play", category: .exercise)
+        let twoOpen = TaskCalendarDerivation.dotStates(
+            for: [day, otherDay], in: [day: [fixture.task, feed, water]], calendar: .current
+        )
+        let threeOpen = TaskCalendarDerivation.dotStates(
+            for: [day], in: [day: [fixture.task, feed, water, play]], calendar: .current
         )
 
-        #expect(week.contains(target))
-        #expect(calendar.isDate(target, inSameDayAs: selected))
+        #expect(twoOpen[day] == [
+            .init(category: .feeding, isCompleted: false),
+            .init(category: .water, isCompleted: false),
+            .init(category: .medication, isCompleted: true)
+        ])
+        #expect(twoOpen[otherDay] == nil)
+        #expect(threeOpen[day] == [
+            .init(category: .feeding, isCompleted: false),
+            .init(category: .water, isCompleted: false),
+            .init(category: .exercise, isCompleted: false)
+        ])
     }
 
     @Test
-    func weekStripHasNoTargetForADayOutsideTheWeek() throws {
-        let calendar = Self.gregorianCalendar()
-        let saturday = try #require(Self.date(2026, 12, 19, calendar: calendar))
-        let nextMonth = try #require(Self.date(2027, 1, 19, calendar: calendar))
-        let week = TaskCalendarDerivation.weekDates(containing: saturday, calendar: calendar)
+    func decorationReloadsOnlyChangedAddedAndRemovedDays() {
+        let unchanged = Date(timeIntervalSince1970: 0)
+        let changed = Date(timeIntervalSince1970: 86_400)
+        let removed = Date(timeIntervalSince1970: 172_800)
+        let added = Date(timeIntervalSince1970: 259_200)
+        let pending = TaskCalendarDerivation.DotState(category: .water, isCompleted: false)
+        let completed = TaskCalendarDerivation.DotState(category: .water, isCompleted: true)
+        let previous = [unchanged: [pending], changed: [pending], removed: [pending]]
+        let next = [unchanged: [pending], changed: [completed], added: [pending]]
 
-        #expect(TaskCalendarDerivation.weekStripScrollTarget(for: nextMonth, in: week, calendar: calendar) == nil)
+        #expect(TaskCalendarDerivation.changedDecorationDays(from: previous, to: next) == [changed, removed, added])
+        #expect(TaskCalendarDerivation.changedDecorationDays(from: next, to: next).isEmpty)
+    }
+
+    /// The day panel lists the earliest due task first and a task with no due date last; ties fall back
+    /// to the title, so the order does not change between renders.
+    @Test
+    func dayPanelListsEarliestDueFirstThenUndatedByTitle() throws {
+        let container = try TestModelContainerFactory.makeInMemoryContainer()
+        let context = container.mainContext
+        let day = Calendar.current.startOfDay(for: Date())
+        let evening = try #require(Calendar.current.date(byAdding: .hour, value: 20, to: day))
+        let morning = try #require(Calendar.current.date(byAdding: .hour, value: 8, to: day))
+        // Titles in the opposite order of the due times, so the test proves the time decides.
+        let late = CareTask(title: "Apple evening")
+        let early = CareTask(title: "Zinc morning")
+        let undatedB = CareTask(title: "Brush")
+        let undatedA = CareTask(title: "Air out")
+        for (task, date) in [(late, evening), (early, morning)] {
+            let schedule = CareTaskSchedule(scheduledDate: day, scheduledTime: date, frequency: .once)
+            schedule.task = task
+            task.schedules = [schedule]
+            context.insert(schedule)
+        }
+        for task in [late, early, undatedB, undatedA] {
+            context.insert(task)
+        }
+        try context.save()
+
+        let panel = TaskCalendarDerivation.dayPanelTasks(
+            on: morning,
+            in: [day: [undatedB, late, undatedA, early]],
+            calendar: .current
+        )
+
+        #expect(panel.map(\.title) == ["Zinc morning", "Apple evening", "Air out", "Brush"])
+        #expect(TaskCalendarDerivation.dayPanelTasks(on: day, in: [:], calendar: .current).isEmpty)
     }
 
     private func makeFixture(

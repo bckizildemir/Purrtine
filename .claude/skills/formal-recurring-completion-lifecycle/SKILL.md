@@ -119,7 +119,7 @@ refused rather than mapped to the open one, which would break `CompletesTheOccur
 
 `run.sh` lists the exact anchor lines per file.
 
-Sync commit: `017848112f342a72f6fe61e5753d0b6bf89c247e` (2026-12-21; re-read caregiver resolution against the recurring model. Only an existing caregiver from the current context can be credited. An unavailable caregiver is refused before any completion or schedule mutation; the caregiver identity is outside the model bounds. Valid completion dates, schedule advancement, and writer commit/undo are unchanged. No TLA+ or anchor changes. Previous sync `805e550`).
+Sync commit: `71bc2322cab375c91431e7b025a847144328b1d9` (2026-12-20; re-read #229 against the model: the calendar is now `UICalendarView` with the selected day's tasks in one `List`. Tapping or swiping Complete still goes through `TaskCalendarView.handleTaskCompletion`, which skips a day that already has a completion and then calls `TaskManagementViewModel.handleCalendarCompletion` with the selected day, as before; the guard now reads the environment's calendar (with the locale and time zone the grid uses) instead of `Calendar.current`. `TaskCalendarDerivation.tasksByDate` and the per-day completion refusal are unchanged; the new month-grid helpers (`daysInMonth`, `dotStates`, `dayPanelTasks`) only read. Delete still asks first and confirms through `DeleteTask`. The week strip is gone. Anchor updated in `run.sh`; no TLA+ transition changes. Previous sync `805e550`).
 Any commit listed may have changed what the model describes, even when the anchors still match. Move the
 sync commit forward only after you re-read those changes and confirm the model still describes them.
 

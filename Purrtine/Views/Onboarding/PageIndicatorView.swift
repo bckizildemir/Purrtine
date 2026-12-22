@@ -1,35 +1,28 @@
 import SwiftUI
 
+/// Onboarding's step indicator: one dot per step, the current one drawn as a wider capsule so it does not
+/// rely on colour alone.
 struct PageIndicatorView: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     let currentStep: OnboardingStep
-    let totalSteps: Int = OnboardingStep.allCases.count
-    
-    private var currentIndex: Int {
-        OnboardingStep.allCases.firstIndex(of: currentStep) ?? 0
-    }
-
-    private var progress: Double {
-        Double(currentIndex + 1) / Double(totalSteps)
-    }
-
-    @State private var trackWidth: CGFloat = 0
 
     var body: some View {
-        ZStack(alignment: .leading) {
-            Capsule()
-                .fill(Theme.fill)
-                .frame(height: 4)
-
-            Capsule()
-                .fill(Theme.accent)
-                .frame(width: max(trackWidth * progress, 4), height: 4)
+        HStack(spacing: 8) {
+            ForEach(OnboardingStep.allCases, id: \.self) { step in
+                Capsule()
+                    .fill(step == currentStep ? Theme.accent : Theme.fill)
+                    .frame(width: step == currentStep ? 20 : 8, height: 8)
+            }
         }
-        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { trackWidth = $0 }
-        .frame(height: 4)
-        .animation(.easeInOut(duration: 0.3), value: currentIndex)
+        .frame(maxWidth: .infinity)
+        .animation(reduceMotion ? nil : .easeInOut(duration: 0.3), value: currentStep)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(currentStep.title))
-        .accessibilityValue(Text(progress, format: .percent.precision(.fractionLength(0))))
+        .accessibilityValue(
+            Text(.onboardingStepPosition(Int32(currentStep.number), Int32(OnboardingStep.allCases.count)))
+        )
+        .accessibilityIdentifier("onboarding.pageIndicator")
     }
 }
 
