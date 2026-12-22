@@ -20,7 +20,8 @@ name: CI
 # The required check "UI tests" is the `ui-tests` gate job, which passes when every shard passed or
 # the shards were skipped. Each shard has a 45 minute limit, room for a run that retries tests
 # (#152). Each shard's run step prints a retry summary: which tests passed only on retry, and which failed
-# without recovering (#97). The retry flags work; a test suite whose runner exits after a failure
+# without recovering (#97). A whole shard is replayed once only for the verified pre-test runner
+# handshake failure in #200; both results are kept. The per-test retry flags work; a test suite whose runner exits after a failure
 # defeats them (an `async` tearDown did, #152).
 # After each test run, `Scripts/ci_test_summary.py` reads the result bundle and writes a report to the
 # run's Summary page (counts, failed tests with file:line, 10 slowest tests, coverage per target in
@@ -260,6 +261,10 @@ jobs:
           Scripts/ui_test_retry_summary.sh --self-test
           Scripts/ui-test-shard.sh --self-test
 
+      - name: Self-test the UI shard run step
+        if: ${{ matrix.shard == 1 }}
+        run: python3 -I Scripts/test_ui_test_shard_run.py
+
       - name: List simulator runtimes
         run: |
           xcrun simctl list runtimes
@@ -269,6 +274,7 @@ jobs:
       # selected Xcode. If no runtime matches, the newest runtime by version number is used.
       # A failed test runs once more; the retry summary below says which tests recovered.
       - name: Run UI tests
+        id: ui-test-run
         env:
           SHARD: ${{ matrix.shard }}
         run: |
@@ -298,41 +304,16 @@ jobs:
             echo "::error title=Empty UI-test shard::Shard $SHARD of 3 has no tests."
             exit 1
           fi
-          mkdir -p TestResults
-          status=0
-          xcodebuild test \
-            -project Purrtine.xcodeproj \
-            -scheme Purrtine \
-            -testPlan Purrtine \
-            -destination "id=$UDID" \
-            "${ONLY[@]}" \
-            -retry-tests-on-failure \
-            -test-iterations 2 \
-            -enableCodeCoverage NO \
-            -resultBundlePath TestResults/PurrtineUITests.xcresult \
-            -clonedSourcePackagesDirPath ~/Library/Caches/ci-spm \
-            -skipPackagePluginValidation \
-            -skipMacroValidation \
-            CODE_SIGNING_ALLOWED=NO \
-            > ui-test.log 2>&1 || status=$?
-          if [[ "$status" -ne 0 ]]; then
-            echo "xcodebuild exited with $status."
-          fi
-          Scripts/ui_test_retry_summary.sh ui-test.log
-          if [[ "$status" -ne 0 ]]; then
-            echo "First errors and failures:"
-            grep -E 'error:|failed|Failing tests' ui-test.log | head -80 || true
-          fi
-          grep -E 'Executed|TEST SUCCEEDED' ui-test.log | tail -n 5 || true
-          exit "$status"
+          python3 -I Scripts/ui_test_shard_run.py "$UDID" "${ONLY[@]}"
 
       - name: Test report
         if: ${{ !cancelled() }}
         env:
           SHARD: ${{ matrix.shard }}
+          RESULT_BUNDLE: ${{ steps.ui-test-run.outputs.result_bundle || 'TestResults/PurrtineUITests.xcresult' }}
         run: |
           python3 -I Scripts/ci_test_summary.py --self-test
-          python3 -I Scripts/ci_test_summary.py --title "UI tests, shard $SHARD of 3" TestResults/PurrtineUITests.xcresult
+          python3 -I Scripts/ci_test_summary.py --title "UI tests, shard $SHARD of 3" "$RESULT_BUNDLE"
 
       - name: Upload UI test results and log
         if: always()
@@ -341,7 +322,9 @@ jobs:
           name: ui-test-results-shard-${{ matrix.shard }}
           path: |
             TestResults/PurrtineUITests.xcresult
+            TestResults/PurrtineUITests-retry.xcresult
             ui-test.log
+            ui-test-retry.log
           retention-days: 14
           if-no-files-found: ignore
 

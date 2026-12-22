@@ -29,9 +29,14 @@ decisions, #131, are done). Done 1/7. Items (#125 and #127 depended on #124, now
 
 ## Last updated
 
-2026-12-09
+2026-12-23
 
 Last session:
+- 2026-12-23 (#200, local draft): the UI shard retries once only when the result bundle identifies
+  the historical pre-test runner handshake failure and no selected test ran. Both attempts are kept;
+  the replay must prove every selected test passed. Offline workflow fixtures and reporting self-tests
+  passed. Hosted retry, raw historical result bundle and Xcode runtime were not tested; runner
+  capacity cancellations and ordinary app launch timeouts are not solved by this change.
 - 2026-12-09 (live, 09.12.2026): PR #208 (guardrails: SwiftLint rules, guard script, formal checks in CI) merged
   2026-12-08. Proof PR #209 closed unmerged. The CI jobs `lint`, `guard` and `formal` are required checks on main
   (ruleset `main-ci`). Open GitHub PRs: only Dependabot #207 (`actions/setup-node` 7.1.0 → 7.2.0). Not done yet
