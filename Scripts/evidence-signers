@@ -1,3 +1,4 @@
 # Public keys whose evidence packages the gate trusts. One line per Mac; make it there with:
 #   python3 Scripts/evidence.py keygen
 # The private key stays on that Mac (~/.config/verify-evidence/signing-key). Never commit it.
+verifier namespaces="verify-evidence" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIKgDQyT8TR9GyZk3C8pkIILPXvqC3CVw7sj7TWRbY7dF
