@@ -1,0 +1,13 @@
+{
+  "state_dir": "~/.local/state/pr-loop",
+  "lease_minutes": 90,
+  "max_tries": 2,
+  "max_checks_per_day": 6,
+  "hold_label": "hold",
+  "check_command": ["/ABSOLUTE/PATH/claude", "-p", "{prompt}", "--model", "sonnet", "--permission-mode", "auto"],
+  "repos": [
+    {"app": "purrtine", "slug": "bckizildemir/purrtine", "languages": [{"name": "English", "lang": "en"}, {"name": "Turkish", "lang": "tr"}], "skip": []},
+    {"app": "triq", "slug": "bckizildemir/triq", "languages": [{"name": "English", "lang": "en"}], "skip": [],
+     "copy": {"TTB/Secrets.xcconfig": "TTB/Secrets.xcconfig.template"}}
+  ]
+}
