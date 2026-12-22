@@ -73,3 +73,6 @@ GEMINI.md
 .claude/skills/.trash/
 functions/.stryker-tmp/
 functions/reports/
+
+# Python
+__pycache__/
