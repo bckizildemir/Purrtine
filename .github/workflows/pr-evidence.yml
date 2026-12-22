@@ -72,3 +72,7 @@ jobs:
       - name: Test this PR's copy of the gate
         if: ${{ !cancelled() }}
         run: bash Scripts/test_evidence-gate.sh
+
+      - name: Test the PR loop
+        if: ${{ !cancelled() }}
+        run: python3 -I Scripts/pr-loop/test_pr_loop.py
