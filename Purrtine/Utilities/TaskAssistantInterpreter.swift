@@ -24,6 +24,11 @@ struct TaskAssistantInterpreter {
         }
     }
 
+    private enum TurkishPeriodTime {
+        case exact(TimeOfDay)
+        case nonExact
+    }
+
     private struct QueryAnalysis {
         let normalizedText: String
         let dominantLanguage: NLLanguage
@@ -279,7 +284,13 @@ struct TaskAssistantInterpreter {
             ("(?<![\\d:.])(\\d{1,2})\\s*(am|pm)\\b", false)
         ]
         let lowered = text.lowercased()
-        if let time = detectTurkishPeriodTime(in: lowered) { return time }
+        if let periodTime = detectTurkishPeriodTime(in: lowered) {
+            switch periodTime {
+            case .exact(let time): return time
+            // The generic clock parser would otherwise accept the number without its qualifier.
+            case .nonExact: return nil
+            }
+        }
         let range = NSRange(lowered.startIndex..<lowered.endIndex, in: lowered)
 
         for (pattern, hasMinute) in patterns {
@@ -308,12 +319,15 @@ struct TaskAssistantInterpreter {
         return nil
     }
 
-    /// With no "saat" or minutes, a Turkish period + hour needs a time suffix ("9'da") or a
-    /// phrase boundary ("… akşam 9"). A following word can instead be a unit or a task title.
-    /// Leave 12, 24-hour times, dotted forms and explicit am/pm to the existing clock parser.
-    private func detectTurkishPeriodTime(in text: String) -> TimeOfDay? {
-        let pattern = #"\b(ak[şs]am|sabah)\s+(?:(saat)\s+)?([0-9]{1,2})(?::([0-9]{2}))?"#
-            + #"(?![\w:]|\.[0-9]|\s*(?:am|pm)\b)(['’](?:da|de|ta|te)\b|(?=\s*[,.;!?]|\s*$))?"#
+    /// Treat an adjoining period as 12-hour notation for hours 1–11, unless an initial zero or
+    /// am/pm explicitly makes it a different clock notation. A dotted time still needs "saat".
+    /// Without "saat" or minutes, require a time suffix ("9'da") or a phrase boundary ("… akşam 9").
+    /// An adjoining before/after/approximate qualifier is not an exact time.
+    private func detectTurkishPeriodTime(in text: String) -> TurkishPeriodTime? {
+        let pattern = #"\b(ak[şs]am|sabah)\s+(?:(saat)\s+)?([0-9]{1,2})(?:([.:])([0-9]{2}))?"#
+            + #"(?![\w:]|\.[0-9]|\s*(?:am|pm)\b)"#
+            + #"(?:\s*(['’](?:[dt][ae]n|[ae])\b|(?:[öo]nce|sonra|civar[ıi]nda|gibi)\b)"#
+            + #"|(['’](?:[dt][ae])\b|(?=\s*[,.;!?]|\s*$)))?"#
         guard let regex = try? NSRegularExpression(pattern: pattern) else { return nil }
 
         let range = NSRange(text.startIndex..<text.endIndex, in: text)
@@ -322,17 +336,23 @@ struct TaskAssistantInterpreter {
                 Range(match.range(at: index), in: text).map { text[$0] }
             }
 
-            guard let period = capture(1),
-                  let hour = capture(3).flatMap({ Int($0) }),
+            let hasSaat = capture(2) != nil
+            let separator = capture(4)
+            guard separator != "." || hasSaat else { continue }
+            if capture(6) != nil { return .nonExact }
+
+            guard hasSaat || separator == ":" || capture(7) != nil,
+                  let period = capture(1),
+                  let statedHour = capture(3),
+                  statedHour.first != "0",
+                  let hour = Int(statedHour),
                   (1...11).contains(hour) else { continue }
 
-            let minutes = capture(4)
-            guard capture(2) != nil || minutes != nil || capture(5) != nil else { continue }
             if let time = TimeOfDay(
                 hour: period == "sabah" ? hour : hour + 12,
-                minute: minutes.flatMap { Int($0) } ?? 0
+                minute: capture(5).flatMap { Int($0) } ?? 0
             ) {
-                return time
+                return .exact(time)
             }
         }
         return nil

@@ -13,6 +13,8 @@ struct TaskAssistantTurkishCompletionTimeTests {
         (text: "dün Luna'yı besledim akşam 9", hour: 21, minute: 0),
         (text: "dün akşam 21:30'da Luna'yı besledim", hour: 21, minute: 30),
         (text: "dün akşam saat 21.30'da Luna'yı besledim", hour: 21, minute: 30),
+        (text: "dün akşam saat 9.30'da Luna'yı besledim", hour: 21, minute: 30),
+        (text: "dün akşam 09:30'da Luna'yı besledim", hour: 9, minute: 30),
         (text: "dün akşam 9:30 am Luna'yı besledim", hour: 9, minute: 30)
     ])
     func completionUsesStatedPeriod(text: String, hour: Int, minute: Int) throws {
@@ -33,6 +35,10 @@ struct TaskAssistantTurkishCompletionTimeTests {
         "dün akşam 9 ml ile Luna'yı besledim",
         "dün sabah 9 saat bekleyip Luna'yı besledim",
         "dün akşam 0.25 ml ile Luna'yı besledim",
+        "dün akşam 9.30 Luna'yı besledim",
+        "dün akşam 9:30'dan önce Luna'yı besledim",
+        "dün akşam saat 9'a kadar Luna'yı besledim",
+        "dün akşam 9:30 civarında Luna'yı besledim",
         "dün akşam 12'de Luna'yı besledim",
         "dün akşam 9 görevi Luna'yı besledim"
     ])
