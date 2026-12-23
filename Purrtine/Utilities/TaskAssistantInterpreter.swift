@@ -266,10 +266,10 @@ struct TaskAssistantInterpreter {
     }
 
     /// A clock time the user stated, in the raw `text`, and only with a time marker: a colon ("9:30"),
-    /// "at"/"saat" ("at 9", "saat 9", "saat 21.30"), or am/pm ("9 pm"). A bare dotted number ("21.30",
-    /// "0.25 ml") is a time only right after "at"/"saat", so a dose in the notes is not 00:25. It is a
-    /// time the care was done, not a duration: "saat 9" is nine o'clock here, while the postpone reader
-    /// takes "9 saat" as nine hours. Turkish "akşam 9" (no am/pm) is not read as 21:00.
+    /// "at"/"saat" ("at 9", "saat 9", "saat 21.30"), am/pm ("9 pm"), or Turkish "sabah"/"akşam".
+    /// A bare dotted number ("21.30", "0.25 ml") is a time only right after "at"/"saat".
+    /// This is when the care was done, not a duration: "saat 9" is nine o'clock, while the
+    /// postpone reader takes "9 saat" as nine hours.
     private func detectCompletionTime(in text: String) -> TimeOfDay? {
         // Hour, minute (optional) and am/pm (optional) capture groups, by pattern.
         let patterns: [(pattern: String, hasMinute: Bool)] = [
@@ -279,6 +279,7 @@ struct TaskAssistantInterpreter {
             ("(?<![\\d:.])(\\d{1,2})\\s*(am|pm)\\b", false)
         ]
         let lowered = text.lowercased()
+        if let time = detectTurkishPeriodTime(in: lowered) { return time }
         let range = NSRange(lowered.startIndex..<lowered.endIndex, in: lowered)
 
         for (pattern, hasMinute) in patterns {
@@ -301,6 +302,36 @@ struct TaskAssistantInterpreter {
                 if isPM == false, hour == 12 { hour = 0 }
             }
             if let time = TimeOfDay(hour: hour, minute: minute) {
+                return time
+            }
+        }
+        return nil
+    }
+
+    /// With no "saat" or minutes, a Turkish period + hour needs a time suffix ("9'da") or a
+    /// phrase boundary ("… akşam 9"). A following word can instead be a unit or a task title.
+    /// Leave 12, 24-hour times, dotted forms and explicit am/pm to the existing clock parser.
+    private func detectTurkishPeriodTime(in text: String) -> TimeOfDay? {
+        let pattern = #"\b(ak[şs]am|sabah)\s+(?:(saat)\s+)?([0-9]{1,2})(?::([0-9]{2}))?"#
+            + #"(?![\w:]|\.[0-9]|\s*(?:am|pm)\b)(['’](?:da|de|ta|te)\b|(?=\s*[,.;!?]|\s*$))?"#
+        guard let regex = try? NSRegularExpression(pattern: pattern) else { return nil }
+
+        let range = NSRange(text.startIndex..<text.endIndex, in: text)
+        for match in regex.matches(in: text, range: range) {
+            func capture(_ index: Int) -> Substring? {
+                Range(match.range(at: index), in: text).map { text[$0] }
+            }
+
+            guard let period = capture(1),
+                  let hour = capture(3).flatMap({ Int($0) }),
+                  (1...11).contains(hour) else { continue }
+
+            let minutes = capture(4)
+            guard capture(2) != nil || minutes != nil || capture(5) != nil else { continue }
+            if let time = TimeOfDay(
+                hour: period == "sabah" ? hour : hour + 12,
+                minute: minutes.flatMap { Int($0) } ?? 0
+            ) {
                 return time
             }
         }
