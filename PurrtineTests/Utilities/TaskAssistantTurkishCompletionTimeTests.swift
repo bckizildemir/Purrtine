@@ -39,6 +39,8 @@ struct TaskAssistantTurkishCompletionTimeTests {
         "dün akşam 9:30'dan önce Luna'yı besledim",
         "dün akşam saat 9'a kadar Luna'yı besledim",
         "dün akşam 9:30 civarında Luna'yı besledim",
+        "dün akşam 9:30 civarı Luna'yı besledim",
+        "dün akşam 9:30 sularında Luna'yı besledim",
         "dün akşam 12'de Luna'yı besledim",
         "dün akşam 9 görevi Luna'yı besledim"
     ])
@@ -69,6 +71,27 @@ struct TaskAssistantTurkishCompletionTimeTests {
         #expect(completion.id == fixture.task.id)
         #expect(completion.day == nil)
         #expect(completion.time == nil)
+    }
+
+    @Test(arguments: [
+        (text: "dün sabah 9 saat sonra Luna'yı besledim", expectedMinutes: 540),
+        (text: "dün akşam 9:30'dan sonra Luna'yı besledim", expectedMinutes: 30)
+    ])
+    func sonraKeepsExistingPostponeIntent(text: String, expectedMinutes: Int) throws {
+        let fixture = try makeFixture()
+        let result = TaskAssistantInterpreter().interpret(
+            text: text,
+            tasks: [fixture.task],
+            referenceDate: fixture.reference
+        )
+
+        guard case .confirmation(let confirmation) = result,
+              case .postpone(let task, let minutes) = confirmation.action else {
+            Issue.record("Expected the existing postpone action; got \(result).")
+            return
+        }
+        #expect(task.id == fixture.task.id)
+        #expect(minutes == expectedMinutes)
     }
 
     private func makeFixture() throws -> (

@@ -326,7 +326,7 @@ struct TaskAssistantInterpreter {
     private func detectTurkishPeriodTime(in text: String) -> TurkishPeriodTime? {
         let pattern = #"\b(ak[şs]am|sabah)\s+(?:(saat)\s+)?([0-9]{1,2})(?:([.:])([0-9]{2}))?"#
             + #"(?![\w:]|\.[0-9]|\s*(?:am|pm)\b)"#
-            + #"(?:\s*(['’](?:[dt][ae]n|[ae])\b|(?:[öo]nce|sonra|civar[ıi]nda|gibi)\b)"#
+            + #"(?:\s*(['’](?:[dt][ae]n|[ae])\b|(?:[öo]nce|sonra|civar[ıi](?:nda)?|sular[ıi]nda|gibi)\b)"#
             + #"|(['’](?:[dt][ae])\b|(?=\s*[,.;!?]|\s*$)))?"#
         guard let regex = try? NSRegularExpression(pattern: pattern) else { return nil }
 
