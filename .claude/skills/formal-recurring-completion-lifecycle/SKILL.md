@@ -119,7 +119,7 @@ refused rather than mapped to the open one, which would break `CompletesTheOccur
 
 `run.sh` lists the exact anchor lines per file.
 
-Sync commit: `9572531cdbd8cb15684c8c4aaec93c9c881145a7` (2026-12-23; #193 Turkish completion-time parsing changes the stated clock time for an already named day, not completion intent, the credited day, the occurrence guards or the completion lifecycle. Nonexact daypart phrases no longer supply a false clock time; the existing no-time behavior is unchanged. No TLA+ transition changes. Previous sync `71bc232`).
+Sync commit: `1d2095ae46a02a7a62bfca985e66b0285c87e408` (2026-12-23; #193 Turkish completion-time parsing changes the stated clock time for an already named day, not completion intent, the credited day, the occurrence guards or the completion lifecycle. Nonexact daypart phrases no longer supply a false clock time; the existing no-time behavior is unchanged. No TLA+ transition changes. Previous sync `71bc232`).
 Any commit listed may have changed what the model describes, even when the anchors still match. Move the
 sync commit forward only after you re-read those changes and confirm the model still describes them.
 
