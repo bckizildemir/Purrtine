@@ -125,6 +125,45 @@ struct NotificationActionCoordinatorTests {
         #expect(fixture.spy.resyncCount == 0)
     }
 
+    /// The owner's phone, 2026-12-25: a day was missed, today's reminder fires, and its Complete said
+    /// "Not recorded". Today is still undone, so it is recorded; the missed day stays missed.
+    @Test
+    func aReminderForTodayCompletesTodayWhileAnEarlierDayIsMissed() async throws {
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: Date())
+        let twoDaysAgo = try #require(calendar.date(byAdding: .day, value: -2, to: today))
+        let fixture = try makeFixture(frequency: .daily, scheduledDate: twoDaysAgo)
+
+        let result = await fixture.coordinator.handle(.complete, taskId: fixture.task.id, occurrence: today)
+        let task = try #require(try fetchTask(id: fixture.task.id, in: fixture.container))
+
+        #expect(result.didPerformAction)
+        #expect(task.completions.map(\.completedForDate) == [today])
+        #expect(TaskActionService.openOccurrence(of: task) == calendar.date(byAdding: .day, value: 1, to: today))
+        #expect(fixture.refusalNotice.postedTaskIds.isEmpty)
+    }
+
+    /// Yesterday's reminder is still on the lock screen after today was completed: yesterday is still
+    /// undone, so its Complete records yesterday and does not pull the open day back.
+    @Test
+    func aReminderForAMissedDayCompletesThatDayAfterALaterOneWasDone() async throws {
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: Date())
+        let yesterday = try #require(calendar.date(byAdding: .day, value: -1, to: today))
+        let tomorrow = try #require(calendar.date(byAdding: .day, value: 1, to: today))
+        let fixture = try makeFixture(frequency: .daily, scheduledDate: yesterday)
+        fixture.task.createdAt = yesterday
+        try fixture.container.mainContext.save()
+        _ = await fixture.coordinator.handle(.complete, taskId: fixture.task.id, occurrence: today)
+
+        let result = await fixture.coordinator.handle(.complete, taskId: fixture.task.id, occurrence: yesterday)
+        let task = try #require(try fetchTask(id: fixture.task.id, in: fixture.container))
+
+        #expect(result.didPerformAction)
+        #expect(task.completions.map(\.completedForDate).sorted() == [yesterday, today])
+        #expect(TaskActionService.openOccurrence(of: task) == tomorrow)
+    }
+
     @Test
     func anAcceptedOrFailedForOtherReasonsActionPostsNoNotice() async throws {
         let fixture = try makeFixture(frequency: .daily)
@@ -403,7 +442,10 @@ struct NotificationActionCoordinatorTests {
         #expect(fixture.spy.removedDeliveredTaskIds.isEmpty)
     }
 
-    private func makeFixture(frequency: CareTaskFrequency) throws -> (
+    private func makeFixture(
+        frequency: CareTaskFrequency,
+        scheduledDate: Date = Calendar.current.startOfDay(for: Date())
+    ) throws -> (
         container: ModelContainer,
         task: CareTask,
         schedule: CareTaskSchedule,
@@ -426,7 +468,7 @@ struct NotificationActionCoordinatorTests {
         let caregiver = Caregiver(name: "Primary Caregiver", role: .primary)
         let task = CareTask(title: "Feed Mochi")
         let schedule = CareTaskSchedule(
-            scheduledDate: Calendar.current.startOfDay(for: Date()),
+            scheduledDate: scheduledDate,
             frequency: frequency,
             frequencyInterval: 1,
             endDate: nil,
