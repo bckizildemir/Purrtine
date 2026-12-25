@@ -315,6 +315,22 @@ struct NotificationManagerSchedulingTests {
         #expect(fakeCenter.addedRequests.isEmpty)
     }
 
+    /// The overdue alert of urgent medication keeps the short delays: it never offers "tomorrow".
+    @Test
+    func overdueUrgentMedicationKeepsTheShortDelays() async throws {
+        let fakeCenter = FakeUserNotificationCenterClient()
+        let sut = try makeManager(notificationCenter: fakeCenter)
+        await sut.checkAuthorizationStatus()
+
+        try await sut.resyncCareTaskNotifications(with: [makeInfo(category: .medication, priority: .urgent)])
+
+        #expect(fakeCenter.addedRequests.contains { $0.identifier.contains("_overdue_") })
+        #expect(
+            Set(fakeCenter.addedRequests.map(\.content.categoryIdentifier))
+                == [NotificationCategory.medicationCritical.identifier]
+        )
+    }
+
     @Test(arguments: [-1, 0, Int.max])
     func invalidOverdueDelaysDoNotCreateMalformedAlerts(delayMinutes: Int) async throws {
         var settings = NotificationSettings.default
@@ -427,7 +443,9 @@ struct NotificationManagerSchedulingTests {
         frequencyInterval: Int = 1,
         endDate: Date? = nil,
         customDays: [Int]? = nil,
-        reminderMinutes: Int? = 15
+        reminderMinutes: Int? = 15,
+        category: CareTaskCategory = .feeding,
+        priority: CareTaskPriority = .medium
     ) -> NotificationScheduleInfo {
         NotificationScheduleInfo(
             scheduleId: UUID(),
@@ -435,9 +453,9 @@ struct NotificationManagerSchedulingTests {
             taskTitle: "Feed Miso",
             taskDescription: nil,
             catNames: "Miso",
-            category: .feeding,
+            category: category,
             iconName: "fork.knife",
-            priority: .medium,
+            priority: priority,
             scheduledDate: scheduledDate ?? Date().addingTimeInterval(86_400),
             scheduledTime: scheduledTime,
             frequency: frequency,

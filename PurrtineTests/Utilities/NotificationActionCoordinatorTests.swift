@@ -166,6 +166,25 @@ struct NotificationActionCoordinatorTests {
         #expect(TaskActionService.openOccurrence(of: task) == tomorrow)
     }
 
+    /// A one-off's reminder is on the lock screen, and the task is then moved to a later day. The old
+    /// reminder's Complete must not close the moved task.
+    @Test
+    func aReminderForTheOldDayOfAMovedOneOffRecordsNothing() async throws {
+        let calendar = Calendar.current
+        let today = calendar.startOfDay(for: Date())
+        let nextWeek = try #require(calendar.date(byAdding: .day, value: 7, to: today))
+        let fixture = try makeFixture(frequency: .once, scheduledDate: nextWeek)
+
+        let result = await fixture.coordinator.handle(.complete, taskId: fixture.task.id, occurrence: today)
+        let task = try #require(try fetchTask(id: fixture.task.id, in: fixture.container))
+
+        #expect(result.didPerformAction == false)
+        #expect(task.completions.isEmpty)
+        #expect(task.status == .pending)
+        #expect(TaskActionService.openOccurrence(of: task) == nextWeek)
+        #expect(fixture.refusalNotice.postedReasons == [.notDue])
+    }
+
     @Test
     func anAcceptedOrFailedForOtherReasonsActionPostsNoNotice() async throws {
         let fixture = try makeFixture(frequency: .daily)
