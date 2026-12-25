@@ -78,15 +78,16 @@ struct NotificationActionCoordinatorTests {
         let task = try #require(try fetchTask(id: fixture.task.id, in: fixture.container))
 
         #expect(result.didPerformAction == false)
+        #expect(fixture.refusalNotice.postedReasons == [.alreadyDone])
         #expect(task.completions.count == 1)
         #expect(task.activeSchedule?.scheduledDate != yesterdaysOccurrence)
         #expect(fixture.spy.resyncCount == resyncsBefore)
     }
 
-    /// Yesterday is still open, today's reminder fires and the caregiver taps Complete on it.
-    /// Recording today would skip yesterday, and recording yesterday credits the wrong day.
+    /// Today is still open and the caregiver taps Complete on tomorrow's early reminder. Tomorrow has not
+    /// come yet, and recording today would credit the wrong day.
     @Test
-    func completeActionForALaterOccurrenceThanTheOpenOneRecordsNothing() async throws {
+    func completeActionForADayAfterTodayRecordsNothing() async throws {
         let fixture = try makeFixture(frequency: .daily)
         let laterOccurrence = try #require(
             Calendar.current.date(byAdding: .day, value: 1, to: fixture.schedule.scheduledDate)
@@ -104,7 +105,7 @@ struct NotificationActionCoordinatorTests {
         #expect(task.activeSchedule?.id == fixture.schedule.id)
     }
 
-    /// After a missed day the reminder's Complete stays refused, but the caregiver is told (#141).
+    /// A refused Complete is not silent: the caregiver is told (#141).
     @Test
     func aRefusedReminderCompleteTellsTheCaregiverAndRecordsNothing() async throws {
         let fixture = try makeFixture(frequency: .daily)
@@ -121,6 +122,7 @@ struct NotificationActionCoordinatorTests {
 
         #expect(result.didPerformAction == false)
         #expect(fixture.refusalNotice.postedTaskIds == [fixture.task.id])
+        #expect(fixture.refusalNotice.postedReasons == [.notDue])
         #expect(task.completions.isEmpty)
         #expect(fixture.spy.resyncCount == 0)
     }
@@ -184,8 +186,8 @@ struct NotificationActionCoordinatorTests {
         let manager = try await makeManager(center: center)
         let taskId = UUID()
 
-        await manager.postCompletionNotRecordedNotice(forTaskId: taskId)
-        await manager.postCompletionNotRecordedNotice(forTaskId: taskId)
+        await manager.postCompletionNotRecordedNotice(forTaskId: taskId, reason: .notDue)
+        await manager.postCompletionNotRecordedNotice(forTaskId: taskId, reason: .alreadyDone)
 
         let identifiers = center.addedRequests.map(\.identifier)
         let expected = NotificationManager.completionRefusalNoticeIdentifier(forTaskId: taskId)
@@ -195,6 +197,9 @@ struct NotificationActionCoordinatorTests {
         #expect(request.content.body == String(localized: .notificationCompletionRefusedBody))
         #expect(request.content.userInfo["taskId"] == nil)
         #expect(request.trigger == nil)
+        let alreadyDone = try #require(center.addedRequests.last)
+        #expect(alreadyDone.content.title == String(localized: .notificationCompletionAlreadyDoneTitle))
+        #expect(alreadyDone.content.body == String(localized: .notificationCompletionAlreadyDoneBody))
     }
 
     @Test
@@ -203,7 +208,7 @@ struct NotificationActionCoordinatorTests {
         let manager = try await makeManager(center: center)
         manager.settings.isEnabled = false
 
-        await manager.postCompletionNotRecordedNotice(forTaskId: UUID())
+        await manager.postCompletionNotRecordedNotice(forTaskId: UUID(), reason: .notDue)
 
         #expect(center.addedRequests.isEmpty)
     }
@@ -239,6 +244,25 @@ struct NotificationActionCoordinatorTests {
         #expect(fixture.spy.syncBadgeCallCount == 1)
     }
 
+    /// "Tomorrow morning" is resolved at the tap and handed on as minutes, for the reminder's own day.
+    @Test
+    func aNamedMomentSnoozesUntilThatMoment() async throws {
+        let fixture = try makeFixture(frequency: .once)
+        let day = fixture.schedule.scheduledDate
+        let earliest = ReminderSnoozeMoment.tomorrowMorning.minutes(from: Date())
+
+        let result = await fixture.coordinator.handle(
+            .snoozeUntil(.tomorrowMorning),
+            taskId: fixture.task.id,
+            occurrence: day
+        )
+
+        let delay = try #require(fixture.spy.snoozedRequests.first?.delayMinutes)
+        #expect(result.didPerformAction)
+        #expect((earliest - 1...earliest).contains(delay))
+        #expect(fixture.spy.snoozedOccurrences == [day])
+    }
+
     @Test
     func invalidTaskIdentifierIsNoOpAndKeepsDeliveredNotification() async throws {
         let fixture = try makeFixture(frequency: .once)
@@ -268,8 +292,8 @@ struct NotificationActionCoordinatorTests {
         #expect(fixture.spy.snoozedOccurrences == [tomorrow, fixture.schedule.scheduledDate])
     }
 
-    /// A snooze made from the reminder for day D carries D in the content a later Complete reads. With an
-    /// earlier day still open, that Complete records nothing.
+    /// A snooze made from the reminder for day D carries D in the content a later Complete reads. While D
+    /// has not come yet, that Complete records nothing and credits no other day.
     @Test
     func aSnoozedReminderCarriesItsDayAndCannotCompleteAnotherOne() async throws {
         let fixture = try makeFixture(frequency: .daily)
@@ -510,8 +534,10 @@ struct NotificationActionCoordinatorTests {
 @MainActor
 private final class RefusalNoticeSpy: CompletionRefusalNoticePosting {
     private(set) var postedTaskIds: [UUID] = []
+    private(set) var postedReasons: [CompletionRefusalNoticeReason] = []
 
-    func postCompletionNotRecordedNotice(forTaskId taskId: UUID) async {
+    func postCompletionNotRecordedNotice(forTaskId taskId: UUID, reason: CompletionRefusalNoticeReason) async {
         postedTaskIds.append(taskId)
+        postedReasons.append(reason)
     }
 }

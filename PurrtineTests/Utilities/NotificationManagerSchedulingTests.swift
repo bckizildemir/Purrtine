@@ -110,9 +110,11 @@ struct NotificationManagerSchedulingTests {
         }
         #expect(fakeCenter.addedRequests.map(\.identifier) == expectedIdentifiers)
         #expect(scheduledDates == expectedDates)
-        #expect(fakeCenter.addedRequests.allSatisfy { request in
-            request.content.categoryIdentifier == NotificationCategory.taskReminder.identifier
-        })
+        // The buttons follow the hour the reminder fires at, not the hour the task is due.
+        let expectedCategories = expectedDates.map {
+            NotificationCategory.taskReminder.identifier(for: ReminderDayPart(containing: $0))
+        }
+        #expect(fakeCenter.addedRequests.map(\.content.categoryIdentifier) == expectedCategories)
     }
 
     @Test
@@ -224,7 +226,7 @@ struct NotificationManagerSchedulingTests {
         #expect(trigger.dateComponents.day == expectedComponents.day)
         #expect(trigger.dateComponents.hour == expectedComponents.hour)
         #expect(trigger.dateComponents.minute == expectedComponents.minute)
-        #expect(overdueRequest.content.categoryIdentifier == NotificationCategory.taskOverdue.identifier)
+        #expect(overdueRequest.content.categoryIdentifier == NotificationCategory.taskOverdue.identifier(for: .day))
     }
 
     @Test
@@ -325,7 +327,7 @@ struct NotificationManagerSchedulingTests {
 
         #expect(fakeCenter.addedRequests.count == 1)
         #expect(fakeCenter.addedRequests.contains {
-            $0.content.categoryIdentifier == NotificationCategory.taskOverdue.identifier
+            $0.content.categoryIdentifier.hasPrefix(NotificationCategory.taskOverdue.identifier)
         } == false)
     }
 

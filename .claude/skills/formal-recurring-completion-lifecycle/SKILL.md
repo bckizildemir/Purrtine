@@ -68,8 +68,9 @@ The four paths below broke the rules until #141. The fix is one check every comp
   must not already have a completion (owner decision 2, 2026-11-16: an earlier open, missed day does not
   block a later day up to today). Completing a later day leaves the earlier open days behind as missed
   (no completion) and the open day moves past the completed day. A day before the open day, filled in late,
-  is recorded only: the open day does not move back. A reminder's Complete still names its day and must be
-  the open one (owner decision 1).
+  is recorded only: the open day does not move back. A reminder's Complete follows the same rule for its own
+  day (owner, 2026-12-25, replaces owner decision 1: it had to be the open day). While its day is the open
+  one it still completes it as the open day (`TaskActionService.reminderCompletionInput`, `Asked` in the model).
 
 A named day is never combined with `expectedOccurrence`: the completion sheet, the list row and the Whiskers
 card pass the open day only when they name no day of their own (a day named in the calendar or by Whiskers is
@@ -83,8 +84,8 @@ is already done, hasn't come yet, or is no longer due. Check the task list." (`C
    allowed (the earlier days stay missed on purpose) and only a day after today is refused
    (`NoFutureDayCompleted`).
 2. **`CompletesTheOccurrenceShown`**: a reminder's Complete, or a Whiskers card / sheet confirmed after the
-   task was completed elsewhere, credited a different day. Now they name their day and are refused when it
-   is no longer open.
+   task was completed elsewhere, credited a different day. Now they name their day and never credit another:
+   a card or sheet is refused when its day is no longer open, a reminder when its day is done or not here yet.
 3. **`CompletedNeverReappears`**: Edit Task saved its opened date over a schedule a reminder had moved.
    Now Save writes the date only when the caregiver changed it (`TaskFormPersistence.updateTask`,
    `openedScheduledDate`).

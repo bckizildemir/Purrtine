@@ -8,81 +8,70 @@ enum NotificationCategory: String, CaseIterable {
     case taskOverdue = "TASK_OVERDUE"
     case taskUpcoming = "TASK_UPCOMING"
     case medicationCritical = "MEDICATION_CRITICAL"
-    
+
+    /// The category without a part of the day. Urgent medication always uses it. The others keep it
+    /// registered for reminders delivered before the parts existed.
     var identifier: String { rawValue }
-    
-    var actions: [UNNotificationAction] {
-        switch self {
-        case .taskReminder, .taskUpcoming:
+
+    /// The category of a reminder that fires in `dayPart`. Urgent medication is offered short delays
+    /// only, never "tomorrow".
+    func identifier(for dayPart: ReminderDayPart) -> String {
+        self == .medicationCritical ? identifier : "\(rawValue)_\(dayPart.rawValue)"
+    }
+
+    /// Everything to register with iOS: identifier and buttons.
+    static var registrations: [(identifier: String, actions: [UNNotificationAction])] {
+        allCases.map { ($0.identifier, fixedDelayActions) }
+            + allCases.filter { $0 != .medicationCritical }.flatMap { category in
+                ReminderDayPart.allCases.map { (category.identifier(for: $0), actions(for: $0)) }
+            }
+    }
+
+    private static var complete: UNNotificationAction {
+        action("COMPLETE_ACTION", String(localized: .notificationActionComplete))
+    }
+
+    private static var in30Minutes: UNNotificationAction {
+        action("REMIND_30MIN", String(localized: .notificationActionRemind30Min))
+    }
+
+    private static var in1Hour: UNNotificationAction {
+        action("REMIND_1HOUR", String(localized: .notificationActionRemind1Hour))
+    }
+
+    private static var fixedDelayActions: [UNNotificationAction] {
+        [
+            complete,
+            action("REMIND_10MIN", String(localized: .notificationActionRemind10Min)),
+            in30Minutes,
+            in1Hour
+        ]
+    }
+
+    private static func actions(for dayPart: ReminderDayPart) -> [UNNotificationAction] {
+        let tomorrow = action("REMIND_TOMORROW", String(localized: .notificationActionRemindTomorrow))
+        switch dayPart {
+        case .day:
             return [
-                UNNotificationAction(
-                    identifier: "COMPLETE_ACTION",
-                    title: String(localized: .notificationActionComplete),
-                    options: []
-                ),
-                UNNotificationAction(
-                    identifier: "REMIND_10MIN",
-                    title: String(localized: .notificationActionRemind10Min),
-                    options: []
-                ),
-                UNNotificationAction(
-                    identifier: "REMIND_30MIN",
-                    title: String(localized: .notificationActionRemind30Min),
-                    options: []
-                ),
-                UNNotificationAction(
-                    identifier: "REMIND_1HOUR",
-                    title: String(localized: .notificationActionRemind1Hour),
-                    options: []
-                )
+                complete,
+                in1Hour,
+                action("REMIND_EVENING", String(localized: .notificationActionRemindEvening)),
+                tomorrow
             ]
-        case .taskOverdue:
+        case .evening:
+            return [complete, in30Minutes, in1Hour, tomorrow]
+        case .night:
             return [
-                UNNotificationAction(
-                    identifier: "COMPLETE_ACTION",
-                    title: String(localized: .notificationActionComplete),
-                    options: []
-                ),
-                UNNotificationAction(
-                    identifier: "REMIND_10MIN",
-                    title: String(localized: .notificationActionRemind10Min),
-                    options: []
-                ),
-                UNNotificationAction(
-                    identifier: "REMIND_30MIN",
-                    title: String(localized: .notificationActionRemind30Min),
-                    options: []
-                ),
-                UNNotificationAction(
-                    identifier: "REMIND_1HOUR",
-                    title: String(localized: .notificationActionRemind1Hour),
-                    options: []
-                )
-            ]
-        case .medicationCritical:
-            return [
-                UNNotificationAction(
-                    identifier: "COMPLETE_ACTION",
-                    title: String(localized: .notificationActionComplete),
-                    options: []
-                ),
-                UNNotificationAction(
-                    identifier: "REMIND_10MIN",
-                    title: String(localized: .notificationActionRemind10Min),
-                    options: []
-                ),
-                UNNotificationAction(
-                    identifier: "REMIND_30MIN",
-                    title: String(localized: .notificationActionRemind30Min),
-                    options: []
-                ),
-                UNNotificationAction(
-                    identifier: "REMIND_1HOUR",
-                    title: String(localized: .notificationActionRemind1Hour),
-                    options: []
-                )
+                complete,
+                in30Minutes,
+                in1Hour,
+                action("REMIND_MORNING", String(localized: .notificationActionRemindMorning))
             ]
         }
+    }
+
+    private static func action(_ identifier: String, _ title: String) -> UNNotificationAction {
+        UNNotificationAction(identifier: identifier, title: title, options: [])
     }
 }
 
@@ -244,10 +233,10 @@ final class NotificationManager:
     
     // MARK: - Setup
     private func setupNotificationCategories() {
-        let categories = NotificationCategory.allCases.map { category in
+        let categories = NotificationCategory.registrations.map { registration in
             UNNotificationCategory(
-                identifier: category.identifier,
-                actions: category.actions,
+                identifier: registration.identifier,
+                actions: registration.actions,
                 intentIdentifiers: [],
                 options: [.customDismissAction, .allowInCarPlay]
             )
@@ -522,6 +511,7 @@ final class NotificationManager:
             identifier: candidate.identifier,
             content: createNotificationContent(
                 for: candidate.info,
+                firingAt: candidate.fireDate,
                 isOverdue: candidate.isOverdue,
                 occurrenceDate: candidate.occurrenceDate
             ),
@@ -641,6 +631,7 @@ final class NotificationManager:
 
     private func createNotificationContent(
         for info: NotificationScheduleInfo,
+        firingAt fireDate: Date,
         isOverdue: Bool = false,
         occurrenceDate: Date? = nil
     ) -> UNMutableNotificationContent {
@@ -669,7 +660,7 @@ final class NotificationManager:
         } else {
             notificationCategory = .taskReminder
         }
-        content.categoryIdentifier = notificationCategory.identifier
+        content.categoryIdentifier = notificationCategory.identifier(for: ReminderDayPart(containing: fireDate))
 
         if settings.showTaskDetails {
             content.userInfo = [
@@ -820,7 +811,11 @@ final class NotificationManager:
         guard snoozeGenerations[info.taskId, default: 0] == generation else { return }
         guard areRemindersOn else { throw NotificationSchedulingError.remindersOff }
 
-        let content = createNotificationContent(for: info, occurrenceDate: info.occurrenceDate)
+        let content = createNotificationContent(
+            for: info,
+            firingAt: Date().addingTimeInterval(delayInterval),
+            occurrenceDate: info.occurrenceDate
+        )
         let trigger = UNTimeIntervalNotificationTrigger(timeInterval: delayInterval, repeats: false)
         let request = UNNotificationRequest(
             identifier: "snooze_\(info.taskId.uuidString)_\(Int(Date().timeIntervalSince1970 * 1_000))",
@@ -871,17 +866,23 @@ final class NotificationManager:
         "completion_refused_\(taskId.uuidString)"
     }
 
-    /// Posts the notice right away. It honours the Reminders setting and the system permission like
+    /// Posts the notice right away: nothing was recorded, and why. It honours the Reminders setting and the system permission like
     /// every other notification. It carries no `taskId`, so a tap opens the app and resyncs,
     /// completions and reminder cleanup never touch it.
-    func postCompletionNotRecordedNotice(forTaskId taskId: UUID) async {
+    func postCompletionNotRecordedNotice(forTaskId taskId: UUID, reason: CompletionRefusalNoticeReason) async {
         guard AppLaunchConfiguration.current.disablesRealNotifications == false else { return }
         let status = await refreshAuthorizationStatusFromSystem()
         guard settings.isEnabled, status.allowsReminderConfiguration else { return }
 
         let content = UNMutableNotificationContent()
-        content.title = String(localized: .notificationCompletionRefusedTitle)
-        content.body = String(localized: .notificationCompletionRefusedBody)
+        switch reason {
+        case .alreadyDone:
+            content.title = String(localized: .notificationCompletionAlreadyDoneTitle)
+            content.body = String(localized: .notificationCompletionAlreadyDoneBody)
+        case .notDue:
+            content.title = String(localized: .notificationCompletionRefusedTitle)
+            content.body = String(localized: .notificationCompletionRefusedBody)
+        }
         content.sound = settings.soundEnabled ? .default : nil
         let request = UNNotificationRequest(
             identifier: Self.completionRefusalNoticeIdentifier(forTaskId: taskId),

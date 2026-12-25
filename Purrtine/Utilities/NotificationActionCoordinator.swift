@@ -5,6 +5,7 @@ import UserNotifications
 enum NotificationActionCommand: Equatable, Sendable {
     case complete
     case snooze(minutes: Int)
+    case snoozeUntil(ReminderSnoozeMoment)
 
     init?(identifier: String) {
         switch identifier {
@@ -16,6 +17,12 @@ enum NotificationActionCommand: Equatable, Sendable {
             self = .snooze(minutes: 30)
         case "REMIND_1HOUR":
             self = .snooze(minutes: 60)
+        case "REMIND_EVENING":
+            self = .snoozeUntil(.thisEvening)
+        case "REMIND_TOMORROW":
+            self = .snoozeUntil(.tomorrowMorning)
+        case "REMIND_MORNING":
+            self = .snoozeUntil(.nextMorning)
         default:
             return nil
         }
@@ -26,16 +33,22 @@ struct NotificationActionResult: Equatable, Sendable {
     let didPerformAction: Bool
 }
 
+/// Why a reminder's Complete recorded nothing, as far as the caregiver needs to know.
+enum CompletionRefusalNoticeReason: Equatable, Sendable {
+    case alreadyDone
+    case notDue
+}
+
 /// Tells the caregiver that a reminder's Complete was refused and nothing was recorded (#141).
 @MainActor
 protocol CompletionRefusalNoticePosting {
-    func postCompletionNotRecordedNotice(forTaskId taskId: UUID) async
+    func postCompletionNotRecordedNotice(forTaskId taskId: UUID, reason: CompletionRefusalNoticeReason) async
 }
 
 /// Posts nothing: for launches that must not touch the real notification center.
 @MainActor
 struct SilentCompletionRefusalNotice: CompletionRefusalNoticePosting {
-    func postCompletionNotRecordedNotice(forTaskId taskId: UUID) async {}
+    func postCompletionNotRecordedNotice(forTaskId taskId: UUID, reason: CompletionRefusalNoticeReason) async {}
 }
 
 @MainActor
@@ -64,18 +77,13 @@ final class NotificationActionCoordinator {
         do {
             switch action {
             case .complete:
-                // A reminder names its occurrence; one without it (made before #141) completes the open one.
-                let input = CareTaskCompletionInput(expectedOccurrence: occurrence)
-                try await taskWriter.complete(try fetchTask(taskId, in: context), with: input, in: context)
+                let task = try fetchTask(taskId, in: context)
+                let input = TaskActionService.reminderCompletionInput(for: task, occurrence: occurrence)
+                try await taskWriter.complete(task, with: input, in: context)
             case .snooze(let minutes):
-                // No await before the writer reads the task's snooze generation: a completion landing
-                // in between would be missed (#142). The scheduler checks the permission itself and
-                // throws, which the catch below reports as no action.
-                try await taskWriter.snooze(
-                    try fetchTask(taskId, in: context),
-                    minutes: minutes,
-                    occurrence: occurrence
-                )
+                try await snooze(taskId, minutes: minutes, occurrence: occurrence, in: context)
+            case .snoozeUntil(let moment):
+                try await snooze(taskId, minutes: moment.minutes(from: Date()), occurrence: occurrence, in: context)
             }
 
             return NotificationActionResult(didPerformAction: true)
@@ -86,12 +94,35 @@ final class NotificationActionCoordinator {
             return NotificationActionResult(didPerformAction: true)
         } catch TaskActionError.occurrenceNotOpen where action == .complete {
             // The tap did nothing, and the lock screen would show nothing: say so (#141).
-            await refusalNotice.postCompletionNotRecordedNotice(forTaskId: taskId)
+            await refusalNotice.postCompletionNotRecordedNotice(
+                forTaskId: taskId,
+                reason: refusalReason(taskId, occurrence: occurrence, in: context)
+            )
             return NotificationActionResult(didPerformAction: false)
         } catch {
             print("❌ Failed to handle notification action for task \(taskId): \(error.localizedDescription)")
             return NotificationActionResult(didPerformAction: false)
         }
+    }
+
+    /// No await before the writer reads the task's snooze generation: a completion landing in between
+    /// would be missed (#142). The scheduler checks the permission itself and throws, which `handle`
+    /// reports as no action.
+    private func snooze(_ taskId: UUID, minutes: Int, occurrence: Date?, in context: ModelContext) async throws {
+        try await taskWriter.snooze(try fetchTask(taskId, in: context), minutes: minutes, occurrence: occurrence)
+    }
+
+    private func refusalReason(
+        _ taskId: UUID,
+        occurrence: Date?,
+        in context: ModelContext
+    ) -> CompletionRefusalNoticeReason {
+        guard let occurrence,
+              let task = try? fetchTask(taskId, in: context),
+              TaskCalendarDerivation.hasCompletion(for: task, on: occurrence, calendar: .current) else {
+            return .notDue
+        }
+        return .alreadyDone
     }
 
     private func fetchTask(_ taskId: UUID, in context: ModelContext) throws -> CareTask {
