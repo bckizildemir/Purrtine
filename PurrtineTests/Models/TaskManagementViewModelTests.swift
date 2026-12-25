@@ -197,13 +197,32 @@ struct TaskManagementViewModelTests {
     func unsavedOneTapCompletionShowsTheNotSavedMessage() async throws {
         let fixture = try makeCompletionFixture()
         let spy = CareTaskWriterSpy()
-        spy.completeError = TaskActionError.caregiverUnavailable
+        spy.completeError = CocoaError(.fileWriteUnknown)
         let sut = TaskManagementViewModel(taskWriter: spy)
         sut.configure(with: fixture.context, tasks: [fixture.task])
 
         await sut.completeCareTask(fixture.task, by: nil).value
 
         #expect(sut.actionFailure == .completionNotSaved)
+        #expect(sut.isShowingActionFailure)
+        #expect(sut.isShowingReminderWarning == false)
+    }
+
+    /// Retrying cannot create a caregiver, so the one-tap alert must name that refusal
+    /// instead of the catch-all "Try again" save failure.
+    @Test(.bug("https://github.com/bckizildemir/Purrtine/issues/239"))
+    func oneTapCompletionWithNoCaregiverShowsTheCaregiverMessage() async throws {
+        let fixture = try makeCompletionFixture()
+        let spy = CareTaskWriterSpy()
+        spy.completeError = TaskActionError.caregiverUnavailable
+        let sut = TaskManagementViewModel(taskWriter: spy)
+        sut.configure(with: fixture.context, tasks: [fixture.task])
+
+        await sut.completeCareTask(fixture.task, by: nil).value
+
+        #expect(sut.actionFailure == .caregiverUnavailable)
+        #expect(sut.actionFailure?.message == String(localized: .errorTaskActionCaregiverUnavailable))
+        #expect(sut.actionFailure?.message != String(localized: .errorDataSaveMessage))
         #expect(sut.isShowingActionFailure)
         #expect(sut.isShowingReminderWarning == false)
     }
@@ -550,7 +569,7 @@ struct TaskManagementViewModelTests {
     func aFailureRaisedWhileTheDeleteAlertIsUpShowsOnceItCloses() async throws {
         let fixture = try makeCompletionFixture()
         let spy = CareTaskWriterSpy()
-        spy.completeError = TaskActionError.caregiverUnavailable
+        spy.completeError = CocoaError(.fileWriteUnknown)
         let sut = TaskManagementViewModel(taskWriter: spy)
         sut.configure(with: fixture.context, tasks: [fixture.task])
         sut.requestTaskDeletion(fixture.task)
@@ -593,7 +612,7 @@ struct TaskManagementViewModelTests {
     func unsavedOneTapCompletionShowsTheFailureOnceAnOpenSheetHasClosed() async throws {
         let fixture = try makeCompletionFixture()
         let spy = CareTaskWriterSpy()
-        spy.completeError = TaskActionError.caregiverUnavailable
+        spy.completeError = CocoaError(.fileWriteUnknown)
         let sut = TaskManagementViewModel(taskWriter: spy)
         sut.configure(with: fixture.context, tasks: [fixture.task])
         sut.presentTaskTemplateSelection()
@@ -728,7 +747,7 @@ struct TaskManagementViewModelTests {
         let otherTask = CareTask(title: "Brush")
         fixture.context.insert(otherTask)
         let spy = CareTaskWriterSpy()
-        spy.completeError = TaskActionError.caregiverUnavailable
+        spy.completeError = CocoaError(.fileWriteUnknown)
         spy.deleteError = CocoaError(.fileWriteUnknown)
         let sut = TaskManagementViewModel(taskWriter: spy)
         sut.configure(with: fixture.context, tasks: [fixture.task, otherTask])
@@ -755,7 +774,7 @@ struct TaskManagementViewModelTests {
     func theNextAlertWaitsUntilTheClosingAlertsWriteHasFinished() async throws {
         let fixture = try makeCompletionFixture()
         let spy = CareTaskWriterSpy()
-        spy.completeError = TaskActionError.caregiverUnavailable
+        spy.completeError = CocoaError(.fileWriteUnknown)
         spy.deleteError = CocoaError(.fileWriteUnknown)
         let sut = TaskManagementViewModel(taskWriter: spy)
         sut.configure(with: fixture.context, tasks: [fixture.task])

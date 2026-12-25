@@ -404,13 +404,10 @@ private extension TaskCompletionView {
         // 1. Görevin atanmış bakıcısı
         // 2. Birincil bakıcı
         // 3. Tek bakıcı varsa o
-        if let assignedCaregiver = task.assignedCaregiver {
-            selectedCaregiver = assignedCaregiver
-        } else if let primary = caregivers.first(where: { $0.isPrimary }) {
-            selectedCaregiver = primary
-        } else if caregivers.count == 1 {
-            selectedCaregiver = caregivers.first
-        }
+        selectedCaregiver = TaskCompletionCaregiverPreselection.caregiver(
+            assigned: task.assignedCaregiver,
+            caregivers: caregivers
+        )
     }
     
     func loadPendingLibraryItem(_ item: PhotosPickerItem?) {

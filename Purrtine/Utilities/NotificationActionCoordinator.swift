@@ -84,8 +84,9 @@ final class NotificationActionCoordinator {
             // them. Reporting failure here would invite a second completion of the same occurrence.
             print("❌ Reminders stale after notification action for task \(taskId): \(error.localizedDescription)")
             return NotificationActionResult(didPerformAction: true)
-        } catch TaskActionError.occurrenceNotOpen where action == .complete {
-            // The tap did nothing, and the lock screen would show nothing: say so (#141).
+        } catch let error as TaskActionError where action == .complete
+            && (error == .occurrenceNotOpen || error == .caregiverUnavailable) {
+            // The tap did nothing, and the lock screen would show nothing: say so (#141, #239).
             await refusalNotice.postCompletionNotRecordedNotice(forTaskId: taskId)
             return NotificationActionResult(didPerformAction: false)
         } catch {
