@@ -866,8 +866,8 @@ final class NotificationManager:
         "completion_refused_\(taskId.uuidString)"
     }
 
-    /// Posts the notice right away: nothing was recorded, and why. It honours the Reminders setting and the system permission like
-    /// every other notification. It carries no `taskId`, so a tap opens the app and resyncs,
+    /// Posts the notice right away: nothing was recorded, and why. It honours the Reminders setting
+    /// and the system permission like every other notification. It carries no `taskId`, so a tap opens the app and resyncs,
     /// completions and reminder cleanup never touch it.
     func postCompletionNotRecordedNotice(forTaskId taskId: UUID, reason: CompletionRefusalNoticeReason) async {
         guard AppLaunchConfiguration.current.disablesRealNotifications == false else { return }
