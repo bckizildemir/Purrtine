@@ -54,8 +54,12 @@ enum TaskActionService {
     /// What a reminder's Complete asks for. The reminder names the day it was made for. While that is
     /// the open day, it is completed as the open day, now. Any other day follows the calendar's rule
     /// (`completionRefusal`): an undone day up to today is recorded for that day, and an earlier missed
-    /// day stays missed. A reminder with no day (made before #141) completes the open one.
+    /// day stays missed. A one-off has a single day, so an old reminder of a moved one-off completes
+    /// nothing. A reminder with no day (made before #141) completes the open one.
     static func reminderCompletionInput(for task: CareTask, occurrence: Date?) -> CareTaskCompletionInput {
+        if task.activeSchedule?.frequency == .once {
+            return CareTaskCompletionInput(expectedOccurrence: occurrence)
+        }
         guard let occurrence, openOccurrence(of: task) != Calendar.current.startOfDay(for: occurrence) else {
             return CareTaskCompletionInput(expectedOccurrence: occurrence)
         }

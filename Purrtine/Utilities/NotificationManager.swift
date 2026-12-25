@@ -653,10 +653,10 @@ final class NotificationManager:
 
         // Use proper category identifier to enable notification actions
         let notificationCategory: NotificationCategory
-        if isOverdue {
-            notificationCategory = .taskOverdue
-        } else if info.priority == .urgent && info.category == .medication {
+        if info.priority == .urgent && info.category == .medication {
             notificationCategory = .medicationCritical
+        } else if isOverdue {
+            notificationCategory = .taskOverdue
         } else {
             notificationCategory = .taskReminder
         }
