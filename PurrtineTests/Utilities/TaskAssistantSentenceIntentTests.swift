@@ -56,7 +56,7 @@ struct TaskAssistantSentenceIntentTests {
         feed("I fed Luna, she would not stop asking", .ask),
         med("Luna açtı, ilacını verdim", .done),
         feed("Kim'i besledim", .done, cat: "Kim"), feed("Mi beslendi", .done, cat: "Mi"),
-        feed("Mu'yu besledim", .done, cat: "Mu"), feed("Luna mama yedi", .ask), feed("Kim mama yedi, besledim", .done, cat: "Kim")
+        feed("Mu'yu besledim", .done, cat: "Mu"), feed("Luna mama yedi", .done), feed("Kim mama yedi, besledim", .done, cat: "Kim")
     ]
 
     /// A "not" in a note or a second sentence says nothing about the care (finding 32).

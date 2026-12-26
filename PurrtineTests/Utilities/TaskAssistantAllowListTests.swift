@@ -114,17 +114,111 @@ struct TaskAssistantAllowListTests {
         #expect(try card(for: report.text)?.category == report.done)
     }
 
-    /// Real reports that get no single card, only a question or a choice, as before this rule.
+    /// Real reports that still get only a question or a choice. Words to teach later.
+    @Test(arguments: [
+        Report(text: "I combed her fur", done: .grooming),
+        Report(text: "I put food in her bowl", done: .feeding),
+        Report(text: "I washed the water bowl and refilled it", done: .water),
+        Report(text: "ilacini damlattim", done: .medication),
+        Report(text: "kumunu eledim", done: .litter)
+    ])
+    func aReportThatIsStillAsked(report: Report) throws {
+        #expect(try card(for: report.text)?.category != report.done)
+    }
+
+    /// Asked in round one, taught since.
     @Test(arguments: [
         Report(text: "I changed the water", done: .water),
         Report(text: "Luna took her pill", done: .medication),
         Report(text: "Lunaya aksam yemegini verdim", done: .feeding),
         Report(text: "az once mama koydum", done: .feeding),
         Report(text: "su kabini doldurdum", done: .water),
-        Report(text: "Luna ilacini icti", done: .medication)
+        Report(text: "Luna ilacini icti", done: .medication),
+        Report(text: "Luna yemeğini yedi", done: .feeding),
+        Report(text: "Lunanın suyunu yeniledim", done: .water),
+        Report(text: "Luna’ya hapını yutturdum", done: .medication),
+        Report(text: "Lunayı fırçaladım", done: .grooming)
     ])
-    func aReportThatIsStillAsked(report: Report) throws {
-        #expect(try card(for: report.text)?.category != report.done)
+    func aTaughtEverydayWordGetsItsCard(report: Report) throws {
+        #expect(try card(for: report.text)?.category == report.done)
+    }
+
+    /// The lead's second round: both lists were written before the code was run against them.
+    @Test(arguments: [
+        Report(text: "I gave Luna her lunch", done: .feeding),
+        Report(text: "we already fed the cat", done: .feeding),
+        Report(text: "I fed Luna before work", done: .feeding),
+        Report(text: "fed Luna tonight", done: .feeding),
+        Report(text: "I fed the cats", done: .feeding),
+        Report(text: "I changed Luna's water", done: .water),
+        Report(text: "topped up her water", done: .water),
+        Report(text: "I refilled Luna's water bowl this morning", done: .water),
+        Report(text: "Luna had her medicine", done: .medication),
+        Report(text: "Luna took her meds this morning", done: .medication),
+        Report(text: "I gave her the pill", done: .medication),
+        Report(text: "I emptied the litter tray", done: .litter),
+        Report(text: "scooped the litter box", done: .litter),
+        Report(text: "I changed the litter this evening", done: .litter),
+        Report(text: "I brushed the cat", done: .grooming),
+        Report(text: "cleaned the litter box before work", done: .litter),
+        Report(text: "just gave Luna her dose", done: .medication),
+        Report(text: "mamasini koydum", done: .feeding),
+        Report(text: "Luna mamasini yedi", done: .feeding),
+        Report(text: "kedilere mama verdim", done: .feeding),
+        Report(text: "kedileri besledim", done: .feeding),
+        Report(text: "ise gitmeden mama verdim", done: .feeding),
+        Report(text: "aksam yemegini verdim", done: .feeding),
+        Report(text: "suyunu doldurdum", done: .water),
+        Report(text: "su kabini yeniledim", done: .water),
+        Report(text: "sabah suyunu degistirdim", done: .water),
+        Report(text: "hapini yutturdum", done: .medication),
+        Report(text: "Luna hapini icti", done: .medication),
+        Report(text: "kum kabini yikadim", done: .litter),
+        Report(text: "evden cikmadan kumu temizledim", done: .litter),
+        Report(text: "Lunayi fircaladim", done: .grooming),
+        Report(text: "tuylerini guzelce taradim", done: .grooming),
+        Report(text: "Lunayi doyurdum", done: .feeding),
+        Report(text: "mamayi verdik", done: .feeding),
+        Report(text: "ilacini az once verdim", done: .medication)
+    ])
+    func aSecondListOfEverydayReports(report: Report) throws {
+        #expect(try card(for: report.text)?.category == report.done)
+    }
+
+    @Test(arguments: [
+        "I almost topped up the water",
+        "Luna almost had her pill",
+        "Luna had to take her pill",
+        "I took her pill bottle to the vet",
+        "I took my medicine",
+        "Luna spat out her pill",
+        "I emptied the water bowl",
+        "I emptied the food bowl",
+        "did Luna have her medicine",
+        "I plan to empty the litter tray",
+        "I changed my mind about the water",
+        "I fed Luna and topped up the water",
+        "Luna had her medicine yet",
+        "I wish Luna took her pill",
+        "topped up the water tomorrow",
+        "Luna su icti",
+        "Luna mamasini yemedi",
+        "Luna mamasini yedi mi",
+        "saat yedi mama",
+        "Luna cicegi yedi",
+        "Luna ilacini tukurdu",
+        "ilacini neredeyse yutturdum",
+        "mamayi dolaba koydum",
+        "su kabini yere koydum",
+        "dislerini fircaladim",
+        "kum kabini yikayacagim",
+        "suyunu yenilemeyi unuttum",
+        "mama koydum ama yemedi",
+        "kedileri besledin mi",
+        "kumunu temizledim sandim"
+    ])
+    func aTrickSentenceRecordsNothing(text: String) throws {
+        #expect(try card(for: text) == nil)
     }
 
     private func card(
@@ -136,7 +230,7 @@ struct TaskAssistantAllowListTests {
         let context = container.mainContext
         let cat = Cat(name: catName)
         context.insert(cat)
-        let turkish = ["mama", "ilac", "ilaç", "kum", "su", "tara", "besle", "beslen", "hap"]
+        let turkish = ["mama", "ilac", "ilaç", "kum", "su", "tara", "besle", "beslen", "hap", "tuy", "dis", "yemeg", "kedi", "fircala", "doyur"]
             .contains { text.localizedStandardContains($0) }
         let titles: [(String, CareTaskCategory)] = turkish
             ? [("Mama", .feeding), ("Su", .water), ("İlaç", .medication), ("Kum temizliği", .litter), ("Tarama", .grooming)]

@@ -57,12 +57,13 @@ struct TaskAssistantInterpreter {
             return .assistantMessage(String(localized: .taskAssistantEmptyInput))
         }
 
-        let analysis = analyze(trimmedText)
+        let wording = TaskAssistantPlainWording.apply(to: trimmedText)
+        let analysis = analyze(wording)
         let catNames = tasks.flatMap(\.assignedCats).map(\.name)
-        let isReport = reportsCare(trimmedText, catNames: catNames)
+        let isReport = reportsCare(wording, catNames: catNames)
         // A note after a report ("Note: remind me …") is not an order.
         let explicitCommand = detectExplicitCommand(
-            in: isReport ? analyze(TaskAssistantCareReport.parts(of: trimmedText).joined(separator: " ")) : analysis,
+            in: isReport ? analyze(TaskAssistantCareReport.parts(of: wording).joined(separator: " ")) : analysis,
             isReport: isReport
         )
         // A report names its task, day and time only in the parts that say the care was done, so
@@ -71,8 +72,8 @@ struct TaskAssistantInterpreter {
         var isNarrowed = false
         var namesTwoDays = false
         if explicitCommand == nil, isReport {
-            let reported = reportingParts(of: trimmedText).joined(separator: " ")
-            isNarrowed = tokenize(reported) != tokenize(trimmedText)
+            let reported = reportingParts(of: wording).joined(separator: " ")
+            isNarrowed = tokenize(reported) != tokenize(wording)
             taskAnalysis = analyze(reported)
             namesTwoDays = namesTwoDifferentDays(reported)
         }
@@ -88,7 +89,7 @@ struct TaskAssistantInterpreter {
         // Only a report of care that already happened may offer to record it. A question, request,
         // need or wish is asked back ("what do you want to do?").
         guard explicitCommand != nil
-                || (reportsCare(trimmedText, catNames: catNames) && hasCompletionVerbEvidence(in: taskAnalysis, tasks: tasks)) else {
+                || (isReport && hasCompletionVerbEvidence(in: taskAnalysis, tasks: tasks)) else {
             return interpretWithoutCommand(
                 analysis: taskAnalysis,
                 isNarrowed: isNarrowed,
@@ -119,7 +120,7 @@ struct TaskAssistantInterpreter {
             if namesTwoDays {
                 return .assistantMessage(String(localized: .taskAssistantWhichDay))
             }
-            if isUnderstood(trimmedText, tasks: tasks) == false {
+            if isUnderstood(wording, tasks: tasks) == false {
                 return interpretWithoutCommand(
                     analysis: taskAnalysis,
                     isNarrowed: true,
@@ -141,6 +142,16 @@ struct TaskAssistantInterpreter {
                 isOnlyNamedTask = named.count == 1
             } else if candidates.filter({ hasVerb(for: $0.task.category, in: taskAnalysis) }).count > 1 {
                 return askWhichTask(candidates, completedForDate: completedForDate, completedAtTime: completedAtTime, notes: extractedNotes)
+            }
+        }
+        // "I fed the cats": with one open task of that kind, there is nothing to choose.
+        if case .complete = command, speaksOfTheCats(taskAnalysis) {
+            let open = candidates.filter {
+                names($0.task, in: taskAnalysis) && $0.task.isCompletedToday(referenceDate: referenceDate) == false
+            }
+            if open.count == 1 {
+                candidates = open
+                isOnlyNamedTask = true
             }
         }
         // When the reporting part alone is too thin to name a task, ask which one.
@@ -284,6 +295,11 @@ struct TaskAssistantInterpreter {
         return words.contains { $0 == noun || tokensSharePrefix($0, noun) }
     }
 
+    private func speaksOfTheCats(_ analysis: QueryAnalysis) -> Bool {
+        analysis.normalizedText.contains("the cats")
+            || tokenize(analysis.normalizedText).contains { $0.hasPrefix("kediler") }
+    }
+
     private func hasVerb(for category: CareTaskCategory, in analysis: QueryAnalysis) -> Bool {
         let verbs = expand(tokens: taskVerbAliases(for: category).flatMap(tokenize), language: analysis.dominantLanguage)
         return analysis.expandedTokens.isDisjoint(with: verbs) == false
@@ -408,7 +424,8 @@ struct TaskAssistantInterpreter {
     }
 
     /// Whether the AI's answer to this text must not offer to record care.
-    func refusesCloudCompletion(_ text: String, tasks: [CareTask]) -> Bool {
+    func refusesCloudCompletion(_ typed: String, tasks: [CareTask]) -> Bool {
+        let text = TaskAssistantPlainWording.apply(to: typed)
         let catNames = tasks.flatMap(\.assignedCats).map(\.name)
         if reportsCare(text, catNames: catNames),
            namesTwoDifferentDays(reportingParts(of: text).joined(separator: " "))

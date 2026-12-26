@@ -17,6 +17,8 @@ struct TaskAssistantKnownWords {
 
     func understands(_ sentence: String) -> Bool {
         var text = " " + Self.words(in: sentence).joined(separator: " ") + " "
+        // "I took my medicine" is the person's own, not the cat's.
+        if Self.ownIntake.contains(where: { text.contains(" \($0) ") }) { return false }
         for phrase in Self.phrases + titles.map({ Self.words(in: $0).joined(separator: " ") }) {
             text = text.replacing(" \(phrase) ", with: phrase == "cleaned up" ? " cleaned " : " ")
         }
@@ -78,8 +80,10 @@ struct TaskAssistantKnownWords {
     /// Whole phrases that say nothing about whether the care was done.
     private static let phrases = [
         "thanks for the reminder", "thank you for the reminder", "hatirlatma geldi", "ertelemeden",
-        "and we are done", "later than usual", "cleaned up", "bi baktim kum dolmus", "mama yedi"
+        "and we are done", "later than usual", "cleaned up", "bi baktim kum dolmus", "mama yedi", "before work", "evden cikmadan", "ise gitmeden"
     ]
+
+    private static let ownIntake = ["took my", "had my", "ate my", "drank my"]
 
     /// Past forms and participles, and the orders to the app ("complete", "tamamla").
     private static let englishPastVerbs: Set<String> = [
