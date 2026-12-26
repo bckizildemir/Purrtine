@@ -259,12 +259,12 @@ struct HomePageView: View {
 
   // MARK: - Navigation Helper
   private func goTo(_ tab: AppTab) {
-    haptics.impact(.medium)
+    haptics.selection()
     selectedTab = tab
   }
 
   private func openRoutineHistory(_ taskID: UUID) {
-    haptics.impact(.medium)
+    haptics.selection()
     navigationRouter.handle(.history(taskId: taskID))
   }
 

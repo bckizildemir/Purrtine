@@ -63,7 +63,7 @@ struct TaskSetupView: View {
                             ) {
                                 tick(taskType)
                             }
-                            .transition(.move(edge: .trailing).combined(with: .opacity))
+                            .transition(reduceMotion ? .opacity : .move(edge: .trailing).combined(with: .opacity))
                         }
                     }
                     .padding(.horizontal, 20)
@@ -108,13 +108,13 @@ struct TaskSetupView: View {
 
         haptics.impact(.light)
         onboardingManager.selectedTasks.insert(taskType)
-        _ = withAnimation(.spring(response: 0.35, dampingFraction: 0.6)) {
+        _ = withAnimation(Motion.resolve(Motion.delight, reduceMotion: reduceMotion)) {
             tickedTasks.insert(taskType)
         }
 
         Task {
             try? await Task.sleep(for: .seconds(reduceMotion ? 0.05 : 0.35))
-            withAnimation(.easeInOut(duration: reduceMotion ? 0.15 : 0.35)) {
+            withAnimation(Motion.resolve(Motion.standard, reduceMotion: reduceMotion)) {
                 pendingTasks.removeAll { $0 == taskType }
             }
         }

@@ -12,6 +12,7 @@ struct TaskChangeToken: Equatable {
 struct TaskManagementView: View {
   @Environment(\.modelContext) private var modelContext
   @Environment(\.haptics) private var haptics
+  @Environment(\.accessibilityReduceMotion) private var reduceMotion
   @Environment(\.navigationRouter) private var navigationRouter
   @AppStorage(TaskViewPreference.defaultTaskViewKey) private var defaultTaskViewRawValue = CareTaskViewMode.list.rawValue
 
@@ -232,7 +233,7 @@ struct TaskManagementView: View {
 
   private var viewModeToggleButton: some View {
     Button {
-      withAnimation(.easeInOut(duration: 0.3)) {
+      withAnimation(Motion.resolve(Motion.standard, reduceMotion: reduceMotion)) {
         viewModel.selectedViewMode = viewModel.selectedViewMode == .list ? .calendar : .list
       }
     } label: {

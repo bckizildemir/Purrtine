@@ -11,7 +11,6 @@ enum AppTab: Int, Hashable {
 
 struct ContentView: View {
     @Environment(\.navigationRouter) private var navigationRouter
-    @Environment(\.haptics) private var haptics
 
     @State private var hasAppliedLaunchConfiguration = false
 
@@ -98,11 +97,6 @@ struct ContentView: View {
         }
         .tint(.blue)
         .tabBarMinimizeBehavior(.onScrollDown)
-        .onChange(of: router.selectedTab) { oldValue, newValue in
-            if oldValue != newValue {
-                haptics.impact(.light)
-            }
-        }
 
         tabView
     }
@@ -147,9 +141,6 @@ struct ContentView: View {
             }
         }
         .tint(.blue)
-        .onChange(of: router.selectedTab) { _, _ in
-            haptics.impact(.light)
-        }
     }
 }
 

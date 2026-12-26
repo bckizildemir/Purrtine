@@ -106,7 +106,7 @@ struct TaskAssistantChatView: View {
         if reduceMotion {
             isComposerVisible = true
         } else {
-            withAnimation(.easeOut(duration: 0.25)) {
+            withAnimation(Motion.quick) {
                 isComposerVisible = true
             }
         }
@@ -281,7 +281,7 @@ private extension TaskAssistantChatView {
         if reduceMotion {
             scrollPosition.scrollTo(edge: .bottom)
         } else {
-            withAnimation(.easeOut(duration: 0.25)) {
+            withAnimation(Motion.quick) {
                 scrollPosition.scrollTo(edge: .bottom)
             }
         }
@@ -383,7 +383,7 @@ private extension TaskAssistantChatView {
                 Image(systemName: "waveform")
                     .font(.system(size: 20))
                     .foregroundStyle(.red)
-                    .symbolEffect(.variableColor.iterative.reversing)
+                    .symbolEffect(.variableColor.iterative.reversing, isActive: reduceMotion == false)
                     .frame(width: 28, height: 28)
             }
             .accessibilityLabel(String(localized: .taskAssistantStopButton))
