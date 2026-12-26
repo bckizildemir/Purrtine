@@ -68,7 +68,10 @@ struct TaskAssistantInterpreter {
         // completion verb for any candidate task's category) — the command itself is
         // ambiguous, not just the task. Ask which task, then what to do with it, rather than
         // silently assuming `.complete`.
-        guard explicitCommand != nil || hasCompletionVerbEvidence(in: analysis, tasks: tasks) else {
+        // A question asks about care, it does not report it, so its verb ("was Luna fed?") is no
+        // reason to offer a completion.
+        guard explicitCommand != nil
+                || (isQuestion(trimmedText) == false && hasCompletionVerbEvidence(in: analysis, tasks: tasks)) else {
             return interpretWithoutCommand(
                 analysis: analysis,
                 tasks: tasks,
@@ -252,6 +255,18 @@ struct TaskAssistantInterpreter {
         )
     }
 
+    /// Whether the text asks instead of tells: a question mark, a Turkish question particle or
+    /// "ne zaman", or an English question opening (voice input and quick typing drop the mark).
+    func isQuestion(_ text: String) -> Bool {
+        if text.hasSuffix("?") { return true }
+        let words = tokenize(text)
+        if let first = words.first, ["was", "is", "did", "has", "have", "when", "who", "what"].contains(first) {
+            return true
+        }
+        let particles: Set<String> = ["mi", "mu", "miydi", "muydu", "midir", "mudur"]
+        return words.contains(where: particles.contains) || normalize(text).contains("ne zaman")
+    }
+
     private func analyze(_ text: String) -> QueryAnalysis {
         let dominantLanguage = dominantLanguage(in: text)
         let normalizedText = normalize(text)
@@ -395,7 +410,7 @@ struct TaskAssistantInterpreter {
         let allCatsRequested = requestsAllCats(in: analysis)
 
         return tasks.compactMap { task in
-            if let command, supports(command, for: task) == false { return nil }
+            if let command, supports(command, for: task, referenceDate: referenceDate) == false { return nil }
 
             let normalizedTitle = normalize(task.title)
             let titleTokens = tokenize(task.title).filter { isSignificantToken($0, language: analysis.dominantLanguage) }
@@ -505,10 +520,12 @@ struct TaskAssistantInterpreter {
         }
     }
 
-    private func supports(_ command: Command, for task: CareTask) -> Bool {
+    private func supports(_ command: Command, for task: CareTask, referenceDate: Date) -> Bool {
         switch command {
         case .complete:
+            // A one-time task done today stays findable, so the chat can say it is already done.
             return task.status != .completed || task.isRecurring
+                || task.isCompletedToday(referenceDate: referenceDate)
         case .postpone:
             return task.status != .completed || task.isRecurring
         case .open:

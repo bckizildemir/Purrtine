@@ -33,7 +33,11 @@ enum TaskAssistantResponseFormatting {
         switch action {
         case .complete(let task, let completedForDate, let completedAtTime, _, let cats):
             let catNames = (cats.isEmpty ? task.assignedCats : cats).map(\.name).joined(separator: ", ")
-            if let completedForDate {
+            // With no day named, the completion records the open day. A card for another day than
+            // today names it, so it never says "today" for a late or a later day.
+            let openDay = TaskActionService.openOccurrence(of: task)
+            let otherOpenDay = openDay.flatMap { Calendar.current.isDateInToday($0) ? nil : $0 }
+            if let completedForDate = completedForDate ?? otherOpenDay {
                 if let timeOnDay = completedAtTime?.date(on: completedForDate) {
                     return String(localized: .taskAssistantConfirmCompletionMessageAtTime(
                         task.title,
