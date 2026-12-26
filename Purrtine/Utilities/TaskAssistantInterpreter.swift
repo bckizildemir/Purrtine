@@ -110,6 +110,13 @@ struct TaskAssistantInterpreter {
             command: command,
             referenceDate: referenceDate
         )
+        // Two things named ("fed Luna but forgot the medicine"): which was done is not clear.
+        if explicitCommand == nil {
+            let named = candidates.filter { names($0.task, in: taskAnalysis) }
+            if Set(named.map(\.task.category)).count > 1 {
+                return askWhichTask(named, completedForDate: completedForDate, completedAtTime: completedAtTime, notes: extractedNotes)
+            }
+        }
         // In a narrowed report the thing it names beats the verb ("changed the water" is not the
         // litter). Naming nothing, the verb must fit exactly one task.
         var isOnlyNamedTask = false
@@ -240,15 +247,27 @@ struct TaskAssistantInterpreter {
     /// meant or — once a single task is settled — hands back an `.intentSelection` for the
     /// caller to ask what to do with it. Reuses `.complete`'s clarification/confirmation
     /// thresholds since this is the same name-matching domain.
-    /// The text names the task's thing: its title, or a word for its category.
+    /// The text names the task's thing: its whole title, or a word for its category. A word of a
+    /// title alone does not count ("Feed Luna" holds the cat's name).
     private func names(_ task: CareTask, in analysis: QueryAnalysis) -> Bool {
-        if analysis.normalizedText.contains(normalize(task.title)) { return true }
-        let nouns = (tokenize(task.title) + categoryAliases(for: task.category).flatMap(tokenize))
-            .filter { isSignificantToken($0, language: analysis.dominantLanguage) }
-        return nouns.contains { noun in
-            analysis.expandedTokens.contains(noun)
-                || analysis.significantTokens.contains { tokensSharePrefix($0, noun) }
+        let words = tokenize(analysis.normalizedText)
+        let title = tokenize(task.title)
+        // A base form counts only as the whole word: "fed" names "feed", "baktım" is not "bakım".
+        let isNamed = { (noun: String) in analysis.expandedTokens.contains(noun) || self.isNamed(noun, in: words) }
+        if title.isEmpty == false, title.allSatisfy(isNamed) { return true }
+        // Containers name no care: "su kabı", "kum kabı", "water bowl" and "litter box" differ by
+        // their other word.
+        let containers: Set<String> = ["bowl", "box", "kabi", "fresh"]
+        return categoryAliases(for: task.category).flatMap(tokenize)
+            .contains { containers.contains($0) == false && isNamed($0) }
+    }
+
+    /// Endings are allowed ("kumu", "meds"). "su" is too short for that: only its own forms.
+    private func isNamed(_ noun: String, in words: [String]) -> Bool {
+        if noun == "su" {
+            return words.contains(where: ["su", "suyu", "suyun", "suyunu"].contains)
         }
+        return words.contains { $0 == noun || tokensSharePrefix($0, noun) }
     }
 
     private func hasVerb(for category: CareTaskCategory, in analysis: QueryAnalysis) -> Bool {

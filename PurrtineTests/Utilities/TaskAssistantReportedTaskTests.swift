@@ -51,6 +51,35 @@ struct TaskAssistantReportedTaskTests {
         #expect(recorded == sentence.done)
     }
 
+    /// Two different things named in the reporting words: which one was done is not clear, so no
+    /// done card (finding 35). A true double report is asked too.
+    @Test(arguments: [
+        "I fed Luna but forgot the medicine", "I fed Luna but skipped the medicine",
+        "I fed Luna, medicine still pending", "I fed Luna, only medicine left",
+        "I fed Luna so only the medicine is left", "I fed Luna, who has the medicine",
+        "fed Luna medicine next", "I changed the water but the litter is still dirty",
+        "water changed, litter to do", "cleaned the litter, feeding in an hour",
+        "mama verdim ama ilacı unuttum", "mama verdim, ilaç akşama", "mama verdim ilaç kaldı",
+        "suyu değiştirdim ama kum duruyor", "suyu tazeledim, kum yarın",
+        "kumu temizledim ama mama alınacak", "I fed Luna and gave her the medicine",
+        "mama verdim ve ilacını verdim"
+    ])
+    func twoNamedThingsAreAskedNotRecorded(text: String) throws {
+        #expect(try recordedCare(for: text) == nil)
+    }
+
+    /// One thing named keeps its card, also with a container word or the cat's name in a title.
+    @Test(arguments: [
+        (text: "I fed Luna", done: CareTaskCategory.feeding),
+        (text: "I gave Luna her medicine", done: .medication),
+        (text: "mama verdim", done: .feeding),
+        (text: "kumu temizledim", done: .litter),
+        (text: "bi baktım kum dolmuş temizledim", done: .litter)
+    ])
+    func oneNamedThingKeepsItsCard(text: String, done: CareTaskCategory) throws {
+        #expect(try recordedCare(for: text) == done)
+    }
+
     /// The AI reads the whole text, so a refusal anywhere in it keeps it from offering "done".
     @Test(arguments: [
         (text: "I fed Luna. She needs her medicine", refused: true),
