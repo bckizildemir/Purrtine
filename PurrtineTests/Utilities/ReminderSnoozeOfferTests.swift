@@ -26,7 +26,7 @@ struct ReminderSnoozeOfferTests {
         (.tomorrowMorning, 10, 1, 0, 8 * 60),
         (.nextMorning, 10, 23, 0, 10 * 60),
         (.nextMorning, 10, 1, 30, 7 * 60 + 30)
-    ])
+    ] as [(ReminderSnoozeMoment, Int, Int, Int, Int)])
     func aMomentIsResolvedAtTheTap(
         moment: ReminderSnoozeMoment,
         day: Int,
