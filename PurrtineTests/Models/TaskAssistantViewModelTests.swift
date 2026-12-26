@@ -293,6 +293,62 @@ struct TaskAssistantViewModelTests {
         #expect(message.offersOpenSettings)
     }
 
+    @Test(.bug("https://github.com/bckizildemir/Purrtine/issues/204", id: 204))
+    func postponingATaskCompletedAfterTheCardOpenedReportsNoReminderWasSet() async throws {
+        let fixture = try makeFixture()
+        let context = fixture.container.mainContext
+        let caregiver = Caregiver(name: "Primary", role: .primary)
+        context.insert(caregiver)
+        fixture.task.assignedCaregiver = caregiver
+        try context.save()
+
+        let scheduler = NotificationSchedulerSpy()
+        let writer = CareTaskWriter(scheduler: scheduler)
+        let sut = TaskAssistantViewModel(taskWriter: writer)
+        sut.pendingConfirmation = TaskAssistantConfirmation(
+            title: fixture.task.title,
+            message: "Postpone?",
+            action: .postpone(task: fixture.task, minutes: 30)
+        )
+        try await writer.complete(fixture.task, with: CareTaskCompletionInput(), in: context)
+        try #require(fixture.task.status == .completed)
+
+        _ = await sut.confirmPendingAction(in: context)
+
+        let message = try #require(sut.messages.last)
+        #expect(message.style == .failure)
+        #expect(message.text == String(localized: .errorTaskActionSnoozeOccurrenceNotOpen))
+        #expect(message.offersOpenSettings == false)
+        #expect(scheduler.snoozedRequests.isEmpty)
+    }
+
+    /// A daily task completed after the postpone card opened is due again tomorrow. Confirming
+    /// the old card must refuse that finished day, not snooze tomorrow (#204).
+    @Test(.bug("https://github.com/bckizildemir/Purrtine/issues/204", id: 204))
+    func postponingARecurringTaskCompletedAfterTheCardOpenedReportsNoReminderWasSet() async throws {
+        let fixture = try makeDailyFixture()
+        let today = Calendar.current.startOfDay(for: fixture.schedule.scheduledDate)
+        let scheduler = NotificationSchedulerSpy()
+        let writer = CareTaskWriter(scheduler: scheduler)
+        let sut = TaskAssistantViewModel(taskWriter: writer)
+        sut.pendingConfirmation = TaskAssistantConfirmation(
+            title: fixture.task.title,
+            message: "Postpone?",
+            action: .postpone(task: fixture.task, minutes: 30)
+        )
+        try await writer.complete(fixture.task, with: CareTaskCompletionInput(), in: fixture.context)
+        try #require(fixture.task.status != .completed)
+        try #require(TaskActionService.openOccurrence(of: fixture.task) != today)
+
+        _ = await sut.confirmPendingAction(in: fixture.context)
+
+        let message = try #require(sut.messages.last)
+        #expect(message.style == .failure)
+        #expect(message.text == String(localized: .errorTaskActionSnoozeOccurrenceNotOpen))
+        #expect(message.offersOpenSettings == false)
+        #expect(scheduler.snoozedRequests.isEmpty)
+    }
+
     /// Settings cannot fix any other snooze failure, so its bubble offers no button.
     @Test
     func postponeWithOtherFailureDoesNotOfferSettings() async throws {
@@ -996,6 +1052,8 @@ struct TaskAssistantViewModelTests {
 
         #expect(fixture.task.completions.count == 1)
         #expect(sut.messages.last?.style == .failure)
+        // The same reason the chat gives when it declines to offer a card for such a day (#193).
+        #expect(sut.messages.last?.text == CompletionDayRefusal.alreadyDone.message)
     }
 
     @Test
@@ -1257,6 +1315,224 @@ struct TaskAssistantViewModelTests {
 
         #expect(Set(fixture.task.completions.map(\.completedForDate)) == [yesterday, today])
         #expect(sut.messages.last?.style != .failure)
+    }
+
+    // MARK: - Questions and a day that is already done
+
+    /// A question asks; it does not report care, so it gets no completion card (#193).
+    @Test(arguments: [
+        "Luna beslendi mi?",
+        "Luna beslendi mi",
+        "Luna ne zaman beslendi?",
+        "Luna'yı besledim mi?",
+        "was Luna fed?",
+        "was Luna fed",
+        "when was Luna fed?",
+        "Luna'yı kim besledi",
+        "Luna kaçta beslendi",
+        "Luna kaç kez beslendi",
+        "Luna'yı beslemiş miyim",
+        "Luna'yı besledin misin",
+        "Luna'yı beslemiş miyiz",
+        "were the cats fed",
+        "are the cats fed",
+        "does Luna get fed"
+    ])
+    func aQuestionOffersNoCompletionCard(text: String) async throws {
+        let fixture = try makeDailyFixture()
+        let sut = TaskAssistantViewModel(taskWriter: fixture.writer)
+        sut.draftText = text
+
+        await sut.sendCurrentDraft(tasks: [fixture.task])
+
+        // A question may still get an open card ("kaç" holds "aç", open), never a completion one.
+        let offered = [sut.pendingConfirmation?.action].compactMap(\.self)
+            + (sut.pendingClarification?.suggestions.map(\.action) ?? [])
+        let offersCompletion = offered.contains { action in
+            if case .complete = action { true } else { false }
+        }
+        #expect(offersCompletion == false)
+    }
+
+    /// Words that only look like a question's: "bir kaç" (a few), and "are" past the first word.
+    @Test(arguments: ["Luna'yı bir kaç kez besledim", "I fed Luna and we are done"])
+    func aReportThatOnlyLooksLikeAQuestionStillGetsItsCard(text: String) async throws {
+        let fixture = try makeDailyFixture()
+        let sut = TaskAssistantViewModel(taskWriter: fixture.writer)
+        sut.draftText = text
+
+        await sut.sendCurrentDraft(tasks: [fixture.task])
+
+        #expect(sut.pendingConfirmation != nil)
+    }
+
+    /// The AI fallback must not turn a question into a completion card either.
+    @Test
+    func aCloudCompletionForAQuestionIsDropped() async throws {
+        let fixture = try makeDailyFixture()
+        let cloudInterpreter = FakeTaskAssistantCloudInterpreter()
+        cloudInterpreter.result = .success(.confirmation(TaskAssistantConfirmation(
+            title: "Complete",
+            message: "Complete?",
+            action: .complete(task: fixture.task, completedForDate: nil, notes: nil, cats: [])
+        )))
+        let sut = TaskAssistantViewModel(
+            cloudInterpreter: cloudInterpreter,
+            userDefaults: freshUserDefaults(cloudConsentGranted: true)
+        )
+        sut.draftText = "did the little one get anything?"
+
+        await sut.sendCurrentDraft(tasks: [fixture.task])
+
+        #expect(cloudInterpreter.callCount == 1)
+        #expect(sut.pendingConfirmation == nil)
+    }
+
+    /// Today is done, so the open day is tomorrow. A card saying "today" would record tomorrow.
+    @Test(arguments: ["Luna'yı besledim", "Luna beslendi", "I fed Luna"])
+    func reportingCareForADoneTodayOffersNoCardAndSaysItIsDone(text: String) async throws {
+        let fixture = try makeDailyFixture()
+        try await fixture.writer.complete(fixture.task, with: CareTaskCompletionInput(), in: fixture.context)
+        let sut = TaskAssistantViewModel(taskWriter: fixture.writer)
+        sut.draftText = text
+
+        await sut.sendCurrentDraft(tasks: [fixture.task])
+
+        #expect(sut.pendingConfirmation == nil)
+        #expect(sut.messages.last?.text == String(localized: .taskAssistantAlreadyDoneToday))
+        #expect(fixture.task.completions.count == 1)
+    }
+
+    /// The same through "what do you want to do with it?" and its Complete button.
+    @Test
+    func choosingCompleteForADoneTodayOffersNoCard() async throws {
+        let fixture = try makeDailyFixture()
+        try await fixture.writer.complete(fixture.task, with: CareTaskCompletionInput(), in: fixture.context)
+        let sut = TaskAssistantViewModel(taskWriter: fixture.writer)
+        sut.pendingIntentSelection = TaskAssistantIntentSelection(
+            task: fixture.task, selectedCats: [], completedForDate: nil, notes: nil
+        )
+
+        sut.chooseIntent(.complete)
+
+        #expect(sut.pendingConfirmation == nil)
+        #expect(sut.messages.last?.text == String(localized: .taskAssistantAlreadyDoneToday))
+    }
+
+    @Test
+    func reportingCareForADoneOneTimeTaskSaysItIsDone() async throws {
+        let fixture = try makeDailyFixture()
+        fixture.schedule.frequency = .once
+        try await fixture.writer.complete(fixture.task, with: CareTaskCompletionInput(), in: fixture.context)
+        let sut = TaskAssistantViewModel(taskWriter: fixture.writer)
+        sut.draftText = "I fed Luna"
+
+        await sut.sendCurrentDraft(tasks: [fixture.task])
+
+        #expect(sut.pendingConfirmation == nil)
+        #expect(sut.messages.last?.text == String(localized: .taskAssistantAlreadyDoneToday))
+    }
+
+    /// Twice a day is two tasks. With the morning one done, the card is for the evening one, today.
+    @Test
+    func withOneOfTwoDailyFeedingsDoneTheCardRecordsTheOtherToday() async throws {
+        let fixture = try makeDailyFixture()
+        let today = Calendar.current.startOfDay(for: Date())
+        let evening = CareTask(title: "Feed Luna", category: .feeding)
+        evening.createdAt = fixture.task.createdAt
+        let schedule = CareTaskSchedule(scheduledDate: today, frequency: .daily, frequencyInterval: 1)
+        schedule.task = evening
+        evening.schedules = [schedule]
+        fixture.context.insert(evening)
+        fixture.context.insert(schedule)
+        evening.assignedCats = fixture.task.assignedCats
+        try fixture.context.save()
+        try await fixture.writer.complete(fixture.task, with: CareTaskCompletionInput(), in: fixture.context)
+        let sut = TaskAssistantViewModel(taskWriter: fixture.writer)
+        sut.draftText = "I fed Luna"
+
+        await sut.sendCurrentDraft(tasks: [fixture.task, evening])
+        _ = await sut.confirmPendingAction(in: fixture.context)
+
+        #expect(fixture.task.completions.count == 1)
+        #expect(evening.completions.map(\.completedForDate) == [today])
+    }
+
+    /// A late task stays recordable, and its card names the late day, not "today".
+    @Test
+    func aLateTasksCardNamesTheDayItRecords() async throws {
+        let fixture = try makeDailyFixture()
+        let calendar = Calendar.current
+        let yesterday = try #require(calendar.date(byAdding: .day, value: -1, to: calendar.startOfDay(for: Date())))
+        fixture.schedule.scheduledDate = yesterday
+        try fixture.context.save()
+        let sut = TaskAssistantViewModel(taskWriter: fixture.writer)
+        sut.draftText = "I fed Luna"
+
+        await sut.sendCurrentDraft(tasks: [fixture.task])
+
+        let card = try #require(sut.pendingConfirmation)
+        #expect(card.message == String(localized: .taskAssistantConfirmCompletionMessage(
+            "Feed Luna", "Luna", yesterday.formatted(date: .abbreviated, time: .omitted)
+        )))
+        _ = await sut.confirmPendingAction(in: fixture.context)
+        #expect(fixture.task.completions.map(\.completedForDate) == [yesterday])
+    }
+
+    /// A card made before midnight said "today". Confirmed after it, that would record yesterday
+    /// unsaid, so the card comes back naming the day, and only its Confirm records.
+    @Test
+    func aCardConfirmedOnALaterDayIsShownAgainWithItsDate() async throws {
+        let fixture = try makeDailyFixture()
+        let calendar = Calendar.current
+        let yesterday = try #require(calendar.date(byAdding: .day, value: -1, to: calendar.startOfDay(for: Date())))
+        fixture.schedule.scheduledDate = yesterday
+        try fixture.context.save()
+        let sut = TaskAssistantViewModel(taskWriter: fixture.writer)
+        sut.pendingConfirmation = TaskAssistantConfirmation(
+            title: "Complete",
+            message: "Complete Feed Luna today?",
+            action: .complete(task: fixture.task, completedForDate: nil, notes: nil, cats: []),
+            madeAt: yesterday
+        )
+
+        _ = await sut.confirmPendingAction(in: fixture.context)
+
+        let dated = String(localized: .taskAssistantConfirmCompletionMessage(
+            "Feed Luna", "Luna", yesterday.formatted(date: .abbreviated, time: .omitted)
+        ))
+        #expect(fixture.task.completions.isEmpty)
+        #expect(sut.pendingConfirmation?.message == dated)
+        #expect(sut.messages.last?.text == dated)
+
+        _ = await sut.confirmPendingAction(in: fixture.context)
+
+        #expect(fixture.task.completions.map(\.completedForDate) == [yesterday])
+    }
+
+    /// The card's day was completed elsewhere before the late Confirm: refused as before, not shown
+    /// again for the next day.
+    @Test
+    func aLateConfirmAfterTheDayWasCompletedElsewhereIsRefused() async throws {
+        let fixture = try makeDailyFixture()
+        let calendar = Calendar.current
+        let yesterday = try #require(calendar.date(byAdding: .day, value: -1, to: calendar.startOfDay(for: Date())))
+        fixture.schedule.scheduledDate = yesterday
+        try fixture.context.save()
+        let sut = TaskAssistantViewModel(taskWriter: fixture.writer)
+        sut.pendingConfirmation = TaskAssistantConfirmation(
+            title: "Complete",
+            message: "Complete Feed Luna today?",
+            action: .complete(task: fixture.task, completedForDate: nil, notes: nil, cats: []),
+            madeAt: yesterday
+        )
+        try await fixture.writer.complete(fixture.task, with: CareTaskCompletionInput(), in: fixture.context)
+
+        _ = await sut.confirmPendingAction(in: fixture.context)
+
+        #expect(sut.pendingConfirmation == nil)
+        #expect(sut.messages.last?.text == TaskActionError.occurrenceNotOpen.localizedDescription)
+        #expect(fixture.task.completions.count == 1)
     }
 
     private func makeDailyFixture() throws -> (

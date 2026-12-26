@@ -4,6 +4,10 @@ Hand-off file: where the work stands. Read it at session start; update it before
 
 ## Focus
 
+- 26.12.2026 `fix/snooze-per-day` (local, not pushed; review: no blocker; app check EN+TR pass): a completion removes only the snoozes of
+  its day and earlier ones. Open: an older-day completion still clears all
+  delivered reminders of the task (purr-inceleme finding 7).
+
 Robustness first (owner, 2026-11-17): a red CI blocks every merge, and bugs damage user data while polish can wait.
 Items, in this order:
 - #152 (CI UI tests are flaky): done, #159 merged 2026-11-17
@@ -29,9 +33,14 @@ decisions, #131, are done). Done 1/7. Items (#125 and #127 depended on #124, now
 
 ## Last updated
 
-2026-12-09
+2026-12-23
 
 Last session:
+- 2026-12-23 (#200, local draft): the UI shard retries once only when the result bundle identifies
+  the historical pre-test runner handshake failure and no selected test ran. Both attempts are kept;
+  the replay must prove every selected test passed. Offline workflow fixtures and reporting self-tests
+  passed. Hosted retry, raw historical result bundle and Xcode runtime were not tested; runner
+  capacity cancellations and ordinary app launch timeouts are not solved by this change.
 - 2026-12-09 (live, 09.12.2026): PR #208 (guardrails: SwiftLint rules, guard script, formal checks in CI) merged
   2026-12-08. Proof PR #209 closed unmerged. The CI jobs `lint`, `guard` and `formal` are required checks on main
   (ruleset `main-ci`). Open GitHub PRs: only Dependabot #207 (`actions/setup-node` 7.1.0 → 7.2.0). Not done yet

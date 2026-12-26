@@ -51,6 +51,21 @@ enum TaskActionService {
         task.activeSchedule.map { Calendar.current.startOfDay(for: $0.scheduledDate) }
     }
 
+    /// What a reminder's Complete asks for. The reminder names the day it was made for. While that is
+    /// the open day, it is completed as the open day, now. Any other day follows the calendar's rule
+    /// (`completionRefusal`): an undone day up to today is recorded for that day, and an earlier missed
+    /// day stays missed. A one-off has a single day, so an old reminder of a moved one-off completes
+    /// nothing. A reminder with no day (made before #141) completes the open one.
+    static func reminderCompletionInput(for task: CareTask, occurrence: Date?) -> CareTaskCompletionInput {
+        if task.activeSchedule?.frequency == .once {
+            return CareTaskCompletionInput(expectedOccurrence: occurrence)
+        }
+        guard let occurrence, openOccurrence(of: task) != Calendar.current.startOfDay(for: occurrence) else {
+            return CareTaskCompletionInput(expectedOccurrence: occurrence)
+        }
+        return CareTaskCompletionInput(completedForDate: occurrence)
+    }
+
     /// Records a completion of `task` in `context` without saving it. `now` is the completion
     /// instant; callers leave it at the default, tests pin it.
     static func recordCompletion(
@@ -151,7 +166,7 @@ enum TaskActionService {
     /// picked in the calendar, or "yesterday" said to Whiskers) is accepted for any day from the
     /// task's first day up to today that has no completion yet (`completionRefusal`), and refused
     /// otherwise. A time stated for that day is refused when it is after `now`. A caller that was
-    /// shown the open day and names no day of its own (a reminder's Complete, a stale card) passes
+    /// shown the open day and names no day of its own (a reminder for the open day, a stale card) passes
     /// that day as `expectedOccurrence`, so it completes that day or nothing.
     private static func validateOccurrence(
         of task: CareTask,
@@ -216,22 +231,22 @@ enum TaskActionService {
         preferred caregiver: Caregiver?,
         in context: ModelContext
     ) throws -> Caregiver? {
+        // A held relationship or selection can outlive deletion. Attach only a row fetched in this context.
+        let caregivers = try context.fetch(FetchDescriptor<Caregiver>())
+        guard caregivers.isEmpty == false else { return nil }
+
         if let caregiver {
-            return caregiver
+            // An explicit selection must still exist to credit the intended caregiver.
+            let preferredID = caregiver.persistentModelID
+            return caregivers.first { $0.persistentModelID == preferredID }
         }
 
-        if let caregiver = task.assignedCaregiver {
-            return caregiver
+        if let assignedID = task.assignedCaregiver?.persistentModelID,
+           let assigned = caregivers.first(where: { $0.persistentModelID == assignedID }) {
+            return assigned
         }
 
-        let descriptor = FetchDescriptor<Caregiver>()
-        let caregivers = try context.fetch(descriptor)
-
-        if let primary = caregivers.first(where: { $0.isPrimary }) {
-            return primary
-        }
-
-        return caregivers.first
+        return caregivers.first(where: \.isPrimary) ?? caregivers.first
     }
 
     /// When the care was really done, or `nil` for a fill-in with no real time.

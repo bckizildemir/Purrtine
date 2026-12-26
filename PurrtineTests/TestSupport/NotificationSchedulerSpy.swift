@@ -18,6 +18,8 @@ final class NotificationSchedulerSpy: TaskNotificationScheduling {
     private(set) var snoozedOccurrences: [Date?] = []
     private(set) var removedDeliveredTaskIds: [UUID] = []
     private(set) var cancelledSnoozeTaskIds: [UUID] = []
+    /// What each entry of `cancelledSnoozeTaskIds` covered.
+    private(set) var snoozeCancellations: [SnoozeCancellation] = []
     private(set) var syncBadgeCallCount = 0
     var resyncError: StubError?
     /// Makes the resync throw `CancellationError`, as a cancelled resync pass does.
@@ -51,8 +53,9 @@ final class NotificationSchedulerSpy: TaskNotificationScheduling {
         }
     }
 
-    func cancelSnoozedNotifications(forTaskId taskId: UUID) async {
+    func cancelSnoozedNotifications(forTaskId taskId: UUID, _ cancellation: SnoozeCancellation) async {
         cancelledSnoozeTaskIds.append(taskId)
+        snoozeCancellations.append(cancellation)
     }
 
     func scheduleSnoozedNotification(for info: NotificationScheduleInfo, delayMinutes: Int) async throws {

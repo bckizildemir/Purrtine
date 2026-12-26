@@ -100,6 +100,15 @@ Valid(r) ==
           /\ r.forDate \notin DoneDays
           /\ r.forDate >= FirstDay)
 
+(* TaskActionService.reminderCompletionInput (owner, 2026-12-25): a reminder *)
+(* completes its own day as the open day when it is the open one at commit   *)
+(* time; any other day becomes a named day, checked like the calendar's.     *)
+Asked(s) ==
+    LET r == req[s] IN
+    IF s = "notification" /\ r.expect /= None /\ ~(HasActive /\ ActiveDay = r.expect)
+    THEN [seen |-> r.seen, forDate |-> r.expect, expect |-> None]
+    ELSE r
+
 (* TaskActionService.recordCompletion + handleRecurringCompletion            *)
 (* (TaskActionService.swift). Returns the task after the change.            *)
 Recorded(r, via) ==
@@ -199,7 +208,7 @@ AskWhiskersToComplete ==
 \* The reminder for occurrence d fires. NotificationManager schedules the next
 \* occurrences ahead (up to 30 for daily), so an unfinished earlier occurrence
 \* does not stop a later reminder. Its userInfo carries the taskId and, since #141,
-\* the occurrence date (NotificationManager.occurrenceDateKey), passed as expectedOccurrence.
+\* the occurrence date (NotificationManager.occurrenceDateKey). Asked(s) reads it at the commit.
 ReminderFires ==
     /\ "notification" \in Sources /\ exists /\ HasActive
     /\ \E d \in ActiveDay..today :
@@ -217,8 +226,8 @@ OnScreen(s) == form = None \/ s = "notification"
 \* CareTaskWriter.complete: commit { recordCompletion } succeeds. Read against the
 \* store as it is now (see SKILL.md: shared-store assumption).
 CompletionSaved(s) ==
-    /\ exists /\ req[s] /= NoReq /\ OnScreen(s) /\ Valid(req[s])
-    /\ LET r == Recorded(req[s], s) IN
+    /\ exists /\ req[s] /= NoReq /\ OnScreen(s) /\ Valid(Asked(s))
+    /\ LET r == Recorded(Asked(s), s) IN
          /\ scheds' = r.scheds /\ status' = r.status /\ done' = r.done
     /\ req' = [req EXCEPT ![s] = NoReq]
     /\ removePending' = TRUE
@@ -227,8 +236,8 @@ CompletionSaved(s) ==
 \* save() throws: CompletionUndo.restore runs. The sheet stays open for a retry;
 \* the other sources report the failure and drop the request.
 CompletionSaveFails(s) ==
-    /\ exists /\ req[s] /= NoReq /\ OnScreen(s) /\ Valid(req[s])
-    /\ LET back == Restored(Recorded(req[s], s)) IN
+    /\ exists /\ req[s] /= NoReq /\ OnScreen(s) /\ Valid(Asked(s))
+    /\ LET back == Restored(Recorded(Asked(s), s)) IN
          /\ scheds' = back.scheds /\ status' = back.status /\ done' = back.done
          /\ undoOK' = (undoOK /\ back = [scheds |-> scheds, status |-> status, done |-> done])
     /\ req' = IF s = "sheet" THEN req ELSE [req EXCEPT ![s] = NoReq]
@@ -237,7 +246,7 @@ CompletionSaveFails(s) ==
 \* validateOccurrence throws TaskActionError.occurrenceNotOpen: nothing is recorded or staged.
 \* Every source reports the failure and drops the request (the sheet shows the error too).
 CompletionRefused(s) ==
-    /\ exists /\ req[s] /= NoReq /\ OnScreen(s) /\ ~Valid(req[s])
+    /\ exists /\ req[s] /= NoReq /\ OnScreen(s) /\ ~Valid(Asked(s))
     /\ req' = [req EXCEPT ![s] = NoReq]
     /\ UNCHANGED <<today, exists, cats, status, scheds, done, removePending, form,
                    start, moved, undoOK>>

@@ -12,6 +12,10 @@ enum TaskActionFailure: Equatable {
     /// the same day fails again.
     case occurrenceNotOpen
 
+    /// A complete was refused because no live caregiver can be credited. Trying again cannot
+    /// succeed until a caregiver is added.
+    case caregiverUnavailable
+
     /// A complete for a named day was refused and the rules know why (the calendar's race: the row was
     /// shown, then the day became refused). The alert says that reason instead of the catch-all.
     case dayRefused(CompletionDayRefusal)
@@ -24,7 +28,7 @@ enum TaskActionFailure: Equatable {
         switch self {
         case .completionNotSaved:
             String(localized: .errorDataSave)
-        case .occurrenceNotOpen, .dayRefused:
+        case .occurrenceNotOpen, .dayRefused, .caregiverUnavailable:
             String(localized: .errorTaskActionOccurrenceNotOpenTitle)
         case .deletePending:
             String(localized: .tasksDeletePendingTitle)
@@ -37,6 +41,8 @@ enum TaskActionFailure: Equatable {
             String(localized: .errorDataSaveMessage)
         case .occurrenceNotOpen:
             String(localized: .errorTaskActionOccurrenceNotOpen)
+        case .caregiverUnavailable:
+            String(localized: .errorTaskActionCaregiverUnavailable)
         case .dayRefused(let refusal):
             refusal.message
         case .deletePending:

@@ -46,14 +46,4 @@ enum CareTaskFilter: String, CaseIterable {
         case .completed: return .gray
         }
     }
-    
-    var icon: String {
-        switch self {
-        case .all: return "tray.fill"
-        case .overdue: return "exclamationmark.circle.fill"
-        case .today: return "calendar.circle.fill"
-        case .upcoming: return "calendar.badge.clock"
-        case .completed: return "checkmark.circle.fill"
-        }
-    }
-} 
+}

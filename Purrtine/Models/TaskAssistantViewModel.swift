@@ -98,11 +98,23 @@ final class TaskAssistantViewModel {
         isProcessing = true
         defer { isProcessing = false }
 
-        if let cloudResult = try? await cloudInterpreter.interpret(text: text, tasks: tasks, referenceDate: Date()) {
+        if let cloudResult = try? await cloudInterpreter.interpret(text: text, tasks: tasks, referenceDate: Date()),
+           interpreter.isQuestion(text, catNames: tasks.flatMap(\.assignedCats).map(\.name)) == false || offersCompletion(cloudResult) == false {
             return (cloudResult, true)
         }
 
         return (heuristicResult, false)
+    }
+
+    private func offersCompletion(_ interpretation: TaskAssistantInterpreter.Interpretation) -> Bool {
+        let actions: [TaskAssistantAction] = switch interpretation {
+        case .confirmation(let confirmation): [confirmation.action]
+        case .clarification(let clarification): clarification.suggestions.map(\.action)
+        case .taskDisambiguation, .intentSelection, .assistantMessage: []
+        }
+        return actions.contains { action in
+            if case .complete = action { true } else { false }
+        }
     }
 
     /// `isAIGenerated` is true only for a result the cloud AI produced: the bubble (or the
@@ -524,6 +536,7 @@ final class TaskAssistantViewModel {
 
         self.pendingConfirmation = nil
         pendingClarification = nil
+        if showsAgainOnANewDay(pendingConfirmation, in: context) { return .none }
         isProcessing = true
         defer { isProcessing = false }
 
@@ -568,7 +581,11 @@ final class TaskAssistantViewModel {
 
         case .postpone(let task, let minutes):
             do {
-                try await taskWriter.snooze(task, minutes: minutes)
+                try await taskWriter.snooze(
+                    task,
+                    minutes: minutes,
+                    occurrence: pendingConfirmation.openOccurrence
+                )
                 messages.append(
                     TaskAssistantMessage(
                         role: .assistant,
@@ -576,10 +593,15 @@ final class TaskAssistantViewModel {
                     )
                 )
             } catch {
+                let text = if error as? TaskActionError == .occurrenceNotOpen {
+                    String(localized: .errorTaskActionSnoozeOccurrenceNotOpen)
+                } else {
+                    error.localizedDescription
+                }
                 messages.append(
                     TaskAssistantMessage(
                         role: .assistant,
-                        text: error.localizedDescription,
+                        text: text,
                         style: .failure,
                         offersOpenSettings: error as? NotificationSchedulingError == .unauthorized
                     )
@@ -597,6 +619,27 @@ final class TaskAssistantViewModel {
             )
             return .openTask(task.id)
         }
+    }
+
+    /// A completion card with no named day, confirmed on a later day than it was made: its "today"
+    /// is over. Nothing is recorded; the card comes back and names the day (the formatting does that
+    /// for any open day but today). Returns whether it did. A card whose open day has moved (completed
+    /// elsewhere) is not shown again: the normal confirm refuses it.
+    private func showsAgainOnANewDay(_ card: TaskAssistantConfirmation, in context: ModelContext) -> Bool {
+        guard case .complete(let task, completedForDate: nil, _, _, _) = card.action,
+              Calendar.current.isDateInToday(card.madeAt) == false else {
+            return false
+        }
+        // A failed read leaves the held values, and the confirm itself reads the store again.
+        try? TaskActionService.refreshFromStore(task, in: context)
+        guard TaskActionService.openOccurrence(of: task) == card.openOccurrence else { return false }
+        if declinesRefusedCompletion(card.action) == false {
+            let message = confirmationMessage(for: card.action)
+            pendingConfirmation = TaskAssistantConfirmation(title: card.title, message: message, action: card.action)
+            messages.append(TaskAssistantMessage(role: .assistant, text: message))
+        }
+        scrollToBottomToken += 1
+        return true
     }
 
     func completeDetailedTask(
@@ -675,7 +718,7 @@ final class TaskAssistantViewModel {
             messages.append(
                 TaskAssistantMessage(
                     role: .assistant,
-                    text: error.localizedDescription,
+                    text: failureText(for: error, completing: task, with: input),
                     style: .failure
                 )
             )
@@ -697,6 +740,21 @@ final class TaskAssistantViewModel {
                 )
             )
         }
+    }
+
+    /// The day can be refused after the card was made. The chat then says why, as it does when it
+    /// declines to offer a card (#193), instead of the catch-all that lists every reason.
+    private func failureText(
+        for error: any Error,
+        completing task: CareTask,
+        with input: CareTaskCompletionInput
+    ) -> String {
+        guard error as? TaskActionError == .occurrenceNotOpen,
+              let namedDay = input.completedForDate,
+              let refusal = TaskActionService.completionRefusal(of: task, on: namedDay, at: input.completedAtTime) else {
+            return error.localizedDescription
+        }
+        return refusal.message
     }
 
     func startDictation() async {
@@ -759,17 +817,35 @@ final class TaskAssistantViewModel {
         return false
     }
 
-    /// A completion that names a day or time the rules refuse gets no confirm card (Confirm would only
-    /// fail with a generic alert): the chat says why instead. Returns whether it did.
+    /// A completion the rules refuse gets no confirm card: the chat says why instead. That is a named
+    /// day or time they refuse (Confirm would only fail with a generic alert), or, with no day named,
+    /// a task already done today whose open day is a later one (Confirm would record that later day).
+    /// Returns whether it declined.
     private func declinesRefusedCompletion(_ action: TaskAssistantAction, isAIGenerated: Bool = false) -> Bool {
-        guard case .complete(let task, let namedDay?, let time, _, _) = action,
-              let refusal = TaskActionService.completionRefusal(of: task, on: namedDay, at: time) else {
-            return false
+        guard case .complete(let task, let namedDay, let time, _, _) = action else { return false }
+        let message: String
+        let style: TaskAssistantMessage.Style
+        if let namedDay {
+            guard let refusal = TaskActionService.completionRefusal(of: task, on: namedDay, at: time) else {
+                return false
+            }
+            message = refusal.message
+            style = .failure
+        } else {
+            guard isDoneForToday(task) else { return false }
+            message = String(localized: .taskAssistantAlreadyDoneToday)
+            style = .normal
         }
         messages.append(
-            TaskAssistantMessage(role: .assistant, text: refusal.message, style: .failure, isAIGenerated: isAIGenerated)
+            TaskAssistantMessage(role: .assistant, text: message, style: style, isAIGenerated: isAIGenerated)
         )
         return true
+    }
+
+    private func isDoneForToday(_ task: CareTask) -> Bool {
+        guard task.isCompletedToday() else { return false }
+        guard let openDay = TaskActionService.openOccurrence(of: task) else { return true }
+        return openDay > Calendar.current.startOfDay(for: Date())
     }
 
     private func confirmationMessage(for action: TaskAssistantAction) -> String {

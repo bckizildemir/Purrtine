@@ -9,6 +9,8 @@ struct CaregiverManagementView: View {
     /// Set by the Add Caregiver sheet while it closes; shown from `onDismiss`, once it has left.
     @State private var hasPendingAvatarNotSavedNote = false
     @State private var showingAvatarNotSavedNote = false
+    @State private var showingLastCaregiverRefusal = false
+    @State private var showingDeleteFailure = false
 
     var body: some View {
         ZStack {
@@ -43,6 +45,16 @@ struct CaregiverManagementView: View {
         }
         .alert(String(localized: .caregiverAddPhotoNotSaved), isPresented: $showingAvatarNotSavedNote) {
             Button(String(localized: .actionOk)) { }
+        }
+        .alert(String(localized: .caregiverDeleteLastTitle), isPresented: $showingLastCaregiverRefusal) {
+            Button(String(localized: .actionOk)) { }
+        } message: {
+            Text(.caregiverDeleteLastMessage)
+        }
+        .alert(String(localized: .errorDataSave), isPresented: $showingDeleteFailure) {
+            Button(String(localized: .actionOk)) { }
+        } message: {
+            Text(.errorDataSaveMessage)
         }
     }
 
@@ -93,10 +105,13 @@ struct CaregiverManagementView: View {
     
     private func deleteCaregivers(offsets: IndexSet) {
         withAnimation {
-            for index in offsets {
-                modelContext.delete(caregivers[index])
+            do {
+                try CaregiverDeletionService().delete(offsets.map { caregivers[$0] }, from: modelContext)
+            } catch CaregiverDeletionError.lastCaregiver {
+                showingLastCaregiverRefusal = true
+            } catch {
+                showingDeleteFailure = true
             }
-            try? modelContext.save()
         }
     }
 }

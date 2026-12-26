@@ -43,9 +43,11 @@ Purrtine/Utilities/CareTaskWriter.swift|task.completions.removeAll { completionI
 Purrtine/Utilities/CareTaskWriter.swift|task.schedules.removeAll { scheduleIds.contains($0.id) == false }
 Purrtine/Utilities/CareTaskWriter.swift|activeSchedule?.isActive = wasActiveScheduleActive
 Purrtine/Utilities/CareTaskWriter.swift|await scheduler.removeDeliveredCareTaskNotifications(forTaskId: taskId)
-Purrtine/Utilities/NotificationActionCoordinator.swift|let input = CareTaskCompletionInput(expectedOccurrence: occurrence)
+Purrtine/Utilities/NotificationActionCoordinator.swift|let input = TaskActionService.reminderCompletionInput(for: task, occurrence: occurrence)
+Purrtine/Utilities/TaskActionService.swift|guard let occurrence, openOccurrence(of: task) != Calendar.current.startOfDay(for: occurrence) else {
+Purrtine/Utilities/TaskActionService.swift|return CareTaskCompletionInput(completedForDate: occurrence)
 Purrtine/Utilities/NotificationManager.swift|content.userInfo[Self.occurrenceDateKey] = occurrenceDate.timeIntervalSince1970
-Purrtine/Utilities/NotificationManager.swift|let occurrence = (userInfo[Self.occurrenceDateKey] as? Double).map(Date.init(timeIntervalSince1970:))
+Purrtine/Utilities/NotificationManager.swift|occurrenceDate = (userInfo[NotificationManager.occurrenceDateKey] as? Double)
 Purrtine/Utilities/TaskActionService.swift|try validateOccurrence(of: task, for: input, now: now)
 Purrtine/Utilities/TaskActionService.swift|if let expected = input.expectedOccurrence,
 Purrtine/Utilities/TaskActionService.swift|return .beforeTaskExisted

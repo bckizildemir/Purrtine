@@ -503,6 +503,7 @@ struct TaskActionServiceTests {
         let secondCat = Cat(name: "Luna")
         let selectedCaregiver = Caregiver(name: "Evening Caregiver", role: .member)
         fixture.task.assignedCats = [fixture.cat, secondCat]
+        fixture.task.assignedCaregiver = try #require(fixture.caregiver)
         fixture.context.insert(secondCat)
         fixture.context.insert(selectedCaregiver)
         try fixture.context.save()
@@ -567,6 +568,135 @@ struct TaskActionServiceTests {
             try TaskActionService.recordCompletion(of: fixture.task, with: CareTaskCompletionInput(), in: fixture.context)
         }
         #expect(fixture.task.completions.isEmpty)
+    }
+
+    @Test(arguments: [false, true])
+    func completionUsesLiveAssignmentOrFallsBackToPrimary(deletesAssignment: Bool) throws {
+        let fixture = try makeFixture(frequency: .daily, endDate: nil)
+        let primary = try #require(fixture.caregiver)
+        let assigned = Caregiver(name: "Assigned Caregiver", role: .member)
+        fixture.context.insert(assigned)
+        fixture.task.assignedCaregiver = assigned
+        try fixture.context.save()
+        let expectedID = deletesAssignment ? primary.persistentModelID : assigned.persistentModelID
+
+        if deletesAssignment {
+            fixture.context.delete(assigned)
+            try fixture.context.save()
+        }
+
+        try withExtendedLifetime(assigned) {
+            try TaskActionService.recordCompletion(
+                of: fixture.task,
+                with: CareTaskCompletionInput(),
+                in: fixture.context
+            )
+        }
+
+        let completion = try #require(fixture.task.completions.first)
+        #expect(completion.caregiver?.persistentModelID == expectedID)
+    }
+
+    @Test
+    func completionInFreshContextCreditsSoleSurvivorAfterAssignedCaregiverDeletion() throws {
+        let container: ModelContainer
+        let taskID: UUID
+        let survivorID: UUID
+        do {
+            let fixture = try makeFixture(frequency: .once, endDate: nil)
+            let assigned = try #require(fixture.caregiver)
+            let survivor = Caregiver(name: "Surviving Caregiver", role: .member)
+            fixture.context.insert(survivor)
+            fixture.task.assignedCaregiver = assigned
+            try fixture.context.save()
+
+            fixture.context.delete(assigned)
+            try fixture.context.save()
+            container = fixture.container
+            taskID = fixture.task.id
+            survivorID = survivor.id
+        }
+
+        let context = ModelContext(container)
+        let fetchedTask = try TaskActionService.fetchTask(taskID, in: context)
+        let task = try #require(fetchedTask)
+        let scheduledDate = try #require(task.activeSchedule?.scheduledDate)
+        try TaskActionService.recordCompletion(
+            of: task,
+            with: CareTaskCompletionInput(),
+            in: context,
+            now: scheduledDate
+        )
+        try context.save()
+
+        let storeContext = ModelContext(container)
+        let completions = try storeContext.fetch(FetchDescriptor<CareTaskCompletion>())
+        #expect(completions.count == 1)
+        let completion = try #require(completions.first)
+        #expect(completion.task?.id == taskID)
+        #expect(completion.caregiver?.id == survivorID)
+        let caregivers = try storeContext.fetch(FetchDescriptor<Caregiver>())
+        #expect(caregivers.map(\.id) == [survivorID])
+    }
+
+    @Test
+    func completionRejectsDeletedExplicitCaregiverEvenWithLiveAssignment() throws {
+        let fixture = try makeFixture(frequency: .daily, endDate: nil)
+        let selected = Caregiver(name: "Selected Caregiver", role: .member)
+        fixture.context.insert(selected)
+        fixture.task.assignedCaregiver = try #require(fixture.caregiver)
+        try fixture.context.save()
+        fixture.context.delete(selected)
+        try fixture.context.save()
+
+        let scheduleID = fixture.schedule.id
+        #expect(throws: TaskActionError.caregiverUnavailable) {
+            try TaskActionService.recordCompletion(
+                of: fixture.task,
+                with: CareTaskCompletionInput(caregiver: selected),
+                in: fixture.context
+            )
+        }
+
+        #expect(fixture.task.completions.isEmpty)
+        #expect(try fixture.context.fetchCount(FetchDescriptor<CareTaskCompletion>()) == 0)
+        #expect(fixture.task.schedules.map(\.id) == [scheduleID])
+        #expect(fixture.task.activeSchedule?.id == scheduleID)
+    }
+
+    @Test
+    func completingTaskAfterDeletingItsOnlyAssignedCaregiverThrowsWithoutChanges() throws {
+        let fixture = try makeFixture(frequency: .daily, endDate: nil)
+        let caregiver = try #require(fixture.caregiver)
+        fixture.task.assignedCaregiver = caregiver
+        try fixture.context.save()
+        try #require(fixture.task.assignedCaregiver === caregiver)
+
+        fixture.context.delete(caregiver)
+        try fixture.context.save()
+        let storeContext = ModelContext(fixture.container)
+        let caregiverCount = try storeContext.fetchCount(FetchDescriptor<Caregiver>())
+        try #require(caregiverCount == 0)
+
+        let scheduledDate = fixture.schedule.scheduledDate
+        let scheduleID = fixture.schedule.id
+        // Use the same task and keep the assigned caregiver alive across the one-tap call.
+        _ = withExtendedLifetime(caregiver) {
+            #expect(throws: TaskActionError.caregiverUnavailable) {
+                try TaskActionService.recordCompletion(
+                    of: fixture.task,
+                    with: CareTaskCompletionInput(),
+                    in: fixture.context
+                )
+            }
+        }
+
+        #expect(!fixture.context.hasChanges)
+        #expect(fixture.task.completions.isEmpty)
+        #expect(try fixture.context.fetchCount(FetchDescriptor<CareTaskCompletion>()) == 0)
+        #expect(fixture.task.schedules.map(\.id) == [scheduleID])
+        #expect(fixture.task.activeSchedule?.id == scheduleID)
+        #expect(fixture.schedule.scheduledDate == scheduledDate)
     }
 
     /// These messages reach the completion sheet alert and the Task Assistant, so each must come
@@ -844,6 +974,29 @@ struct TaskActionServiceTests {
         #expect(TaskActionService.completionRefusal(of: fixture.task, on: yesterday, at: evening, now: now) == nil)
         #expect(TaskActionService.completionRefusal(of: fixture.task, on: tomorrow, at: evening, now: now) == .dayAfterToday)
         #expect(CompletionDayRefusal.timeAfterNow.message == String(localized: .taskCalendarRefusalTimeNotYet))
+    }
+
+    /// Pins the accepted edge of #163: a care stated "at 00:00" cannot be told from a fill-in, because
+    /// both are stored as the day's start. The record still counts for that day, and shows no time.
+    @Test(.bug("https://github.com/bckizildemir/Purrtine/issues/193", id: 193))
+    func aCareStatedAtMidnightReadsAsAFillInOfItsDay() throws {
+        let calendar = Calendar.current
+        let now = try fixedNow()
+        let today = calendar.startOfDay(for: now)
+        let yesterday = try #require(calendar.date(byAdding: .day, value: -1, to: today))
+        let fixture = try makeTimedFixture(frequency: .daily, openDay: today, now: now)
+
+        try TaskActionService.recordCompletion(
+            of: fixture.task,
+            with: CareTaskCompletionInput(completedForDate: yesterday, completedAtTime: TimeOfDay(hour: 0, minute: 0)),
+            in: fixture.context,
+            now: now
+        )
+
+        let completion = try #require(fixture.task.completions.first)
+        #expect(completion.completedForDate == yesterday)
+        #expect(completion.completedAt == yesterday)
+        #expect(completion.isFillIn())
     }
 
     // MARK: - Weekday-list tasks (#163)

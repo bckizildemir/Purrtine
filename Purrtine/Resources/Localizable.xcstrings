@@ -1174,6 +1174,40 @@
         }
       }
     },
+    "caregiver.delete.last_message" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Purrtine records who completed each task. Add another caregiver first, then delete this one."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Purrtine her görevi kimin yaptığını kaydeder. Önce başka bir bakıcı ekle, sonra bunu sil."
+          }
+        }
+      }
+    },
+    "caregiver.delete.last_title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The last caregiver can’t be deleted"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Son bakıcı silinemez"
+          }
+        }
+      }
+    },
     "caregiver.list.add_first" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4727,6 +4761,23 @@
         }
       }
     },
+    "error.task_action.snooze_occurrence_not_open" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No reminder set: the task for that day is already done."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hatırlatıcı kurulmadı: o günün görevi zaten tamamlandı."
+          }
+        }
+      }
+    },
     "error.task_action.invalid_postpone_minutes" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5379,13 +5430,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tap the + button to create your first task or go to the tasks tab."
+            "value" : "Tap “Create Your First Task” to get started."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "İlk görevini oluşturmak için + butonuna dokun veya görevler sekmesine git."
+            "value" : "Başlamak için “İlk Görevini Oluştur” düğmesine dokun."
           }
         }
       }
@@ -6679,6 +6730,57 @@
         }
       }
     },
+    "notification.action.remind_evening" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remind this evening"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu akşam hatırlat"
+          }
+        }
+      }
+    },
+    "notification.action.remind_morning" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remind in the morning"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sabah hatırlat"
+          }
+        }
+      }
+    },
+    "notification.action.remind_tomorrow" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remind tomorrow morning"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yarın sabah hatırlat"
+          }
+        }
+      }
+    },
     "notification.daily_summary" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6760,6 +6862,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bildirim Geçmişi"
+          }
+        }
+      }
+    },
+    "notification.completion_already_done.body" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "That day is already recorded. Nothing was added."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O gün zaten kayıtlı. Yeni kayıt eklenmedi."
+          }
+        }
+      }
+    },
+    "notification.completion_already_done.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Already done"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zaten yapılmış"
           }
         }
       }
@@ -13605,40 +13741,6 @@
         }
       }
     },
-    "task.template.header_primary" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pick a ready-made template to create a task fast"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hazır şablonlardan birini seçerek hızlıca görev oluşturabilirsin"
-          }
-        }
-      }
-    },
-    "task.template.header_secondary" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Use the Add Custom Task button for specific routines"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Özel Görev ekle butonu ile spesifik görevler oluşturabilirsin"
-          }
-        }
-      }
-    },
     "task.unknownTask" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -14509,23 +14611,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Gecikmiş"
-          }
-        }
-      }
-    },
-    "tasks.filter.tile_hint" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Double tap to filter tasks"
-          }
-        },
-        "tr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Görevleri filtrelemek için çift dokun"
           }
         }
       }

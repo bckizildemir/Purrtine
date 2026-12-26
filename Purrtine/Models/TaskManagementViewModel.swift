@@ -219,8 +219,7 @@ final class TaskManagementViewModel {
                     raiseReminderWarning()
                 case .notSaved:
                     logger.error("Failed to complete task: \(error.localizedDescription)")
-                    let isOccurrenceRefusal = (error as? TaskActionError) == .occurrenceNotOpen
-                    raiseActionFailure(isOccurrenceRefusal ? .occurrenceNotOpen : .completionNotSaved)
+                    raiseActionFailure(Self.completionFailure(for: error))
                 }
             }
         }
@@ -351,6 +350,17 @@ final class TaskManagementViewModel {
     private func raiseReminderWarning() {
         hasPendingReminderWarning = true
         showNextPendingAlert()
+    }
+
+    private static func completionFailure(for error: any Error) -> TaskActionFailure {
+        switch error as? TaskActionError {
+        case .occurrenceNotOpen:
+            .occurrenceNotOpen
+        case .caregiverUnavailable:
+            .caregiverUnavailable
+        default:
+            .completionNotSaved
+        }
     }
 
     private func raiseActionFailure(_ failure: TaskActionFailure) {
