@@ -1,5 +1,6 @@
 import Foundation
 import SwiftData
+import SwiftUI
 import Testing
 @testable import Purrtine
 
@@ -101,6 +102,75 @@ struct TaskAssistantSavedRecordTests {
         #expect(chat.sut.pendingConfirmation == nil)
     }
 
+    @Test(arguments: [0, 1])
+    func eitherSuggestionOfWhichTaskSavesToday(picked: Int) async throws {
+        let chat = try Chat(openDaysAgo: 1, tasks: [("Water bowl", .water), ("Water fountain", .water)])
+        await chat.send("I topped up Luna's water 1 minute ago")
+        let suggestions = try #require(chat.sut.pendingClarification?.suggestions)
+        try #require(suggestions.count == 2)
+        chat.sut.chooseSuggestion(suggestions[picked])
+
+        let saved = try #require(await chat.confirm())
+        #expect(Calendar.current.isDateInToday(saved.day))
+        #expect(saved.cats == [chat.luna.id])
+    }
+
+    @Test
+    func aCardWhoseOnlyCatLeftTheTaskIsCancelled() async throws {
+        let chat = try Chat()
+        await chat.send("I fed Milo")
+        #expect(chat.sut.pendingConfirmation != nil)
+        let pip = Cat(name: "Pip")
+        chat.context.insert(pip)
+        chat.feeding.assignedCats = [chat.luna, pip]
+        try chat.context.save()
+
+        #expect(await chat.confirm() == nil)
+        #expect(chat.sut.pendingConfirmation == nil)
+        #expect(chat.sut.messages.last?.text == String(localized: .taskAssistantCardChanged))
+        #expect(await chat.confirm() == nil)
+    }
+
+    @Test(arguments: ["I fed Luna but forgot the medicine", "Luna'yı besledim ama ilacı unuttum"])
+    func aForgottenCareIsNotCardedAtTheListTap(text: String) async throws {
+        let chat = try Chat(tasks: [("Daily Feeding", .feeding), ("Give Medicine", .medication)])
+        await chat.send(text)
+        let list = try #require(chat.sut.pendingTaskDisambiguation)
+        chat.sut.chooseTaskChoice(try #require(list.choices.first { $0.task.category == .medication }))
+
+        #expect(chat.sut.pendingConfirmation == nil)
+        #expect(await chat.confirm() == nil)
+    }
+
+    @Test
+    func aWhichCatButtonForACatThatLeftTheTaskWritesNothing() async throws {
+        let chat = try Chat()
+        await chat.send("I gave her the food")
+        chat.tapFirstTask()
+        let suggestions = try #require(chat.sut.pendingClarification?.suggestions)
+        chat.feeding.assignedCats = [chat.milo]
+        try chat.context.save()
+        chat.sut.chooseSuggestion(try #require(suggestions.first { $0.subtitle == "Luna" }))
+
+        #expect(await chat.confirm() == nil)
+        #expect(chat.sut.pendingConfirmation == nil)
+        #expect(chat.sut.messages.last?.text == String(localized: .taskAssistantCardChanged))
+    }
+
+    @Test
+    func theTwoWhichCatButtonsReadDifferently() async throws {
+        let chat = try Chat()
+        await chat.send("I gave her the food")
+        chat.tapFirstTask()
+        let suggestions = try #require(chat.sut.pendingClarification?.suggestions)
+
+        let drawn = try suggestions.map { suggestion in
+            let label = TaskAssistantSuggestionLabel(suggestion: suggestion).frame(width: 320)
+            return try #require(ImageRenderer(content: label).uiImage?.pngData())
+        }
+        #expect(Set(drawn).count == 2)
+    }
+
     /// Luna and Milo share one task that is open since `openDaysAgo`.
     @MainActor
     private struct Chat {
@@ -111,7 +181,12 @@ struct TaskAssistantSavedRecordTests {
         let feeding: CareTask
         let sut: TaskAssistantViewModel
 
-        init(title: String = "Food and water", category: CareTaskCategory? = nil, openDaysAgo: Int = 0) throws {
+        init(
+            title: String = "Food and water",
+            category: CareTaskCategory? = nil,
+            openDaysAgo: Int = 0,
+            tasks named: [(String, CareTaskCategory)]? = nil
+        ) throws {
             container = try TestModelContainerFactory.makeInMemoryContainer()
             context = container.mainContext
             let cats = [Cat(name: "Luna"), Cat(name: "Milo")]
@@ -122,7 +197,7 @@ struct TaskAssistantSavedRecordTests {
             context.insert(caregiver)
             let today = Calendar.current.startOfDay(for: Date())
             let day = try #require(Calendar.current.date(byAdding: .day, value: -openDaysAgo, to: today))
-            let titles: [(String, CareTaskCategory)] = category.map { [(title, $0)] }
+            let titles: [(String, CareTaskCategory)] = named ?? category.map { [(title, $0)] }
                 ?? [("Daily Feeding", .feeding), ("Refresh Water", .water)]
             let context = context
             let tasks = titles.map { title, category in

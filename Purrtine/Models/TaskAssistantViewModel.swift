@@ -312,14 +312,21 @@ final class TaskAssistantViewModel {
     }
 
     /// The task or its cats changed since the card was shown: nothing is written, and a new card
-    /// names what Confirm would write now.
+    /// names what Confirm would write now. A card whose chosen cats all left the task is only
+    /// cancelled: no cats would mean every cat.
     private func showsAgainForAChangedTask(_ card: TaskAssistantConfirmation) -> Bool {
-        guard case .complete(let task, let day, let time, let notes, let cats) = card.action,
-              task.title != card.taskTitle || Set(task.assignedCats.map(\.id)) != card.taskCatIDs else {
+        guard case .complete(let task, let day, let time, let notes, let cats) = card.action else { return false }
+        let assigned = Set(task.assignedCats.map(\.id))
+        let kept = cats.filter { assigned.contains($0.id) }
+        // A "which cat?" button may be older than the card made from it.
+        guard task.title != card.taskTitle || assigned != card.taskCatIDs || kept.count != cats.count else {
             return false
         }
         messages.append(TaskAssistantMessage(role: .assistant, text: String(localized: .taskAssistantCardChanged)))
-        let kept = cats.filter { cat in task.assignedCats.contains { $0.id == cat.id } }
+        if kept.isEmpty, cats.isEmpty == false {
+            scrollToBottomToken += 1
+            return true
+        }
         let action = TaskAssistantAction.complete(
             task: task,
             completedForDate: day,

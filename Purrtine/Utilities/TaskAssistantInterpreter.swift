@@ -72,6 +72,7 @@ struct TaskAssistantInterpreter {
             list.confirmsOnTap = isReport
                 && detectExplicitCommand(in: analyze(wording), isReport: isReport) == nil
                 && TaskAssistantCareReport(words: tokenize(wording)).isNotDone == false
+                && tokenize(typed).contains { $0.hasPrefix("forgot") || $0.hasPrefix("unut") } == false
                 && typed.contains("?") == false
             list.isDayUnread = isDayUnread
             list.asksWhichCat = asksWhichCat
@@ -124,17 +125,20 @@ struct TaskAssistantInterpreter {
                 Calendar.current.isDate($0, inSameDayAs: referenceDate) == false
             } == true
         }
-        switch result {
-        case .confirmation(let card):
-            guard case .complete(let task, nil, let time, let notes, let cats) = card.action,
-                  isOpenElsewhen(task) else { return result }
-            let action = TaskAssistantAction.complete(
+        let actionNamingToday = { (action: TaskAssistantAction) -> TaskAssistantAction? in
+            guard case .complete(let task, nil, let time, let notes, let cats) = action,
+                  isOpenElsewhen(task) else { return nil }
+            return .complete(
                 task: task,
                 completedForDate: referenceDate,
                 completedAtTime: time,
                 notes: notes,
                 cats: cats
             )
+        }
+        switch result {
+        case .confirmation(let card):
+            guard let action = actionNamingToday(card.action) else { return result }
             return .confirmation(
                 TaskAssistantConfirmation(title: card.title, message: confirmationMessage(for: action), action: action)
             )
@@ -156,7 +160,20 @@ struct TaskAssistantInterpreter {
                     asksWhichCat: selection.asksWhichCat
                 )
             )
-        case .clarification, .assistantMessage:
+        case .clarification(let question):
+            return .clarification(
+                TaskAssistantClarification(
+                    message: question.message,
+                    suggestions: question.suggestions.map { suggestion in
+                        TaskAssistantSuggestion(
+                            title: suggestion.title,
+                            subtitle: suggestion.subtitle,
+                            action: actionNamingToday(suggestion.action) ?? suggestion.action
+                        )
+                    }
+                )
+            )
+        case .assistantMessage:
             return result
         }
     }
