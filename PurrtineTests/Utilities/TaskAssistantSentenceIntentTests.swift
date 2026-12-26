@@ -99,8 +99,8 @@ struct TaskAssistantSentenceIntentTests {
         med("set a reminder to give Luna her medicine", .remind), med("Luna ilaç için hatırlatıcı ekle", .remind),
         feed("Luna mamayı hatırlat", .remind), feed("Luna mama ertele", .remind),
         feed("I fed Luna, remind me later", .remind),
-        // Waits for Berk (question 12): "sonra" still means "later" here.
-        med("yemekten sonra Luna'ya ilaç verdim", .remind),
+        // The owner's call (question 12): "after food" is a report.
+        med("yemekten sonra Luna'ya ilaç verdim", .done),
         feed("open Luna feeding", .open), feed("Luna mama göster", .open), feed("Luna mama aç", .open)
     ]
 

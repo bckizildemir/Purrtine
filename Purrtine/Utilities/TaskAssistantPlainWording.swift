@@ -8,7 +8,7 @@ enum TaskAssistantPlainWording {
     static func apply(to text: String, catNames: [String]) -> String {
         // "Dişlerini fırçaladım" is teeth, not the coat.
         let namesTeeth = text.range(of: #"\bdi[sş]"#, options: [.regularExpression, .caseInsensitive]) != nil
-        let all = [tookRule(catNames: catNames)] + rules
+        let all = [afterFoodRule, tookRule(catNames: catNames), aldiRule(catNames: catNames)] + rules
         return (namesTeeth ? all : all + [coatRule]).reduce(text) { result, rule in
             result.replacingOccurrences(
                 of: rule.pattern,
@@ -34,6 +34,22 @@ enum TaskAssistantPlainWording {
         return (
             #"\b(\#(subjects))((?: (?:just|already|finally|also|has))*) (?:took|had) (her|his) (pill|pills|medicine|meds|medication)\b"#,
             "$1$2 gave $3 $4"
+        )
+    }
+
+    /// "yemekten sonra", "after dinner": when the care was done, never a request to be reminded later.
+    private static let afterFoodRule: Rule = (
+        #"\b(?:(?:yemek|mama|kahvalt[ıiİ]|yeme[gğ]in)(?:ten|tan|den|dan) sonra|after (?:breakfast|lunch|dinner|food|the meal|her meal|eating)\b),? *"#,
+        ""
+    )
+
+    /// "Luna ilacını aldı": the cat took it. Not "Luna'nın ilacını aldı", where someone else did.
+    private static func aldiRule(catNames: [String]) -> Rule {
+        let subjects = catNames.filter { $0.isEmpty == false }.map(NSRegularExpression.escapedPattern)
+        guard subjects.isEmpty == false else { return (#"(?!)"#, "") }
+        return (
+            #"\b(\#(subjects.joined(separator: "|"))) ((?:hap|ila[cç])\w*) ald[ıiİ]"# + atEnd,
+            "$1 $2 verdi"
         )
     }
 

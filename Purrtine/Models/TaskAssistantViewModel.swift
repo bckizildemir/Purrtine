@@ -99,6 +99,7 @@ final class TaskAssistantViewModel {
         defer { isProcessing = false }
 
         if let cloudResult = try? await cloudInterpreter.interpret(text: text, tasks: tasks, referenceDate: Date()),
+           interpreter.refusesCloudPostpone(cloudResult, typed: text, tasks: tasks) == false,
            completionTasks(in: cloudResult).allSatisfy({ interpreter.allowsDoneCard(for: $0, typed: text, tasks: tasks) }) {
             return (cloudResult, true)
         }

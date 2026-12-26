@@ -120,7 +120,8 @@ struct TaskAssistantInterpreter {
                 completedForDate: completedForDate,
                 completedAtTime: completedAtTime,
                 notes: extractedNotes,
-                mayRecord: mayRecord
+                mayRecord: mayRecord,
+                listsTasks: table?.namesACareVerb == true
             )
         }
 
@@ -154,17 +155,19 @@ struct TaskAssistantInterpreter {
                     completedForDate: completedForDate,
                     completedAtTime: completedAtTime,
                     notes: extractedNotes,
-                    mayRecord: mayRecord
+                    mayRecord: mayRecord,
+                    listsTasks: table?.namesACareVerb == true
                 )
             }
         }
         let allowed = candidates.filter { mayRecord($0.task) }
         if allowed.isEmpty, candidates.isEmpty == false {
             // One button for another care would be a card by another name.
-            return candidates.filter({ isEligibleMatch($0, for: command) }).count > 1
+            return (table?.namesACareVerb == true ? candidates.count : candidates.filter({ isEligibleMatch($0, for: command) }).count) > 1
                 ? askWhichTask(candidates, completedForDate: completedForDate, completedAtTime: completedAtTime, notes: extractedNotes)
                 : .assistantMessage(String(localized: .taskAssistantNoMatch))
         }
+        let ranked = candidates
         candidates = allowed
         // In a narrowed report the thing it names beats the verb ("changed the water" is not the
         // litter). Naming nothing, the verb must fit exactly one task.
@@ -190,6 +193,11 @@ struct TaskAssistantInterpreter {
         }
         // When the reporting part alone is too thin to name a task, ask which one.
         let unmatched = { () -> Interpretation in
+            // A report that fits no card still gets the tasks to pick from, the fitting one first.
+            if table?.namesACareVerb == true, ranked.count > 1 {
+                let others = ranked.filter { other in candidates.contains { $0.task.id == other.task.id } == false }
+                return askWhichTask(candidates + others, completedForDate: completedForDate, completedAtTime: completedAtTime, notes: extractedNotes)
+            }
             guard isNarrowed, candidates.isEmpty == false else {
                 return .assistantMessage(String(localized: .taskAssistantNoMatch))
             }
@@ -372,7 +380,8 @@ struct TaskAssistantInterpreter {
         completedForDate: Date?,
         completedAtTime: TimeOfDay?,
         notes: String?,
-        mayRecord: (CareTask) -> Bool
+        mayRecord: (CareTask) -> Bool,
+        listsTasks: Bool
     ) -> Interpretation {
         let ranked = rankedTasks(
             for: analysis,
@@ -386,7 +395,15 @@ struct TaskAssistantInterpreter {
             candidates = ranked
         }
 
+        // A report that fits no card still gets the tasks to pick from, the fitting one first.
+        let taskList = { () -> Interpretation? in
+            guard listsTasks, ranked.count > 1 else { return nil }
+            let others = ranked.filter { other in candidates.contains { $0.task.id == other.task.id } == false }
+            return askWhichTask(candidates + others, completedForDate: completedForDate, completedAtTime: completedAtTime, notes: notes)
+        }
+
         guard let bestCandidate = candidates.first, isEligibleMatch(bestCandidate, for: .complete) else {
+            if let list = taskList() { return list }
             return isNarrowed && candidates.isEmpty == false
                 ? askWhichTask(candidates, completedForDate: completedForDate, completedAtTime: completedAtTime, notes: notes)
                 : .assistantMessage(String(localized: .taskAssistantNoMatch))
@@ -415,6 +432,7 @@ struct TaskAssistantInterpreter {
         }
 
         guard isHighConfidenceMatch(bestCandidate, for: .complete) else {
+            if let list = taskList() { return list }
             return isNarrowed
                 ? askWhichTask(candidates, completedForDate: completedForDate, completedAtTime: completedAtTime, notes: notes)
                 : .assistantMessage(String(localized: .taskAssistantNoMatch))
@@ -479,6 +497,19 @@ struct TaskAssistantInterpreter {
             titleWords: tokenize,
             catNames: Set(tasks.flatMap(\.assignedCats).flatMap { tokenize($0.name) })
         )
+    }
+
+    /// A sentence that reports care is never answered with "later".
+    func refusesCloudPostpone(_ answer: Interpretation, typed: String, tasks: [CareTask]) -> Bool {
+        let actions: [TaskAssistantAction] = switch answer {
+        case .confirmation(let confirmation): [confirmation.action]
+        case .clarification(let clarification): clarification.suggestions.map(\.action)
+        case .taskDisambiguation, .intentSelection, .assistantMessage: []
+        }
+        guard actions.contains(where: { if case .postpone = $0 { true } else { false } }),
+              TaskAssistantCareReport.isWithinLimits(typed) else { return false }
+        let catNames = tasks.flatMap(\.assignedCats).map(\.name)
+        return reportsCare(TaskAssistantPlainWording.apply(to: typed, catNames: catNames), catNames: catNames)
     }
 
     /// The gate every done card passes, asked here for a card the AI offers.
@@ -1219,7 +1250,7 @@ struct TaskAssistantInterpreter {
         case .water:
             return ["water", "fresh water", "su", "water bowl", "su kabi", "drink"]
         case .medication:
-            return ["medication", "medicine", "med", "pill", "ilac", "hap", "tedavi"]
+            return ["medication", "medicine", "med", "pill", "tablet", "drops", "damla", "ilac", "hap", "tedavi"]
         case .grooming:
             return ["groom", "brush", "comb", "bakim", "tara", "fircala", "fircala"]
         case .health:

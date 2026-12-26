@@ -141,7 +141,7 @@ struct TaskAssistantKnownWords {
         "med", "meds", "medication", "pill", "pills", "dose", "brush", "brushing", "coat", "fur",
         "hair", "comb", "grooming", "nails", "claws", "teeth", "ears", "toy", "toys", "vet",
         "appointment", "checkup", "check", "weight", "cleaning", "cat", "cats", "kitty", "kitten",
-        "kittens",
+        "kittens", "damla", "tablet", "drop", "drops",
         "mama", "kuru", "yas", "yemek", "yemeg", "su", "suy", "kab", "kap", "kum", "tuvalet", "ilac", "hap", "tuy",
         "sac", "tirnak", "tirnag", "dis", "kulak", "kulag", "bakim", "tarak", "tarag", "firca",
         "oyun", "oyuncak", "oyuncag", "veteriner", "randevu", "kontrol", "asi", "odul", "kahvalti",

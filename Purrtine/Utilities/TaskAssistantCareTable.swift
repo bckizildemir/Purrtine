@@ -45,6 +45,8 @@ struct TaskAssistantCareTable {
         }
     }
 
+    var namesACareVerb: Bool { verbs.isEmpty == false }
+
     /// Every thing named has to be of this task's care, and every verb has to fit it. With no thing
     /// named, the verb alone has to mean this care ("fed", "taradım").
     func allows(_ task: CareTask) -> Bool {
@@ -117,7 +119,7 @@ struct TaskAssistantCareTable {
             "yemek", "yemeg", "kahvalti", "odul"
         ], [.feeding])
         add(["water", "su", "suyu", "suyun", "suyunu", "suya"], [.water])
-        add(["medicine", "med", "medication", "pill", "dose", "ilac", "hap"], [.medication])
+        add(["medicine", "med", "medication", "pill", "dose", "tablet", "drop", "drops", "damla", "ilac", "hap"], [.medication])
         add([
             "brush", "brushing", "coat", "fur", "hair", "comb", "grooming", "nails", "claws", "tuy",
             "sac", "tirnak", "tirnag", "tarak", "tarag", "firca"
