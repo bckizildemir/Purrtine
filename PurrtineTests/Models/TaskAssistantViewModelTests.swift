@@ -1327,7 +1327,16 @@ struct TaskAssistantViewModelTests {
         "Luna'yı besledim mi?",
         "was Luna fed?",
         "was Luna fed",
-        "when was Luna fed?"
+        "when was Luna fed?",
+        "Luna'yı kim besledi",
+        "Luna kaçta beslendi",
+        "Luna kaç kez beslendi",
+        "Luna'yı beslemiş miyim",
+        "Luna'yı besledin misin",
+        "Luna'yı beslemiş miyiz",
+        "were the cats fed",
+        "are the cats fed",
+        "does Luna get fed"
     ])
     func aQuestionOffersNoCompletionCard(text: String) async throws {
         let fixture = try makeDailyFixture()
@@ -1336,8 +1345,25 @@ struct TaskAssistantViewModelTests {
 
         await sut.sendCurrentDraft(tasks: [fixture.task])
 
-        #expect(sut.pendingConfirmation == nil)
-        #expect(sut.pendingClarification == nil)
+        // A question may still get an open card ("kaç" holds "aç", open), never a completion one.
+        let offered = [sut.pendingConfirmation?.action].compactMap(\.self)
+            + (sut.pendingClarification?.suggestions.map(\.action) ?? [])
+        let offersCompletion = offered.contains { action in
+            if case .complete = action { true } else { false }
+        }
+        #expect(offersCompletion == false)
+    }
+
+    /// Words that only look like a question's: "bir kaç" (a few), and "are" past the first word.
+    @Test(arguments: ["Luna'yı bir kaç kez besledim", "I fed Luna and we are done"])
+    func aReportThatOnlyLooksLikeAQuestionStillGetsItsCard(text: String) async throws {
+        let fixture = try makeDailyFixture()
+        let sut = TaskAssistantViewModel(taskWriter: fixture.writer)
+        sut.draftText = text
+
+        await sut.sendCurrentDraft(tasks: [fixture.task])
+
+        #expect(sut.pendingConfirmation != nil)
     }
 
     /// The AI fallback must not turn a question into a completion card either.

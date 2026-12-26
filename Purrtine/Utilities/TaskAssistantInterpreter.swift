@@ -255,16 +255,22 @@ struct TaskAssistantInterpreter {
         )
     }
 
-    /// Whether the text asks instead of tells: a question mark, a Turkish question particle or
-    /// "ne zaman", or an English question opening (voice input and quick typing drop the mark).
+    /// Whether the text asks instead of tells: a question mark, a Turkish question word or particle,
+    /// or an English question opening (voice input and quick typing drop the mark).
     func isQuestion(_ text: String) -> Bool {
         if text.hasSuffix("?") { return true }
         let words = tokenize(text)
-        if let first = words.first, ["was", "is", "did", "has", "have", "when", "who", "what"].contains(first) {
-            return true
-        }
-        let particles: Set<String> = ["mi", "mu", "miydi", "muydu", "midir", "mudur"]
-        return words.contains(where: particles.contains) || normalize(text).contains("ne zaman")
+        let openings: Set<String> = ["was", "were", "is", "are", "did", "does", "has", "have", "when", "who", "what"]
+        if let first = words.first, openings.contains(first) { return true }
+        // Normalized spellings: "kaçta" reads as "kacta", "mıyım" as "miyim".
+        let questionWords: Set<String> = [
+            "kim", "kacta", "mi", "mu", "miydi", "muydu", "midir", "mudur",
+            "miyim", "muyum", "misin", "musun", "miyiz", "muyuz"
+        ]
+        if words.contains(where: questionWords.contains) { return true }
+        // "kaç" asks how many, but "bir kaç" is "a few".
+        let asksHowMany = words.indices.contains { words[$0] == "kac" && ($0 == 0 || words[$0 - 1] != "bir") }
+        return asksHowMany || normalize(text).contains("ne zaman")
     }
 
     private func analyze(_ text: String) -> QueryAnalysis {
