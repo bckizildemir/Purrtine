@@ -25,7 +25,7 @@ Yes when you change any of these (the coverage record):
 | --- | --- |
 | `PassFetch`, `PassAuth`, `PassRead`, `PassApply`, `PassAdd`, `Request` | `NotificationResyncCoordinator.scheduleResync` / `resync` / `resyncNow` / `activeScheduleInfos`; `NotificationManager.resyncCareTaskNotifications`, `selectedReminderCandidates`, `isCareTaskReminder`/`isNudge`/`isSnooze` |
 | `Derived` | `CareTaskReminderSelection.soonest` (limit) and `nudgeFireDate` (nudge only when the set was cut) |
-| `Complete` + `CancelSnoozesRead`/`Remove` | `CareTaskWriter.complete`, `NotificationManager.cancelSnoozedNotifications` (generation bump, then its turn in `inSnoozeQueue`) |
+| `Complete` + `CancelSnoozesRead`/`Remove` | `CareTaskWriter.complete`, `NotificationManager.cancelSnoozedNotifications` (records a `SnoozeCancellation` through the recorded day, then its turn in `inSnoozeQueue`); `Cancelled` is `isCurrent` |
 | `DeleteTask` | `CareTaskWriter.delete`, including the failed-commit path and `watchForStagedDelete` (`StagedDeleteWatch`) |
 | `EditSchedule` | `CareTaskWriter.save` (and the staged-delete watch it fires) |
 | `DeleteCat` | `CatDeletionService.delete` (cascade, then `refreshReminders`, which cancels the snoozes of touched tasks the store no longer holds, then resyncs) |
@@ -34,9 +34,12 @@ Yes when you change any of these (the coverage record):
 
 Files: `Purrtine/Utilities/NotificationResyncCoordinator.swift`, `NotificationManager.swift`,
 `CareTaskReminderSelection.swift`, `CareTaskWriter.swift`, `NotificationActionCoordinator.swift`,
-`CatDeletionService.swift`, `StagedDeleteWatch.swift`, `Purrtine/PurrtineApp.swift`.
+`CatDeletionService.swift`, `StagedDeleteWatch.swift`, `SnoozeCancellation.swift`, `Purrtine/PurrtineApp.swift`.
 
-Sync commit: `f9f5dbf` (2026-12-26; re-read since `4da2b8d`: the launch work (coordinator, resync hooks) is the same, now started by `StoreLauncher` once the store opens, also after a retry. `CareTaskWriter.complete` no longer cancels snoozes or bumps the generation when the recorded day is older than the open one, so the open day's snooze stays. The model's `Complete` is the completion of the open day and does not change; the older-day completion is NOT modeled, so its rules are not checked for that path (unit test `completingAnOlderDayKeepsTheOpenDaysSnooze`)).
+Sync commit: `429637f` (2026-12-26; a snooze now belongs to its day. The model changed first: `occ` is the
+snoozed reminder's day, `Complete` names a day, cancels cover days up to it, new rule `NoLaterSnoozeLost`;
+`NoSnoozeAfterCompletion` now means "no snooze for a completed day or an earlier one". TLC: every rule holds).
+Earlier sync commit: `f9f5dbf` (2026-12-26; re-read since `4da2b8d`: the launch work (coordinator, resync hooks) is the same, now started by `StoreLauncher` once the store opens, also after a retry. `CareTaskWriter.complete` no longer cancels snoozes or bumps the generation when the recorded day is older than the open one, so the open day's snooze stays. The model's `Complete` is the completion of the open day and does not change; the older-day completion is NOT modeled, so its rules are not checked for that path (unit test `completingAnOlderDayKeepsTheOpenDaysSnooze`)).
 Branch sync commit: `4da2b8d` (2026-12-26; release/next merge of the open bug fixes. Re-read where they meet: `NotificationManager`'s delegate now snapshots `userInfo` before hopping to the main actor and passes the same `occurrence` to the coordinator (#220), and `NotificationActionCoordinator` posts the not-recorded notice for a closed day (with the reason from #254) and for a missing caregiver (`.notDue`, as in #253). No TLA+ transition changes. The notes below are from the single branches).
 Branch sync commit: `a9a61ad94cebf5c96072aa295be95cb211abcfbb` (2026-12-24; re-read the reminder Complete catch: a refused Complete with no caregiver still records nothing and still does not resync; the coordinator now posts the existing not-recorded notice. Snooze still fetches and writes with no await before the generation read. Complete still goes through `CareTaskWriter.complete`. TLC re-run on 2026-12-24: every rule holds on both configs. Previous sync `dda07c5`). The take-back after a slow `add` is not modeled. The list of files is `covered.txt`. `run.sh` lists the covered files that changed since the sync commit.
 Merged branch sync commit: `989febc71a0ae93580cde935334d81b94aec7732` (2026-12-25; re-read #254 against the model, no transition changes: the new "this evening", "tomorrow" and "in the morning" buttons only choose the minutes and then take the same `CareTaskWriter.snooze` path with no await before it; the category of a reminder now depends on its hour, which the model does not hold; a Complete for an older day records that day without moving the open one, and cancels the task's snoozes through the same `CareTaskWriter.complete` that the calendar already used, which only removes snoozes. Before that, sync `dda07c5`, 2026-12-20; re-read #205 against the model: `CareTaskWriter.snooze` now also refreshes the task from the store and refuses a snooze for a day already done (`validateSnoozeOccurrence`), and a cat delete whose save failed drops its tasks' snoozes at once (`cancelSnoozes`). Both only remove snoozes, so the model over-approximates them and every rule still holds; they are not modelled. TLC re-run on 2026-12-20: every rule holds on both configs. Previous sync `68d73b1`, 2026-11-30, where `SnoozeCommit` was reordered to check, then drop, then add from code reading; the 2026-12-20 TLC run covers that order). The take-back after a slow `add` is not modeled. The list of files is `covered.txt`. `run.sh` lists the covered files that changed since the sync commit.
@@ -62,7 +65,8 @@ Two configs, to keep each run short:
   permission not yet read, one failed store read; 4 events. Rules: `ConvergesToStore`,
   `OffMeansSilent`, `FailedReadKeepsSet`, `WithinIOSCap`.
 - `ReminderResync-snooze.cfg`: the same events plus up to 2 snoozes, 3 events, no failed read.
-  Rules: `NoSnoozeAfterCompletion`, `NoSnoozeForDeletedTask`, `OffMeansSilent`,
+  A completion may name the day before, of, or after the open one. Rules: `NoSnoozeAfterCompletion`,
+  `NoLaterSnoozeLost`, `NoSnoozeForDeletedTask`, `OffMeansSilent`,
   `SnoozesWithinSlots`, `WithinIOSCap`.
 
 Bounds: 2 tasks (task 1 is on the deletable cat only), a reminder limit of 1 for 59, 1 snooze slot
@@ -115,10 +119,12 @@ the code):
 4. **Snoozes had no cap** (`SnoozesWithinSlots`, `WithinIOSCap`): now at most
    `CareTaskReminderSelection.snoozeSlots` (4) pending; a fifth replaces the oldest.
 
-What holds: every rule of both configs (resync: about 2.2 million states; snooze: about 340,000).
+What holds: every rule of both configs (resync: about 2.6 million states; snooze: about 1.4 million; about 3.5 minutes).
 
 ## What the model leaves out
 
+- A snooze stored with no day (made before #141), and a completion that finishes the task (a one-off, or a
+  series that ends), which cancels every snooze. Unit tests cover the first.
 - Time. Reminders do not fire in the model, so the short window between a commit and the end of its
   resync (a reminder for a just-completed occurrence can still fire) is not checked; the rules look
   at states where nothing is in flight.
