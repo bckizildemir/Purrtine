@@ -88,6 +88,7 @@ final class CareTaskWriter: CareTaskWriting {
         // read it before the undo snapshot and before the occurrence check.
         try TaskActionService.refreshFromStore(task, in: context)
         let undo = CompletionUndo(capturing: task)
+        let openDay = TaskActionService.openOccurrence(of: task)
         try commit(in: context) {
             try TaskActionService.recordCompletion(of: task, with: input, in: context)
         } undo: {
@@ -95,8 +96,11 @@ final class CareTaskWriter: CareTaskWriting {
         }
 
         let taskId = task.id
-        // A snooze belongs to the occurrence just completed, so it goes before the resync.
-        await scheduler.cancelSnoozedNotifications(forTaskId: taskId)
+        // A snooze belongs to the open occurrence, so it goes before the resync. An older day filled in
+        // leaves that occurrence open, and its snooze with it.
+        if Self.leavesOpenDay(openDay, recording: input.completedForDate) == false {
+            await scheduler.cancelSnoozedNotifications(forTaskId: taskId)
+        }
         let resyncError: (any Error)?
         do {
             try await resyncReminders(for: [taskId])
@@ -111,6 +115,11 @@ final class CareTaskWriter: CareTaskWriting {
         if let resyncError {
             throw resyncError
         }
+    }
+
+    private static func leavesOpenDay(_ openDay: Date?, recording namedDay: Date?) -> Bool {
+        guard let openDay, let namedDay else { return false }
+        return Calendar.current.startOfDay(for: namedDay) < openDay
     }
 
     func snooze(_ task: CareTask, minutes: Int, occurrence: Date?) async throws {

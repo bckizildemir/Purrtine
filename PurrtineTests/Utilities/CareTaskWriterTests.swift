@@ -139,6 +139,25 @@ struct CareTaskWriterTests {
         #expect(spy.cancelledSnoozeTaskIds == [task.id])
     }
 
+    /// Today's reminder is snoozed, then an older day's reminder is completed. Today is still open,
+    /// so its snooze must stay.
+    @Test
+    func completingAnOlderDayKeepsTheOpenDaysSnooze() async throws {
+        let (task, schedule) = makeTask(title: "Feed Mochi", frequency: .daily)
+        let yesterday = try #require(
+            Calendar.current.date(byAdding: .day, value: -1, to: Calendar.current.startOfDay(for: Date()))
+        )
+        task.createdAt = yesterday
+        try await sut.save(task, in: context)
+        context.insert(Caregiver(name: "Primary", role: .primary))
+
+        try await sut.complete(task, with: CareTaskCompletionInput(completedForDate: yesterday), in: context)
+
+        #expect(task.completions.count == 1)
+        #expect(task.activeSchedule?.id == schedule.id)
+        #expect(spy.cancelledSnoozeTaskIds.isEmpty)
+    }
+
     /// A committed completion that reports plain failure invites a second completion of the same
     /// occurrence, so the caller has to be able to tell this apart from "not completed".
     @Test

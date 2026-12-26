@@ -216,7 +216,7 @@ struct NotificationActionCoordinatorTests {
 
         #expect(result.didPerformAction == false)
         #expect(fixture.refusalNotice.postedTaskIds == [fixture.task.id])
-        #expect(fixture.refusalNotice.postedReasons == [.notDue])
+        #expect(fixture.refusalNotice.postedReasons == [.noCaregiver])
         #expect(task.completions.isEmpty)
         #expect(fixture.spy.resyncCount == 0)
     }
@@ -241,6 +241,18 @@ struct NotificationActionCoordinatorTests {
         let alreadyDone = try #require(center.addedRequests.last)
         #expect(alreadyDone.content.title == String(localized: .notificationCompletionAlreadyDoneTitle))
         #expect(alreadyDone.content.body == String(localized: .notificationCompletionAlreadyDoneBody))
+    }
+
+    @Test
+    func theNoCaregiverNoticeNamesThatReason() async throws {
+        let center = FakeUserNotificationCenterClient()
+        let manager = try await makeManager(center: center)
+
+        await manager.postCompletionNotRecordedNotice(forTaskId: UUID(), reason: .noCaregiver)
+
+        let request = try #require(center.addedRequests.first)
+        #expect(request.content.title == String(localized: .notificationCompletionRefusedTitle))
+        #expect(request.content.body == String(localized: .errorTaskActionCaregiverUnavailable))
     }
 
     @Test

@@ -37,6 +37,7 @@ struct NotificationActionResult: Equatable, Sendable {
 enum CompletionRefusalNoticeReason: Equatable, Sendable {
     case alreadyDone
     case notDue
+    case noCaregiver
 }
 
 /// Tells the caregiver that a reminder's Complete was refused and nothing was recorded (#141).
@@ -95,12 +96,11 @@ final class NotificationActionCoordinator {
         } catch let error as TaskActionError where action == .complete
             && (error == .occurrenceNotOpen || error == .caregiverUnavailable) {
             // The tap did nothing, and the lock screen would show nothing: say so (#141, #239).
-            // A missing caregiver keeps the plain "not recorded" notice.
             await refusalNotice.postCompletionNotRecordedNotice(
                 forTaskId: taskId,
                 reason: error == .occurrenceNotOpen
                     ? refusalReason(taskId, occurrence: occurrence, in: context)
-                    : .notDue
+                    : .noCaregiver
             )
             return NotificationActionResult(didPerformAction: false)
         } catch {

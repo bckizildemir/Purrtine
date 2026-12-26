@@ -882,6 +882,9 @@ final class NotificationManager:
         case .notDue:
             content.title = String(localized: .notificationCompletionRefusedTitle)
             content.body = String(localized: .notificationCompletionRefusedBody)
+        case .noCaregiver:
+            content.title = String(localized: .notificationCompletionRefusedTitle)
+            content.body = String(localized: .errorTaskActionCaregiverUnavailable)
         }
         content.sound = settings.soundEnabled ? .default : nil
         let request = UNNotificationRequest(
