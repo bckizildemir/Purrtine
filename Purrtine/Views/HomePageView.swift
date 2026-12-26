@@ -28,7 +28,7 @@ struct HomePageView: View {
   var body: some View {
     NavigationStack {
       ZStack {
-        Theme.background.ignoresSafeArea()
+        Theme.backgroundGrouped.ignoresSafeArea()
         ScrollView {
           VStack(spacing: 20) {
             HomeRoutineStatusSectionView(
@@ -104,17 +104,9 @@ struct HomePageView: View {
     }
   }
 
-  @ViewBuilder
   private var currentTasksSection: some View {
     // Derive once per render; the content reads it for both the empty check and the list.
-    let sections = currentTaskSections
-    if #available(iOS 26, *) {
-      GlassEffectContainer(spacing: 12) {
-        currentTasksSectionContent(sections: sections)
-      }
-    } else {
-      currentTasksSectionContent(sections: sections)
-    }
+    currentTasksSectionContent(sections: currentTaskSections)
   }
 
   private func currentTasksSectionContent(sections: [TaskListSection]) -> some View {
@@ -139,7 +131,7 @@ struct HomePageView: View {
             .padding(.vertical, 6)
             .homeViewAllSurface()
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.pressScale)
       }
 
       if sections.isEmpty {
@@ -179,18 +171,7 @@ struct HomePageView: View {
     .accessibilityIdentifier("home.currentTasks.section")
   }
 
-  @ViewBuilder
   private var quickActionsSection: some View {
-    if #available(iOS 26, *) {
-      GlassEffectContainer(spacing: 12) {
-        quickActionsSectionContent
-      }
-    } else {
-      quickActionsSectionContent
-    }
-  }
-
-  private var quickActionsSectionContent: some View {
     VStack(alignment: .leading, spacing: 12) {
       Text(.homeQuickActions)
         .font(.headline)
@@ -278,12 +259,12 @@ struct HomePageView: View {
 
   // MARK: - Navigation Helper
   private func goTo(_ tab: AppTab) {
-    haptics.impact(.medium)
+    haptics.selection()
     selectedTab = tab
   }
 
   private func openRoutineHistory(_ taskID: UUID) {
-    haptics.impact(.medium)
+    haptics.selection()
     navigationRouter.handle(.history(taskId: taskID))
   }
 
@@ -348,7 +329,7 @@ struct HomeCurrentTaskRow: View {
       .contentShape(.rect)
       .homeCurrentTaskRowSurface()
     }
-    .buttonStyle(.plain)
+    .buttonStyle(.pressScale)
     .accessibilityIdentifier("home.currentTask.\(task.title)")
   }
 }
@@ -409,43 +390,22 @@ struct HomeQuickActionButton: View {
       .homeQuickActionSurface(cornerRadius: Metrics.cornerRadius)
       .contentShape(.rect(cornerRadius: Metrics.cornerRadius))
     }
-    .buttonStyle(.plain)
+    .buttonStyle(.pressScale)
     .accessibilityLabel(title)
   }
 }
 
 private extension View {
-  @ViewBuilder
   func homeViewAllSurface() -> some View {
-    if #available(iOS 26, *) {
-      glassEffect(.regular.interactive(), in: .capsule)
-    } else {
-      background(Color.blue.opacity(0.12), in: .capsule)
-    }
+    background(Color.blue.opacity(0.12), in: .capsule)
   }
 
-  @ViewBuilder
   func homeQuickActionSurface(cornerRadius: CGFloat) -> some View {
-    if #available(iOS 26, *) {
-      glassEffect(
-        .regular.interactive(),
-        in: .rect(cornerRadius: cornerRadius)
-      )
-    } else {
-      background(Theme.backgroundGroupedTertiary, in: .rect(cornerRadius: cornerRadius))
-    }
+    background(Theme.backgroundGroupedTertiary, in: .rect(cornerRadius: cornerRadius))
   }
 
-  @ViewBuilder
   func homeCurrentTaskRowSurface() -> some View {
-    if #available(iOS 26, *) {
-      glassEffect(.regular.interactive(), in: .rect(cornerRadius: 16))
-    } else {
-      background(
-        Color(UIColor.tertiarySystemGroupedBackground),
-        in: .rect(cornerRadius: 10)
-      )
-    }
+    background(Theme.backgroundGroupedTertiary, in: .rect(cornerRadius: 16))
   }
 }
 

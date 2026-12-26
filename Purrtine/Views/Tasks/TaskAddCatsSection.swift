@@ -47,7 +47,7 @@ struct TaskAddCatsSection: View {
                         .frame(width: 24, height: 24)
                         .background(showCatError ? Color.red : Color.orange)
                         .clipShape(.rect(cornerRadius: 6))
-                        .animation(.spring(response: 0.3, dampingFraction: 0.7), value: showCatError)
+                        .animation(Motion.quick, value: showCatError)
 
                     Text(.tasksConfigCats)
                         .font(.body)
@@ -59,7 +59,7 @@ struct TaskAddCatsSection: View {
                         Text(valueText)
                             .font(.body)
                             .foregroundStyle(showCatError && isNotSelected ? .red : .secondary)
-                            .animation(.spring(response: 0.3, dampingFraction: 0.7), value: showCatError)
+                            .animation(Motion.quick, value: showCatError)
 
                         Image(systemName: "chevron.right")
                             .font(.system(size: 12, weight: .medium))
@@ -71,7 +71,7 @@ struct TaskAddCatsSection: View {
                 .background(
                     RoundedRectangle(cornerRadius: 8)
                         .fill(showCatError && isNotSelected ? Color.red.opacity(0.1) : Color.clear)
-                        .animation(.spring(response: 0.3, dampingFraction: 0.7), value: showCatError)
+                        .animation(Motion.quick, value: showCatError)
                 )
 
                 Divider()

@@ -6,6 +6,7 @@ struct TaskEditView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     @Environment(\.haptics) private var haptics
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.careTaskWriter) private var careTaskWriter
     
     @Query private var allCats: [Cat]
@@ -203,7 +204,7 @@ struct TaskEditView: View {
             guard !isPopulatingFromTask else { return }
             // When the date toggle is turned off, also turn off everything that depends on it
             if !newValue {
-                withAnimation(.easeInOut(duration: 0.3)) {
+                withAnimation(Motion.resolve(Motion.standard, reduceMotion: reduceMotion)) {
                     hasTime = false
                     isTimePickerExpanded = false
                     isDatePickerExpanded = false
@@ -212,7 +213,7 @@ struct TaskEditView: View {
         }
         .onChange(of: hasTime) { _, newValue in
             guard !isPopulatingFromTask else { return }
-            withAnimation(.easeInOut(duration: 0.3)) {
+            withAnimation(Motion.resolve(Motion.standard, reduceMotion: reduceMotion)) {
                 if newValue {
                     // Time toggle turned on ➜ ensure date toggle is on but keep its picker collapsed
                     if !hasDate {
@@ -341,7 +342,7 @@ struct TaskEditView: View {
             .allowsHitTesting(isTimePickerVisible)
             .accessibilityHidden(!isTimePickerVisible)
         }
-        .animation(.easeInOut(duration: 0.3), value: isTimePickerVisible)
+        .animation(Motion.resolve(Motion.standard, reduceMotion: reduceMotion), value: isTimePickerVisible)
     }
 
     private var isTimePickerVisible: Bool {
@@ -450,7 +451,7 @@ struct TaskEditView: View {
     private func handleDateRowTap() {
         if hasDate {
             // Date toggle açıkken, picker'ı aç/kapat
-            withAnimation(.easeInOut(duration: 0.3)) {
+            withAnimation(Motion.resolve(Motion.standard, reduceMotion: reduceMotion)) {
                 isDatePickerExpanded.toggle()
                 // Eğer date picker açılıyorsa, time picker'ı kapat
                 if isDatePickerExpanded {
@@ -466,7 +467,7 @@ struct TaskEditView: View {
     private func handleTimeRowTap() {
         if hasTime {
             // Time toggle açıkken, picker'ı aç/kapat
-            withAnimation(.easeInOut(duration: 0.3)) {
+            withAnimation(Motion.resolve(Motion.standard, reduceMotion: reduceMotion)) {
                 isTimePickerExpanded.toggle()
                 // Eğer time picker açılıyorsa, date picker'ı kapat
                 if isTimePickerExpanded {

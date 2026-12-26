@@ -72,7 +72,14 @@ the text `run.sh` greps for.
 
 ## Coverage record
 
-Sync commit: `690681396aa138cf6af8e8889517f5a83cb95b26` (2026-12-26; then read again for the retry's `handleAppActivation()` call, which is the model's existing app activation; no TLA+ changes. Before that, at `5e2bff7`: re-read the store-retry change against the model: `PurrtineApp`'s launch work moved into `startStoreServices`, which `StoreLauncher` runs once, after the first successful store open and before any view reads the store. A store that cannot be opened runs none of it and shows no `ContentView`, so the model has no step there. No TLA+ changes. Previous sync `1e17477`: 2026-12-20; re-read #232 against the model: `OnboardingManager.swift` only gained `OnboardingStep.number`, the step's place counted from 1, which the header's page dots read for VoiceOver. It changes no step order, no finish, flag or launch-recovery path. No TLA+ changes. Previous sync `dda07c5`).
+Sync commit: `d41d5db5312d614cffd61a4ee4d88d006f66dbe1` (2026-12-26; the step buttons now take no tap while a step
+changes (a fast second tap), and after a turn of direction the step changes in `onChange(of: direction)`
+instead of a `Task`. Both only narrow what the model already allows. No TLA+ changes. Previous sync `fc9bf12`: re-read the polish changes (#127, #130) against the
+model: `OnboardingView` moves the step through one `go(to:direction:)`. When the direction turns, the step
+changes one render later, not in the tap itself; every target is absolute, so a repeated tap still
+lands on the same step, and the model keeps each step change as one action. `ContentView` only adds a crossfade
+and drops the tab haptic; `TaskSetupView` only changes curves and transitions. No TLA+ changes. Previous sync
+`6906813`: 2026-12-26; then read again for the retry's `handleAppActivation()` call, which is the model's existing app activation; no TLA+ changes. Before that, at `5e2bff7`: re-read the store-retry change against the model: `PurrtineApp`'s launch work moved into `startStoreServices`, which `StoreLauncher` runs once, after the first successful store open and before any view reads the store. A store that cannot be opened runs none of it and shows no `ContentView`, so the model has no step there. No TLA+ changes. Previous sync `1e17477`: 2026-12-20; re-read #232 against the model: `OnboardingManager.swift` only gained `OnboardingStep.number`, the step's place counted from 1, which the header's page dots read for VoiceOver. It changes no step order, no finish, flag or launch-recovery path. No TLA+ changes. Previous sync `dda07c5`).
 
 - `Purrtine/Models/OnboardingTaskSetupModel.swift`: `finish()`, `retry()`, `continueWithoutSaving()`,
   `saveCatAndTasks()` (catch order), `isFinishing`, `isShowingSaveFailure`, `reminderPrompt`.

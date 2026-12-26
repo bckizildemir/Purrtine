@@ -17,6 +17,10 @@ protocol Haptics {
 // MARK: - Default Haptics Service
 final class DefaultHapticsService: Haptics {
     private let userDefaults: UserDefaults
+    // Kept and re-prepared after each use, so the next tap answers without a delay.
+    private var impactGenerators: [UIImpactFeedbackGenerator.FeedbackStyle: UIImpactFeedbackGenerator] = [:]
+    private let notificationGenerator = UINotificationFeedbackGenerator()
+    private let selectionGenerator = UISelectionFeedbackGenerator()
 
     init(userDefaults: UserDefaults = .standard) {
         self.userDefaults = userDefaults
@@ -30,7 +34,10 @@ final class DefaultHapticsService: Haptics {
             return
         }
 
-        UIImpactFeedbackGenerator(style: style).impactOccurred()
+        let generator = impactGenerators[style] ?? UIImpactFeedbackGenerator(style: style)
+        impactGenerators[style] = generator
+        generator.impactOccurred()
+        generator.prepare()
     }
 
     func notify(_ type: UINotificationFeedbackGenerator.FeedbackType) {
@@ -41,7 +48,8 @@ final class DefaultHapticsService: Haptics {
             return
         }
 
-        UINotificationFeedbackGenerator().notificationOccurred(type)
+        notificationGenerator.notificationOccurred(type)
+        notificationGenerator.prepare()
     }
 
     func selection() {
@@ -52,7 +60,8 @@ final class DefaultHapticsService: Haptics {
             return
         }
 
-        UISelectionFeedbackGenerator().selectionChanged()
+        selectionGenerator.selectionChanged()
+        selectionGenerator.prepare()
     }
 
     private var isHapticFeedbackEnabled: Bool {

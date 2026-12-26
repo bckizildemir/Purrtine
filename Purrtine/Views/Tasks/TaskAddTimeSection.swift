@@ -7,6 +7,8 @@ struct TaskAddTimeSection: View {
     let isPickerExpanded: Bool
     let onTap: () -> Void
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     private var isPickerVisible: Bool {
         hasTime && isPickerExpanded
     }
@@ -47,7 +49,7 @@ struct TaskAddTimeSection: View {
             .allowsHitTesting(isPickerVisible)
             .accessibilityHidden(isPickerVisible == false)
         }
-        .animation(.easeInOut(duration: 0.3), value: isPickerVisible)
+        .animation(Motion.resolve(Motion.standard, reduceMotion: reduceMotion), value: isPickerVisible)
     }
 }
 

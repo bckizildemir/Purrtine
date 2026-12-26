@@ -17,8 +17,7 @@ struct TaskAssistantEmptyStateView: View {
 
     var body: some View {
         VStack(spacing: 16) {
-            TaskAssistantMascotView(expression: .idle, diameter: 64)
-                .accessibilityHidden(true)
+            WhiskersCatView(swaysTail: true)
 
             VStack(spacing: 4) {
                 Text(.taskAssistantEmptyStateTitle)

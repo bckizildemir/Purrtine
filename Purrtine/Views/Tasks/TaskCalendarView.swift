@@ -140,11 +140,14 @@ struct TaskCalendarView: View {
             Label {
                 Text(.tasksNoTasksFound)
             } icon: {
-                Image(systemName: "calendar.badge.plus")
+                WhiskersCatView()
             }
         } description: {
             Text(.tasksNoTasksFilterDescription)
         }
+        // Without this the taller cat makes the list row cut the title off at the largest text sizes.
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity)
         .accessibilityIdentifier("taskCalendar.noTasks")
     }
 
@@ -153,9 +156,12 @@ struct TaskCalendarView: View {
             Label {
                 Text(.taskCalendarNoTasksDate)
             } icon: {
-                Image(systemName: "calendar.badge.clock")
+                WhiskersCatView()
             }
         }
+        // Without this the taller cat makes the list row cut the title off at the largest text sizes.
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity)
         .accessibilityIdentifier("taskCalendar.noTasksOnDay")
     }
 

@@ -5,6 +5,7 @@ struct TaskAddView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dismiss) private var dismiss
     @Environment(\.haptics) private var haptics
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.careTaskWriter) private var careTaskWriter
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
 
@@ -272,7 +273,7 @@ struct TaskAddView: View {
         }
         // Sync toggles and pickers
         .onChange(of: hasTime) { _, newValue in
-            withAnimation(.easeInOut(duration: 0.3)) {
+            withAnimation(Motion.resolve(Motion.standard, reduceMotion: reduceMotion)) {
                 if newValue {
                     // Time toggle turned on ➜ collapse date picker and show time picker
                     isDatePickerExpanded = false
@@ -315,7 +316,7 @@ struct TaskAddView: View {
     // MARK: - Selection Handlers
 
     private func toggleDatePicker() {
-        withAnimation(.easeInOut(duration: 0.3)) {
+        withAnimation(Motion.resolve(Motion.standard, reduceMotion: reduceMotion)) {
             isDatePickerExpanded.toggle()
             if isDatePickerExpanded {
                 isTimePickerExpanded = false
@@ -327,7 +328,7 @@ struct TaskAddView: View {
         // The row is inert while the time toggle is off, because the picker has no meaning then.
         guard hasTime else { return }
 
-        withAnimation(.easeInOut(duration: 0.3)) {
+        withAnimation(Motion.resolve(Motion.standard, reduceMotion: reduceMotion)) {
             isTimePickerExpanded.toggle()
             if isTimePickerExpanded {
                 isDatePickerExpanded = false
@@ -339,7 +340,7 @@ struct TaskAddView: View {
         guard showTitleError,
               newValue.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty == false else { return }
 
-        withAnimation(.easeOut(duration: 0.2)) {
+        withAnimation(Motion.quick) {
             showTitleError = false
         }
     }
@@ -383,7 +384,7 @@ struct TaskAddView: View {
 
     private func clearCatError() {
         catErrorResetTask?.cancel()
-        withAnimation(.easeOut(duration: 0.2)) {
+        withAnimation(Motion.quick) {
             showCatError = false
         }
     }
@@ -534,7 +535,7 @@ struct TaskAddView: View {
             haptics.notify(.error)
 
             if isTitleEmpty {
-                withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
+                withAnimation(Motion.quick) {
                     showTitleError = true
                 }
             }
@@ -606,7 +607,7 @@ struct TaskAddView: View {
     private func showCatErrorBriefly() {
         catErrorResetTask?.cancel()
 
-        withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) {
+        withAnimation(Motion.quick) {
             showCatError = true
         }
 
@@ -617,7 +618,7 @@ struct TaskAddView: View {
                 return
             }
 
-            withAnimation(.easeOut(duration: 0.3)) {
+            withAnimation(Motion.quick) {
                 showCatError = false
             }
         }

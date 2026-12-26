@@ -159,7 +159,7 @@ struct TaskRow: View {
         }
         .padding(.vertical, 14)
         .padding(.horizontal, 16)
-        .taskCardSurface(cornerRadius: 20, legacyCornerRadius: 12)
+        .taskCardSurface()
         .swipeActions(edge: .trailing, allowsFullSwipe: false) {
             // Not `role: .destructive`: a destructive swipe action makes `List` remove the row at once,
             // but Delete only asks first. On Cancel the row vanished while the task stayed, and the next
@@ -226,52 +226,7 @@ struct TaskRow: View {
 #Preview("Task Rows") {
     ScrollView {
         VStack(spacing: 20) {
-            if #available(iOS 26, *) {
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("iOS 26 · Liquid Glass")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                        .textCase(.uppercase)
-                        .padding(.horizontal, 4)
-                    GlassEffectContainer(spacing: 8) {
-                        VStack(spacing: 8) {
-                            TaskRow(
-                                task: CareTask(title: "Morning feeding", description: "Serve breakfast and refresh both bowls."),
-                                onTap: {},
-                                onComplete: {},
-                                onDelete: {}
-                            )
-                            TaskRow(
-                                task: {
-                                    let t = CareTask(title: "Refresh water bowl — the fountain filter needs a full clean today", description: "Wash fountain.")
-                                    t.status = .completed
-                                    return t
-                                }(),
-                                onTap: {},
-                                onComplete: {},
-                                onDelete: {}
-                            )
-                            TaskRow(
-                                task: {
-                                    let t = CareTask(title: "Litter box", description: "Clean.", category: .litter, iconName: "tray.fill")
-                                    t.status = .overdue
-                                    return t
-                                }(),
-                                onTap: {},
-                                onComplete: {},
-                                onDelete: {}
-                            )
-                        }
-                    }
-                }
-            }
-
             VStack(alignment: .leading, spacing: 6) {
-                Text("iOS 18 Fallback")
-                    .font(.caption.weight(.semibold))
-                    .foregroundStyle(.secondary)
-                    .textCase(.uppercase)
-                    .padding(.horizontal, 4)
                 VStack(spacing: 8) {
                     TaskRow(
                         task: CareTask(title: "Morning feeding", description: "Serve breakfast and refresh both bowls."),

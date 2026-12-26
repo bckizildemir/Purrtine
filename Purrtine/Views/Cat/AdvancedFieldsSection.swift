@@ -7,11 +7,13 @@ struct AdvancedFieldsSection: View {
     @Binding var formData: CatFormData
     var focusedField: FocusState<CatFormData.Field?>.Binding
 
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     var body: some View {
         VStack(spacing: 0) {
             // Expandable Header
             Button(action: {
-                withAnimation(.bouncy(duration: 0.2)) {
+                withAnimation(Motion.resolve(Motion.standard, reduceMotion: reduceMotion)) {
                     formData.showingAdvancedSection.toggle()
                 }
             }) {

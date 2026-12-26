@@ -41,15 +41,17 @@ struct WelcomeView: View {
             OnboardingActionFooter {
                 Button(action: onContinue) {
                     Text(.onboardingWelcomeButton)
-                        .font(.system(size: 17, weight: .semibold))
+                        .font(.headline)
                         .foregroundColor(.white)
                         .frame(maxWidth: .infinity)
-                        .frame(height: 50)
+                        .padding(.vertical, 8)
+                        .frame(minHeight: 50)
                         .background(
                             RoundedRectangle(cornerRadius: 25)
                                 .fill(Color.blue)
                         )
                 }
+                .buttonStyle(.pressScale)
                 .accessibilityIdentifier("onboarding.welcome.continueButton")
             }
         }
