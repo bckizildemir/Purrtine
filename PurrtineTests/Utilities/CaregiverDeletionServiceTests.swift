@@ -52,4 +52,19 @@ struct CaregiverDeletionServiceTests {
         }
         #expect(try storedNames(in: container) == ["Bora"])
     }
+
+    @Test
+    func aFailedSaveIsReportedAndTheCaregiverStays() throws {
+        struct SaveFailed: Error {}
+        let (container, caregivers) = try makeStore(names: ["Ada", "Bora"])
+        let service = CaregiverDeletionService(saveContext: { _ in throw SaveFailed() })
+
+        #expect(throws: SaveFailed.self) {
+            try service.delete([caregivers[0]], from: container.mainContext)
+        }
+
+        #expect(container.mainContext.hasChanges == false)
+        #expect(try container.mainContext.fetch(FetchDescriptor<Caregiver>()).map(\.name).sorted() == ["Ada", "Bora"])
+        #expect(try storedNames(in: container) == ["Ada", "Bora"])
+    }
 }

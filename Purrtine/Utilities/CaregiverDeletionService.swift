@@ -2,6 +2,8 @@ import SwiftData
 
 /// The one way to delete a caregiver. A store always keeps one, because a completion records who did it.
 struct CaregiverDeletionService {
+    var saveContext: (ModelContext) throws -> Void = { try $0.save() }
+
     func delete(_ caregivers: [Caregiver], from context: ModelContext) throws {
         let stored = try context.fetch(FetchDescriptor<Caregiver>())
         let leaving = Set(caregivers.map(\.persistentModelID))
@@ -9,6 +11,11 @@ struct CaregiverDeletionService {
             throw CaregiverDeletionError.lastCaregiver
         }
         caregivers.forEach(context.delete)
-        try? context.save()
+        do {
+            try saveContext(context)
+        } catch {
+            context.rollback()
+            throw error
+        }
     }
 }
