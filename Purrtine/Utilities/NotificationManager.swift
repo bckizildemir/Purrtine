@@ -166,10 +166,10 @@ final class NotificationManager:
     private let notificationCenter: any UserNotificationCenterClient
     private let settingsStore: NotificationSettingsStore
     private var badgeSyncToken = UUID()
-    /// Bumped per task each time its snoozes are cancelled, so a snooze add already in flight can
-    /// tell its occurrence was finished or its task deleted. See `cancelSnoozedNotifications`.
-    /// Readable for tests, which wait on the bump; only this type writes it.
-    private(set) var snoozeGenerations: [UUID: Int] = [:]
+    /// Every snooze cancel per task, so a snooze add already in flight can tell its day was finished
+    /// or its task deleted. See `cancelSnoozedNotifications`.
+    /// Readable for tests, which wait on a new entry; only this type writes it.
+    private(set) var snoozeCancellations: [UUID: [SnoozeCancellation]] = [:]
     /// The newest snooze add or cancel; the next one waits for it. See `inSnoozeQueue`.
     private var snoozeQueueTail: Task<Void, any Error>?
     /// The one test a resync and a snooze add both use: the app's switch is on and iOS allows reminders.
@@ -345,27 +345,35 @@ final class NotificationManager:
         try await onFullResyncAwaited()
     }
 
-    /// Removes the pending snoozes of `taskId`. The writer calls it when the task is completed or
-    /// deleted: a snooze belongs to an occurrence, and the full resync leaves snoozes alone, so a
-    /// snooze for a finished occurrence would otherwise still fire and invite a second completion.
+    /// Removes the pending snoozes of `taskId` that `cancellation` covers. The writer calls it when a
+    /// day is completed or the task is deleted: the full resync leaves snoozes alone, so a snooze for
+    /// a finished day would otherwise still fire and invite a second completion.
     ///
-    /// A snooze whose add is still in flight (it awaits the permission check) belongs to the same
-    /// finished occurrence: the cancel bumps the task's generation at once, so that add sees it and
-    /// stands down, and it waits its turn in the snooze queue behind any add already past its checks.
-    func cancelSnoozedNotifications(forTaskId taskId: UUID) async {
-        snoozeGenerations[taskId, default: 0] += 1
+    /// A snooze whose add is still in flight (it awaits the permission check) is covered too: the
+    /// cancel is recorded at once, so that add sees it and stands down, and it waits its turn in the
+    /// snooze queue behind any add already past its checks.
+    func cancelSnoozedNotifications(forTaskId taskId: UUID, _ cancellation: SnoozeCancellation) async {
+        snoozeCancellations[taskId, default: []].append(cancellation)
         if AppLaunchConfiguration.current.disablesRealNotifications {
-            await NotificationDebugStore.shared.removePendingNotifications(forTaskId: taskId)
+            // The debug store keeps no day, so its snooze counts as one for the open day.
+            if cancellation.covers(nil) {
+                await NotificationDebugStore.shared.removePendingNotifications(forTaskId: taskId)
+            }
             return
         }
 
         try? await inSnoozeQueue { [notificationCenter] in
             let snoozeIds = await notificationCenter.pendingNotificationRequests()
                 .filter { Self.isSnooze($0) && $0.content.userInfo["taskId"] as? String == taskId.uuidString }
+                .filter { cancellation.covers(Self.occurrenceDay(of: $0)) }
                 .map(\.identifier)
             guard snoozeIds.isEmpty == false else { return }
             notificationCenter.removePendingNotificationRequests(withIdentifiers: snoozeIds)
         }
+    }
+
+    private static func occurrenceDay(of request: UNNotificationRequest) -> Date? {
+        (request.content.userInfo[occurrenceDateKey] as? Double).map(Date.init(timeIntervalSince1970:))
     }
 
     /// Runs `work` after every earlier snooze add or cancel has finished, so a cancel can never run
@@ -798,9 +806,14 @@ final class NotificationManager:
             return
         }
 
-        // Read before the first await: a completion or delete that cancels this task's snoozes while
-        // the permission check is open bumps it, and this snooze then belongs to a finished occurrence.
-        let generation = snoozeGenerations[info.taskId, default: 0]
+        // Read before the first await: a cancel made while the permission check is open and covering
+        // this snooze's day means the day was finished or the task deleted.
+        let seenCancellations = snoozeCancellations[info.taskId, default: []].count
+        let isCurrent = {
+            self.snoozeCancellations[info.taskId, default: []]
+                .dropFirst(seenCancellations)
+                .contains { $0.covers(info.occurrenceDate) } == false
+        }
 
         let refreshedStatus = await refreshAuthorizationStatusFromSystem()
         guard refreshedStatus == .authorized || refreshedStatus == .provisional || refreshedStatus == .ephemeral else {
@@ -808,7 +821,7 @@ final class NotificationManager:
         }
         // A finished occurrence stands down silently. Reminders off means silence too, but the caller
         // is told, so the assistant does not report a postponement that was never scheduled.
-        guard snoozeGenerations[info.taskId, default: 0] == generation else { return }
+        guard isCurrent() else { return }
         guard areRemindersOn else { throw NotificationSchedulingError.remindersOff }
 
         let content = createNotificationContent(
@@ -823,8 +836,7 @@ final class NotificationManager:
             trigger: trigger
         )
 
-        try await inSnoozeQueue { [notificationCenter, taskId = info.taskId, taskTitle = info.taskTitle] in
-            let isCurrent = { self.snoozeGenerations[taskId, default: 0] == generation }
+        try await inSnoozeQueue { [notificationCenter, taskTitle = info.taskTitle] in
             guard isCurrent() else { return }
             guard self.areRemindersOn else { throw NotificationSchedulingError.remindersOff }
             // Four snoozes fit beside 59 reminders and the nudge in iOS's 64 slots; a fifth replaces

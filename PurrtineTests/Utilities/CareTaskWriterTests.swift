@@ -155,7 +155,9 @@ struct CareTaskWriterTests {
 
         #expect(task.completions.count == 1)
         #expect(task.activeSchedule?.id == schedule.id)
-        #expect(spy.cancelledSnoozeTaskIds.isEmpty)
+        let cancellation = try #require(spy.snoozeCancellations.last)
+        #expect(cancellation.covers(yesterday))
+        #expect(cancellation.covers(Date()) == false)
     }
 
     /// A committed completion that reports plain failure invites a second completion of the same

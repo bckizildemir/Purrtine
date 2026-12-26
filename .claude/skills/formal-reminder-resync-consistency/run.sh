@@ -30,6 +30,7 @@ covered=(
   Purrtine/Utilities/NotificationActionCoordinator.swift
   Purrtine/Utilities/CatDeletionService.swift
   Purrtine/Utilities/StagedDeleteWatch.swift
+  Purrtine/Utilities/SnoozeCancellation.swift
   Purrtine/PurrtineApp.swift
 )
 if [[ -n $sync ]] && git -C "$repo" cat-file -e "$sync^{commit}" 2>/dev/null; then

@@ -89,6 +89,8 @@ final class CareTaskWriter: CareTaskWriting {
         try TaskActionService.refreshFromStore(task, in: context)
         let undo = CompletionUndo(capturing: task)
         let openDay = TaskActionService.openOccurrence(of: task)
+        // The day `recordCompletion` records: the named one, else the open one.
+        let recordedDay = input.completedForDate ?? openDay
         try commit(in: context) {
             try TaskActionService.recordCompletion(of: task, with: input, in: context)
         } undo: {
@@ -96,11 +98,13 @@ final class CareTaskWriter: CareTaskWriting {
         }
 
         let taskId = task.id
-        // A snooze belongs to the open occurrence, so it goes before the resync. An older day filled in
-        // leaves that occurrence open, and its snooze with it.
-        if Self.leavesOpenDay(openDay, recording: input.completedForDate) == false {
-            await scheduler.cancelSnoozedNotifications(forTaskId: taskId)
+        // Before the resync: the snoozes of the recorded day and earlier go, a later day's stays. A
+        // task that is now finished keeps none.
+        var cancellation = SnoozeCancellation.all
+        if task.status != .completed, let recordedDay {
+            cancellation = .completion(of: recordedDay, openDay: openDay)
         }
+        await scheduler.cancelSnoozedNotifications(forTaskId: taskId, cancellation)
         let resyncError: (any Error)?
         do {
             try await resyncReminders(for: [taskId])
@@ -115,11 +119,6 @@ final class CareTaskWriter: CareTaskWriting {
         if let resyncError {
             throw resyncError
         }
-    }
-
-    private static func leavesOpenDay(_ openDay: Date?, recording namedDay: Date?) -> Bool {
-        guard let openDay, let namedDay else { return false }
-        return Calendar.current.startOfDay(for: namedDay) < openDay
     }
 
     func snooze(_ task: CareTask, minutes: Int, occurrence: Date?) async throws {

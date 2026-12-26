@@ -8,3 +8,4 @@ Purrtine/Utilities/NotificationActionCoordinator.swift
 Purrtine/Utilities/CatDeletionService.swift
 Purrtine/Utilities/StagedDeleteWatch.swift
 Purrtine/PurrtineApp.swift
+Purrtine/Utilities/SnoozeCancellation.swift
