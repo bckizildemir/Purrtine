@@ -5379,13 +5379,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tap the + button to create your first task or go to the tasks tab."
+            "value" : "Tap “Create Your First Task” to get started."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "İlk görevini oluşturmak için + butonuna dokun veya görevler sekmesine git."
+            "value" : "Başlamak için “İlk Görevini Oluştur” düğmesine dokun."
           }
         }
       }
