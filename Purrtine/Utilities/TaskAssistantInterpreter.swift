@@ -74,17 +74,25 @@ struct TaskAssistantInterpreter {
         // another part ("… still have to give the medicine", "Yesterday was noisy") never picks them.
         var taskAnalysis = analysis
         var isNarrowed = false
-        var namesTwoDays = false
+        // The typed text that day, cat and care are read from.
+        var source = trimmedText
+        var report = wording
         if explicitCommand == nil, isReport {
-            let reported = reportingParts(of: wording).joined(separator: " ")
-            isNarrowed = tokenize(reported) != tokenize(wording)
-            taskAnalysis = analyze(reported)
-            namesTwoDays = namesTwoDifferentDays(reported)
+            guard let clause = TaskAssistantCareReport.soleClause(of: trimmedText, catNames: catNames) else {
+                // No choices: a button would carry a cat or a day from a message that was not understood.
+                return namesTwoDifferentDays(wording)
+                    ? .assistantMessage(String(localized: .taskAssistantWhichDay))
+                    : .assistantMessage(String(localized: .taskAssistantNoMatch))
+            }
+            source = clause
+            report = TaskAssistantPlainWording.apply(to: clause, catNames: catNames)
+            isNarrowed = tokenize(report) != tokenize(wording)
+            taskAnalysis = analyze(report)
         }
-        // A report may record only the care its verb and thing name together.
-        let named = mentionedCatIDs(in: trimmedText, tasks: tasks)
-        let table = explicitCommand == nil && isReport && isClearOrder(wording) == false
-            ? careTable(for: reportingParts(of: wording).joined(separator: " "), tasks: tasks)
+        let namesTwoDays = explicitCommand == nil && isReport && namesTwoDifferentDays(report)
+        let named = mentionedCatIDs(in: source, tasks: tasks)
+        let table = explicitCommand == nil && isReport && isClearOrder(report) == false
+            ? careTable(for: report, tasks: tasks)
             : nil
         let mayRecord = { (task: CareTask) in
             // A question about two cats may still list each one's task.
@@ -105,7 +113,7 @@ struct TaskAssistantInterpreter {
                 || (isReport && hasCompletionVerbEvidence(in: taskAnalysis, tasks: tasks)) else {
             return interpretWithoutCommand(
                 analysis: taskAnalysis,
-                typed: trimmedText,
+                typed: source,
                 isNarrowed: isNarrowed,
                 tasks: tasks,
                 referenceDate: referenceDate,
@@ -119,7 +127,7 @@ struct TaskAssistantInterpreter {
         let command = explicitCommand ?? .complete
         var candidates = rankedTasks(
             for: taskAnalysis,
-            typed: trimmedText,
+            typed: source,
             tasks: tasks,
             command: command,
             referenceDate: referenceDate
@@ -136,10 +144,10 @@ struct TaskAssistantInterpreter {
             if namesTwoDays {
                 return .assistantMessage(String(localized: .taskAssistantWhichDay))
             }
-            if isClearMessage(wording, catNames: catNames) == false || isUnderstood(wording, tasks: tasks) == false {
+            if isUnderstood(report, tasks: tasks) == false {
                 return interpretWithoutCommand(
                     analysis: taskAnalysis,
-                    typed: trimmedText,
+                    typed: source,
                     isNarrowed: true,
                     tasks: tasks,
                     referenceDate: referenceDate,
@@ -456,29 +464,12 @@ struct TaskAssistantInterpreter {
             && words.contains(where: ["fed", "gave", "cleaned", "changed", "brushed"].contains) == false
     }
 
-    /// Every word of the reporting sentences is known. A clear order needs no such proof.
-    private func isUnderstood(_ text: String, tasks: [CareTask]) -> Bool {
-        if isClearOrder(text) { return true }
+    /// Every word of the reporting clause is known. A clear order needs no such proof.
+    private func isUnderstood(_ report: String, tasks: [CareTask]) -> Bool {
+        if isClearOrder(report) { return true }
         let names = tasks.flatMap { $0.assignedCats.map(\.name) + [$0.assignedCaregiver?.name].compactMap(\.self) }
         let known = TaskAssistantKnownWords(titles: tasks.map { folded($0.title) }, names: names.map(folded))
-        return reportingParts(of: text).allSatisfy { known.understands(folded($0)) }
-    }
-
-    /// No other sentence asks, doubts, takes back or only names a day.
-    private func isClearMessage(_ text: String, catNames: [String]) -> Bool {
-        let sentences = TaskAssistantCareReport.withoutNote(text)
-            .matches(of: #/[^\n]*?(?:[.!?;]+(?=\s|$)|(?=\n)|$)/#)
-            .map { String($0.output).trimmingCharacters(in: .whitespacesAndNewlines) }
-        return sentences.allSatisfy { sentence in
-            if sentence.contains("?") { return false }
-            return TaskAssistantCareReport.parts(of: sentence).allSatisfy { part in
-                let words = tokenize(part)
-                if TaskAssistantCareReport(words: words).isPlainReport { return true }
-                return isQuestion(part, catNames: catNames) == false
-                    && TaskAssistantCareReport.isOnlyDayOrTime(words) == false
-                    && TaskAssistantCareReport.takesBack(words) == false
-            }
-        }
+        return known.understands(folded(report))
     }
 
     private func careTable(for text: String, tasks: [CareTask]) -> TaskAssistantCareTable {
@@ -495,18 +486,18 @@ struct TaskAssistantInterpreter {
         guard TaskAssistantCareReport.isWithinLimits(typed) else { return false }
         let catNames = tasks.flatMap(\.assignedCats).map(\.name)
         let text = TaskAssistantPlainWording.apply(to: typed, catNames: catNames)
-        let named = mentionedCatIDs(in: typed, tasks: tasks)
-        guard reportsCare(text, catNames: catNames), named.isSubset(of: task.assignedCats.map(\.id)) else {
+        // The AI reads the whole text, so a "not" or "need" anywhere in it counts here.
+        guard reportsCare(text, catNames: catNames),
+              TaskAssistantCareReport(words: tokenize(text)).isNotDone == false,
+              let clause = TaskAssistantCareReport.soleClause(of: typed, catNames: catNames),
+              mentionedCatIDs(in: clause, tasks: tasks).isSubset(of: task.assignedCats.map(\.id)) else {
             return false
         }
-        // The AI reads the whole text, so a "not" or "need" anywhere in it counts here.
-        if TaskAssistantCareReport(words: tokenize(text)).isNotDone { return false }
-        if isClearOrder(text) { return true }
-        let reported = reportingParts(of: text).joined(separator: " ")
-        return namesTwoDifferentDays(reported) == false
-            && isClearMessage(text, catNames: catNames)
-            && isUnderstood(text, tasks: tasks)
-            && careTable(for: reported, tasks: tasks).allows(task)
+        let report = TaskAssistantPlainWording.apply(to: clause, catNames: catNames)
+        if isClearOrder(report) { return true }
+        return namesTwoDifferentDays(report) == false
+            && isUnderstood(report, tasks: tasks)
+            && careTable(for: report, tasks: tasks).allows(task)
     }
 
     /// Whether the text asks instead of tells: a question mark, a Turkish question word or particle,

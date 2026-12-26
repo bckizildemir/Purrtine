@@ -16,6 +16,15 @@ struct TaskAssistantCauseTests {
         #expect(try card(for: text) == nil)
     }
 
+    /// Review finding 46: the person's own dose, and care that is still to come.
+    @Test(arguments: [
+        "I gave myself the pill", "I gave the pill to myself", "I gave myself a treat", "I fed Luna in an hour",
+        "I gave Luna her medicine in 10 minutes"
+    ])
+    func ownIntakeAndLaterCareRecordNothing(text: String) throws {
+        #expect(try card(for: text) == nil)
+    }
+
     @Test(arguments: [
         "I fed the cats? I forget.", "Kedileri besledim? Hatırlamıyorum.", "I fed the cats. Yesterday evening.",
         "Kedileri besledim. Dün akşam.", "I fed Luna, I think not", "fed the cat? no. not yet",

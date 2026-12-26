@@ -52,21 +52,21 @@ struct TaskAssistantSentenceIntentTests {
         litter("luna kumunu degistirdim", .done),
         feed("complete Luna feeding", .done), feed("Luna mama tamamla", .done), feed("Luna mama yapıldı", .done),
         med("hatırlatma geldi, Luna'ya ilacı verdim", .done), med("ertelemeden Luna'ya ilacı verdim", .done),
-        feed("thanks for the reminder, I fed Luna", .done), feed("Luna aç, mama verdim", .done),
+        feed("thanks for the reminder, I fed Luna", .done), feed("Luna aç, mama verdim", .ask),
         feed("I fed Luna, she would not stop asking", .ask),
-        med("Luna açtı, ilacını verdim", .done),
+        med("Luna açtı, ilacını verdim", .ask),
         feed("Kim'i besledim", .done, cat: "Kim"), feed("Mi beslendi", .done, cat: "Mi"),
-        feed("Mu'yu besledim", .done, cat: "Mu"), feed("Luna mama yedi", .done), feed("Kim mama yedi, besledim", .done, cat: "Kim")
+        feed("Mu'yu besledim", .done, cat: "Mu"), feed("Luna mama yedi", .done), feed("Kim mama yedi, besledim", .ask, cat: "Kim")
     ]
 
-    /// A "not" in a note or a second sentence says nothing about the care (finding 32).
+    /// A "not" in a note says nothing about the care (finding 32). A second sentence asks (codex-51).
     nonisolated static let reportsWithNotes: [Sentence] = [
-        feed("I fed Luna. She was not happy", .done), feed("I didnt forget, I fed Luna", .done),
-        feed("I didn't forget, I fed Luna", .done), med("Luna'ya ilacı verdim not al", .done),
+        feed("I fed Luna. She was not happy", .ask), feed("I didnt forget, I fed Luna", .ask),
+        feed("I didn't forget, I fed Luna", .ask), med("Luna'ya ilacı verdim not al", .done),
         med("Luna'ya ilacı verdim not: iştahsızdı", .done),
         med("gave Luna her medicine note: she was not hungry", .done),
         feed("fed Luna because she would not stop meowing", .done),
-        feed("Luna'yı besledim çünkü yemek lazım", .done), feed("I fed Luna! No problems", .done),
+        feed("Luna'yı besledim çünkü yemek lazım", .done), feed("I fed Luna! No problems", .ask),
         // The part that reports still decides.
         feed("I did not feed Luna. She was fed yesterday?", .ask), med("Luna'ya ilaç ver, not al", .ask),
         med("not al: Luna'ya ilaç vermem lazım", .ask), feed("Luna is not fed. I checked", .ask),

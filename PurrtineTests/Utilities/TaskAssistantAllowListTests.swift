@@ -36,10 +36,8 @@ struct TaskAssistantAllowListTests {
     }
 
     @Test(arguments: ["I fed Luna today. Yesterday was noisy.", "Bugün Luna'yı besledim. Dün yağmur vardı."])
-    func theDayComesFromTheReportingSentence(text: String) throws {
-        let now = Date()
-        let completion = try #require(try card(for: text, now: now))
-        #expect(completion.day == now)
+    func aSecondSentenceAboutADayIsAsked(text: String) throws {
+        #expect(try card(for: text) == nil)
     }
 
     @Test(arguments: [

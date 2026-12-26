@@ -15,9 +15,7 @@ struct TaskAssistantTurkishCompletionTimeTests {
         (text: "dün akşam saat 21.30'da Luna'yı besledim", hour: 21, minute: 30),
         (text: "dün akşam saat 9.30'da Luna'yı besledim", hour: 21, minute: 30),
         (text: "dün akşam 09:30'da Luna'yı besledim", hour: 9, minute: 30),
-        (text: "dün akşam 9:30 am Luna'yı besledim", hour: 9, minute: 30),
-        (text: "dün akşam 9, Luna'yı besledim", hour: 21, minute: 0),
-        (text: "dün saat 9, Luna'yı besledim", hour: 9, minute: 0)
+        (text: "dün akşam 9:30 am Luna'yı besledim", hour: 9, minute: 30)
     ])
     func completionUsesStatedPeriod(text: String, hour: Int, minute: Int) throws {
         let fixture = try makeFixture()

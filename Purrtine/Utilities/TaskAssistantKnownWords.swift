@@ -19,6 +19,8 @@ struct TaskAssistantKnownWords {
         var text = " " + Self.words(in: sentence).joined(separator: " ") + " "
         // "I took my medicine" is the person's own, not the cat's.
         if Self.ownIntake.contains(where: { text.contains(" \($0) ") }) { return false }
+        // "in an hour" is still to come.
+        if text.contains(Self.laterTime) { return false }
         for phrase in Self.phrases + titles.map({ Self.words(in: $0).joined(separator: " ") }) {
             text = text.replacing(" \(phrase) ", with: phrase == "cleaned up" ? " cleaned " : " ")
         }
@@ -84,8 +86,12 @@ struct TaskAssistantKnownWords {
         "and we are done", "later than usual", "cleaned up", "bi baktim kum dolmus", "mama yedi", "before work", "evden cikmadan", "ise gitmeden"
     ]
 
+    private static var laterTime: Regex<Substring> {
+        #/ in (?:a|an|one|two|three|half an|[0-9]+) (?:minute|minutes|hour|hours) /#
+    }
+
     private static let ownIntake = [
-        "took my", "had my", "ate my", "drank my", "i ate", "we ate", "my teeth", "my hair", "sacimi"
+        "gave myself", "to myself", "took my", "had my", "ate my", "drank my", "i ate", "we ate", "my teeth", "my hair", "sacimi"
     ]
 
     /// Past forms and participles, and the orders to the app ("complete", "tamamla").

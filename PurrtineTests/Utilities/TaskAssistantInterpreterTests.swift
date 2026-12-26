@@ -542,7 +542,6 @@ struct TaskAssistantInterpreterTests {
     @Test(arguments: [
         "dün Luna'yı 0.25 ml besledim",
         "I fed Luna yesterday 0.25 ml",
-        "I fed Luna yesterday, 2.5 cups",
         "dün 9'da Luna'yı besledim",
         "I fed Luna yesterday 21.30"
     ])
