@@ -193,9 +193,12 @@ struct TaskAssistantInterpreterTests {
     }
 
     @Test
-    func weakSingleTokenMatchReturnsNoMatch() throws {
+    func weakSingleTokenMatchOnlyListsTasks() throws {
         let fixture = try makeFixture()
-        assertNoMatch(fixture.interpreter.interpret(text: "kum", tasks: fixture.tasks))
+        guard case .taskDisambiguation = fixture.interpreter.interpret(text: "kum", tasks: fixture.tasks) else {
+            Issue.record("Expected a task list.")
+            return
+        }
     }
 
     /// "Overdue" is judged at the reference date the answer works from, not at the wall clock. "Feed Luna"

@@ -52,6 +52,100 @@ struct TaskAssistantInterpreter {
         tasks: [CareTask],
         referenceDate: Date = Date()
     ) -> Interpretation {
+        let typed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let catNames = tasks.flatMap(\.assignedCats).map(\.name)
+        var result = read(text: text, tasks: tasks, referenceDate: referenceDate)
+        // A message about care never ends without something to tap.
+        if case .assistantMessage(let message) = result, message == String(localized: .taskAssistantNoMatch),
+           TaskAssistantCareReport.isWithinLimits(typed),
+           var list = choiceList(typed: typed, tasks: tasks, referenceDate: referenceDate) {
+            list.replacesNoMatch = true
+            result = .taskDisambiguation(list)
+        }
+        // With no order in the message, a tap goes to the confirm card.
+        if case .taskDisambiguation(var list) = result {
+            let wording = TaskAssistantPlainWording.apply(to: typed, catNames: catNames)
+            let isReport = reportsCare(wording, catNames: catNames)
+            list.confirmsOnTap = detectExplicitCommand(in: analyze(wording), isReport: isReport) == nil
+            result = .taskDisambiguation(list)
+        }
+        return result
+    }
+
+    /// The open tasks that fit the care, else the named cat, else today's open ones. Nil for a
+    /// message that names no care and no cat, or with nothing open.
+    private func choiceList(
+        typed: String,
+        tasks: [CareTask],
+        referenceDate: Date
+    ) -> TaskAssistantTaskDisambiguation? {
+        let catNames = tasks.flatMap(\.assignedCats).map(\.name)
+        let wording = TaskAssistantPlainWording.apply(to: typed, catNames: catNames)
+        let analysis = analyze(wording)
+        let cats = mentionedCatIDs(in: typed, tasks: tasks)
+        let table = careTable(for: wording, tasks: tasks)
+        let report = TaskAssistantCareReport(words: tokenize(wording))
+        guard cats.isEmpty == false || table.namesACare || report.pastVerbStems.isEmpty == false
+                || tasks.contains(where: { names($0, in: analysis) }) else {
+            return nil
+        }
+
+        let today = Calendar.current.startOfDay(for: referenceDate)
+        let open = tasks.filter { task in
+            TaskActionService.openOccurrence(of: task) != nil
+                && task.isCompletedToday(referenceDate: referenceDate) == false
+                && (cats.isEmpty || task.assignedCats.contains { cats.contains($0.id) })
+        }
+        var listed = open.filter { names($0, in: analysis) || table.allows($0) }
+        if listed.isEmpty, cats.isEmpty == false { listed = open }
+        if listed.isEmpty {
+            listed = open.filter { TaskActionService.openOccurrence(of: $0).map { $0 <= today } == true }
+        }
+        guard listed.isEmpty == false else { return nil }
+
+        // Cats named apart are not sure to be the ones cared for: the card then names all.
+        let isApart = TaskAssistantCareReport.namesCatsApart(typed, catNames: catNames)
+        let timeBack = TaskAssistantCareReport.timeBack(in: wording)
+        var day = namesTwoDifferentDays(wording)
+            ? nil
+            : detectCompletionDate(in: analysis, referenceDate: referenceDate)
+        if case .seconds(let seconds) = timeBack, timeBack.reachesBeforeToday(of: referenceDate) {
+            day = referenceDate.addingTimeInterval(-seconds)
+        }
+        return TaskAssistantTaskDisambiguation(
+            message: String(localized: .taskAssistantTaskDisambiguation),
+            choices: listed.prefix(6).map { task in
+                TaskAssistantTaskChoice(
+                    task: task,
+                    selectedCats: isApart ? [] : task.assignedCats.filter { cats.contains($0.id) }
+                )
+            },
+            completedForDate: day,
+            completedAtTime: nil,
+            notes: notes(in: typed)
+        )
+    }
+
+    private func isUnsure(clause: String, typed: String, catNames: [String], referenceDate: Date) -> Bool {
+        let note = TaskAssistantCareReport.note(of: typed)
+        let noteTakesBack = note.map { note in
+            TaskAssistantCareReport.namesDayOrDenial(tokenize(note)) || detectCompletionTime(in: note) != nil
+                || TaskAssistantCareReport.timeBack(in: note) != .unsaid
+        } == true
+        return noteTakesBack
+            || TaskAssistantCareReport.timeBack(in: typed).reachesBeforeToday(of: referenceDate)
+            || TaskAssistantCareReport.namesCatsApart(
+                String(TaskAssistantCareReport.withoutNote(typed)),
+                catNames: catNames
+            )
+            || isQuestion(TaskAssistantCareReport.withoutOpeners(clause), catNames: catNames)
+    }
+
+    private func read(
+        text: String,
+        tasks: [CareTask],
+        referenceDate: Date
+    ) -> Interpretation {
         let trimmedText = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedText.isEmpty else {
             return .assistantMessage(String(localized: .taskAssistantEmptyInput))
@@ -83,6 +177,9 @@ struct TaskAssistantInterpreter {
                 return namesTwoDifferentDays(wording)
                     ? .assistantMessage(String(localized: .taskAssistantWhichDay))
                     : .assistantMessage(String(localized: .taskAssistantNoMatch))
+            }
+            guard isUnsure(clause: clause, typed: trimmedText, catNames: catNames, referenceDate: referenceDate) == false else {
+                return .assistantMessage(String(localized: .taskAssistantNoMatch))
             }
             source = clause
             report = TaskAssistantPlainWording.apply(to: clause, catNames: catNames)
@@ -513,7 +610,12 @@ struct TaskAssistantInterpreter {
     }
 
     /// The gate every done card passes, asked here for a card the AI offers.
-    func allowsDoneCard(for task: CareTask, typed: String, tasks: [CareTask]) -> Bool {
+    func allowsDoneCard(
+        for task: CareTask,
+        typed: String,
+        tasks: [CareTask],
+        referenceDate: Date = Date()
+    ) -> Bool {
         guard TaskAssistantCareReport.isWithinLimits(typed) else { return false }
         let catNames = tasks.flatMap(\.assignedCats).map(\.name)
         let text = TaskAssistantPlainWording.apply(to: typed, catNames: catNames)
@@ -521,6 +623,7 @@ struct TaskAssistantInterpreter {
         guard reportsCare(text, catNames: catNames),
               TaskAssistantCareReport(words: tokenize(text)).isNotDone == false,
               let clause = TaskAssistantCareReport.soleClause(of: typed, catNames: catNames),
+              isUnsure(clause: clause, typed: typed, catNames: catNames, referenceDate: referenceDate) == false,
               mentionedCatIDs(in: clause, tasks: tasks).isSubset(of: task.assignedCats.map(\.id)) else {
             return false
         }
@@ -930,7 +1033,7 @@ struct TaskAssistantInterpreter {
     }
 
     private func notes(in text: String) -> String? {
-        let separators = ["note:", "notes:", "because", "çünkü", "not:"]
+        let separators = ["note:", "notes:", "because", "çünkü", "cunku", "not:"]
 
         for separator in separators {
             if let range = text.range(of: separator, options: [.caseInsensitive, .diacriticInsensitive]) {

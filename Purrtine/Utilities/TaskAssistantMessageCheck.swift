@@ -11,10 +11,34 @@ extension TaskAssistantCareReport {
     /// made of a few harmless words. Nil for anything more, so no time, denial or name in a second
     /// clause is ever thrown away. A note ("note:", "because") stays a note.
     static func soleClause(of text: String, catNames: [String]) -> String? {
-        let body = String(withoutNote(text))
+        let body = joiningNames(String(withoutNote(text)), catNames: catNames)
         guard body.contains("?") == false else { return nil }
         let clauses = clauses(of: body, catNames: catNames).filter { isHarmless($0) == false }
         return clauses.count == 1 ? clauses.first : nil
+    }
+
+    /// "Luna, Milo" and "Luna, and Milo" read as "Luna and Milo".
+    private static func joiningNames(_ text: String, catNames: [String]) -> String {
+        let names = catNames.filter { $0.isEmpty == false }.map(NSRegularExpression.escapedPattern)
+            .joined(separator: "|")
+        guard names.isEmpty == false else { return text }
+        return text.replacingOccurrences(
+            of: #"\b((?:\#(names))(?:['’]\p{L}+)?)\s*,\s*(?:(?:and|ve)\s+)?(?=(?:\#(names))\b)"#,
+            with: "$1 and ",
+            options: [.regularExpression, .caseInsensitive]
+        )
+    }
+
+    /// The clause without the greetings it opens with, so "Hey has Luna been fed" still asks.
+    static func withoutOpeners(_ clause: String) -> String {
+        var words = clause.split(whereSeparator: \.isWhitespace)
+        while let length = harmlessPhrases.lazy.map({ $0.split(separator: " ") }).first(where: { phrase in
+            words.count > phrase.count
+                && zip(words, phrase).allSatisfy { plain(String($0)).filter(\.isLetter) == $1 }
+        })?.count {
+            words.removeFirst(length)
+        }
+        return words.joined(separator: " ")
     }
 
     /// Parted at sentence ends, commas, dashes and joining words. "21.30" and "1,5" stay whole, and
@@ -51,7 +75,7 @@ extension TaskAssistantCareReport {
     }
 
     /// Lowercase without Turkish letters, so voice text and plain typing read the same.
-    private static func plain(_ text: String) -> String {
+    static func plain(_ text: String) -> String {
         text.replacing("ı", with: "i")
             .folding(options: [.caseInsensitive, .diacriticInsensitive], locale: Locale(identifier: "en_US_POSIX"))
     }
@@ -61,7 +85,9 @@ extension TaskAssistantCareReport {
     /// Longer phrases first.
     private static let harmlessPhrases = [
         "thanks for the reminder", "thank you for the reminder", "hatirlatma icin tesekkurler",
-        "hatirlatma geldi", "thank you", "thanks", "all good", "we are done", "hi", "hello", "hey",
+        "hatirlatma geldi", "good morning", "iyi geceler", "no problems", "no problem", "sorun yok",
+        "gunaydin", "morning", "yep", "yes", "evet",
+        "thank you", "thanks", "all good", "we are done", "hi", "hello", "hey",
         "okay", "ok", "great", "tesekkur ederim", "tesekkurler", "sag ol", "tamamdir", "tamam", "selam",
         "merhaba"
     ]

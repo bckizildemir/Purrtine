@@ -11,7 +11,12 @@ struct TaskAssistantCareReport {
     private let words: [String]
 
     init(words: [String]) {
-        self.words = words
+        // "No problem" opens or closes a report, it denies nothing.
+        self.words = words.indices.filter { index in
+            let isProblem = { (at: Int) in words.indices.contains(at) && ["problem", "problems"].contains(words[at]) }
+            return (words[index] == "no" && isProblem(index + 1)) == false
+                && (isProblem(index) && index > 0 && words[index - 1] == "no") == false
+        }.map { words[$0] }
     }
 
     /// The Turkish care verbs said in the past ("verdim" and "verildi" give "ver").
@@ -57,15 +62,12 @@ struct TaskAssistantCareReport {
         withoutNote(text).split(separator: #/[.!?;]+(?:\s+|$)|\n|,\s*(?=[Ii]\s)/#).map(String.init)
     }
 
-    /// The text without its note.
+    /// The text without its note's sentence. What follows that sentence is read like any other.
     static func withoutNote(_ text: String) -> Substring {
         let unmarked = String(text.replacing(#/^\s*(?i:not al|notes?:|not:)[\s:,]*/#, with: ""))
-        let noteStarts = [#"\bnot al\b"#, #"\bnotes?:"#, #"\bnot:"#, #"\bbecause\b"#, #"\bçünkü\b"#]
-            .compactMap { unmarked.range(of: $0, options: [.regularExpression, .caseInsensitive])?.lowerBound }
-        let head = unmarked[..<(noteStarts.min() ?? unmarked.endIndex)]
-        // "Because she cried, I fed Luna" opens with the reason: nothing comes before it.
-        let body = head.allSatisfy(\.isWhitespace) ? unmarked[...] : head
-        return Substring(body)
+        guard let note = noteRange(in: unmarked) else { return Substring(unmarked) }
+        let tail = unmarked[note.upperBound...]
+        return tail.isEmpty ? unmarked[..<note.lowerBound] : Substring("\(unmarked[..<note.lowerBound]). \(tail)")
     }
 
     /// Whether this part alone says, plainly, that care was done. The task is chosen from these only.
@@ -95,6 +97,12 @@ struct TaskAssistantCareReport {
                 || (word == "sure" && previous == "make")
                 || (word == "be" && previous == "to")
         }
+    }
+
+    /// "Not", "didn't", "vermedim": something is said not to be so. "Need" and "lazım" are no denial.
+    var denies: Bool {
+        words.contains { Self.denialWords.contains($0) || Self.isNegatedPast($0) }
+            || words.indices.dropFirst().contains { words[$0] == "t" && words[$0 - 1].hasSuffix("n") }
     }
 
     /// "get Luna fed", "let me know when …", "tell me once …" open with an order to a person.
@@ -149,6 +157,9 @@ struct TaskAssistantCareReport {
     private static let clockWords: Set<String> = ["saat", "aksam", "sabah"]
     private static let englishAppCommands: Set<String> = ["complete", "mark", "log", "finish"]
     private static let turkishAppCommands: Set<String> = ["tamamla", "bitir", "isaretle", "kaydet"]
+    private static let denialWords: Set<String> = [
+        "not", "never", "no", "nobody", "havent", "hasnt", "didnt", "isnt", "wasnt", "dont", "degil"
+    ]
     private static let notDoneWords: Set<String> = [
         "not", "never", "no", "nobody", "need", "needs", "must", "should", "can", "could", "would",
         "will", "ll", "shall", "going", "gonna", "want", "wanna", "wish", "if", "until",

@@ -47,6 +47,9 @@ struct TaskAssistantCareTable {
 
     var namesACareVerb: Bool { verbs.isEmpty == false }
 
+    /// A care verb or a care thing.
+    var namesACare: Bool { verbs.isEmpty == false || things.isEmpty == false }
+
     /// Every thing named has to be of this task's care, and every verb has to fit it. With no thing
     /// named, the verb alone has to mean this care ("fed", "taradım").
     func allows(_ task: CareTask) -> Bool {

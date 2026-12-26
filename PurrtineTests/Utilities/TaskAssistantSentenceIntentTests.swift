@@ -64,9 +64,9 @@ struct TaskAssistantSentenceIntentTests {
         feed("I fed Luna. She was not happy", .ask), feed("I didnt forget, I fed Luna", .ask),
         feed("I didn't forget, I fed Luna", .ask), med("Luna'ya ilacı verdim not al", .done),
         med("Luna'ya ilacı verdim not: iştahsızdı", .done),
-        med("gave Luna her medicine note: she was not hungry", .done),
-        feed("fed Luna because she would not stop meowing", .done),
-        feed("Luna'yı besledim çünkü yemek lazım", .done), feed("I fed Luna! No problems", .ask),
+        med("gave Luna her medicine note: she was not hungry", .ask),
+        feed("fed Luna because she would not stop meowing", .ask),
+        feed("Luna'yı besledim çünkü yemek lazım", .done), feed("I fed Luna! No problems", .done),
         // The part that reports still decides.
         feed("I did not feed Luna. She was fed yesterday?", .ask), med("Luna'ya ilaç ver, not al", .ask),
         med("not al: Luna'ya ilaç vermem lazım", .ask), feed("Luna is not fed. I checked", .ask),

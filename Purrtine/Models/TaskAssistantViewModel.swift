@@ -87,8 +87,13 @@ final class TaskAssistantViewModel {
         text: String,
         tasks: [CareTask]
     ) async -> (interpretation: TaskAssistantInterpreter.Interpretation, isAIGenerated: Bool) {
+        let isUnmatched = switch heuristicResult {
+        case .assistantMessage: true
+        case .taskDisambiguation(let list): list.replacesNoMatch
+        case .confirmation, .clarification, .intentSelection: false
+        }
         guard
-            case .assistantMessage = heuristicResult,
+            isUnmatched,
             let cloudInterpreter,
             SettingsPreferences.isTaskAssistantCloudConsentGranted(in: userDefaults)
         else {
@@ -99,12 +104,21 @@ final class TaskAssistantViewModel {
         defer { isProcessing = false }
 
         if let cloudResult = try? await cloudInterpreter.interpret(text: text, tasks: tasks, referenceDate: Date()),
+           isMessageInPlaceOfAList(cloudResult, heuristic: heuristicResult) == false,
            interpreter.refusesCloudPostpone(cloudResult, typed: text, tasks: tasks) == false,
            completionTasks(in: cloudResult).allSatisfy({ interpreter.allowsDoneCard(for: $0, typed: text, tasks: tasks) }) {
             return (cloudResult, true)
         }
 
         return (heuristicResult, false)
+    }
+
+    /// An AI reply with nothing to tap never takes the place of a task list.
+    private func isMessageInPlaceOfAList(
+        _ cloudResult: TaskAssistantInterpreter.Interpretation,
+        heuristic: TaskAssistantInterpreter.Interpretation
+    ) -> Bool {
+        if case .assistantMessage = cloudResult, case .taskDisambiguation = heuristic { true } else { false }
     }
 
     /// The tasks the answer would let one tap record as done.
@@ -198,6 +212,10 @@ final class TaskAssistantViewModel {
             notes: disambiguation.notes
         )
         pendingIntentSelection = selection
+        if disambiguation.confirmsOnTap, selection.availableIntents.contains(.complete) {
+            chooseIntent(.complete)
+            return
+        }
         messages.append(
             TaskAssistantMessage(
                 role: .assistant,
@@ -517,7 +535,9 @@ final class TaskAssistantViewModel {
                     choices: validChoices,
                     completedForDate: pendingTaskDisambiguation.completedForDate,
                     completedAtTime: pendingTaskDisambiguation.completedAtTime,
-                    notes: pendingTaskDisambiguation.notes
+                    notes: pendingTaskDisambiguation.notes,
+                    confirmsOnTap: pendingTaskDisambiguation.confirmsOnTap,
+                    replacesNoMatch: pendingTaskDisambiguation.replacesNoMatch
                 )
             }
         }
