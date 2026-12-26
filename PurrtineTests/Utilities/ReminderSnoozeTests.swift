@@ -244,6 +244,77 @@ struct ReminderSnoozeTests {
         #expect(snoozedTaskIds(in: fakeCenter).isEmpty)
     }
 
+    // MARK: - A snooze belongs to a day
+
+    /// Yesterday is still open and today's reminder is snoozed. Completing yesterday, or today, must
+    /// drop only the snoozes of that day and earlier ones.
+    @Test(arguments: [(completedDaysAgo: 1, keepsTodaysSnooze: true), (completedDaysAgo: 0, keepsTodaysSnooze: false)])
+    func aCompletionDropsOnlyTheSnoozesOfItsDayAndEarlier(
+        completedDaysAgo: Int,
+        keepsTodaysSnooze: Bool
+    ) async throws {
+        let fakeCenter = FakeUserNotificationCenterClient()
+        let manager = try await makeManager(notificationCenter: fakeCenter)
+        let container = try TestModelContainerFactory.makeInMemoryContainer()
+        let resyncCoordinator = NotificationResyncCoordinator(modelContainer: container, notificationManager: manager)
+        manager.onFullResyncAwaited = { try await resyncCoordinator.resync() }
+        let writer = CareTaskWriter(scheduler: manager)
+        let task = try insertDailyTaskOpenSinceYesterday(in: container.mainContext)
+        let today = Calendar.current.startOfDay(for: Date())
+        let completedDay = try #require(Calendar.current.date(byAdding: .day, value: -completedDaysAgo, to: today))
+        try await writer.snooze(task, minutes: 10, occurrence: today)
+
+        try await writer.complete(
+            task,
+            with: CareTaskCompletionInput(completedForDate: completedDay),
+            in: container.mainContext
+        )
+
+        #expect(snoozedTaskIds(in: fakeCenter).isEmpty != keepsTodaysSnooze)
+    }
+
+    /// A snooze stored before #141 carries no day; its Complete completes the open day, so it goes
+    /// with that day and stays through an older one.
+    @Test(arguments: [(completedDaysAgo: 1, stays: true), (completedDaysAgo: 0, stays: false)])
+    func aSnoozeWithNoDayCountsAsTheOpenDays(completedDaysAgo: Int, stays: Bool) async throws {
+        let fakeCenter = FakeUserNotificationCenterClient()
+        let sut = try await makeManager(notificationCenter: fakeCenter)
+        let taskId = UUID()
+        fakeCenter.pendingRequests = [pendingRequest(identifier: "snooze_\(taskId.uuidString)_1", taskId: taskId)]
+        let today = Calendar.current.startOfDay(for: Date())
+        let completed = try #require(Calendar.current.date(byAdding: .day, value: -completedDaysAgo, to: today))
+
+        await sut.cancelSnoozedNotifications(forTaskId: taskId, .completion(of: completed, openDay: today))
+
+        #expect(snoozedTaskIds(in: fakeCenter).isEmpty != stays)
+    }
+
+    @Test(.timeLimit(.minutes(1)))
+    func aSnoozeInFlightStillLandsWhenAnEarlierDayIsCompleted() async throws {
+        let fakeCenter = FakeUserNotificationCenterClient()
+        let sut = try await makeManager(notificationCenter: fakeCenter)
+        let task = makeTask()
+        let today = Calendar.current.startOfDay(for: Date())
+        let yesterday = try #require(Calendar.current.date(byAdding: .day, value: -1, to: today))
+        let todaysInfo = NotificationScheduleInfo(
+            snoozing: task,
+            firingAt: Date().addingTimeInterval(600),
+            occurrence: today
+        )
+        let gate = PermissionGate()
+        fakeCenter.authorizationStatusHandler = { await gate.hold() }
+
+        let snooze = Task {
+            try await sut.scheduleSnoozedNotification(for: todaysInfo, delayMinutes: 10)
+        }
+        await gate.waitUntilHeld()
+        await sut.cancelSnoozedNotifications(forTaskId: task.id, .completion(of: yesterday, openDay: yesterday))
+        gate.release()
+        try await snooze.value
+
+        #expect(snoozedTaskIds(in: fakeCenter) == [task.id.uuidString])
+    }
+
     // MARK: - Cap
 
     @Test
@@ -287,11 +358,11 @@ struct ReminderSnoozeTests {
         }
         await gate.waitUntilHeld()
         // What `CareTaskWriter.complete` does while the snooze waits on the pending read: the cancel
-        // bumps the generation at once, then queues behind the snooze.
-        let generationBefore = sut.snoozeGenerations[tasks[4].id, default: 0]
+        // is recorded at once, then queues behind the snooze.
+        let cancelsBefore = sut.snoozeCancellations[tasks[4].id, default: []].count
         let cancel = Task { await sut.cancelSnoozedNotifications(forTaskId: tasks[4].id) }
-        // Wait for the bump itself, not one scheduler turn; the test's time limit ends a hang.
-        while sut.snoozeGenerations[tasks[4].id, default: 0] == generationBefore {
+        // Wait for the record itself, not one scheduler turn; the test's time limit ends a hang.
+        while sut.snoozeCancellations[tasks[4].id, default: []].count == cancelsBefore {
             await Task.yield()
         }
         gate.release()
@@ -319,7 +390,106 @@ struct ReminderSnoozeTests {
         #expect(fakeCenter.pendingRequests.filter { $0.identifier.hasPrefix("snooze_") }.count == 4)
     }
 
+    // MARK: - One snooze per day
+
+    /// "Tomorrow" on the reminder and again on its follow-up must not alert twice for one day.
+    @Test
+    func aSecondSnoozeOfTheSameDayReplacesTheFirst() async throws {
+        let fakeCenter = FakeUserNotificationCenterClient()
+        let sut = try await makeManager(notificationCenter: fakeCenter)
+        let task = makeTask()
+
+        try await sut.scheduleSnoozedNotification(for: info(for: task), delayMinutes: 60)
+        try await sut.scheduleSnoozedNotification(for: info(for: task), delayMinutes: 30)
+
+        #expect(snoozeDelays(in: fakeCenter) == [1_800])
+    }
+
+    @Test
+    func snoozesOfTwoDaysOfOneTaskBothStay() async throws {
+        let fakeCenter = FakeUserNotificationCenterClient()
+        let sut = try await makeManager(notificationCenter: fakeCenter)
+        let task = makeTask()
+        let today = Calendar.current.startOfDay(for: Date())
+        let yesterday = try #require(Calendar.current.date(byAdding: .day, value: -1, to: today))
+
+        // Yesterday's snooze is already pending, under its own name.
+        let content = UNMutableNotificationContent()
+        content.userInfo = [
+            "taskId": task.id.uuidString,
+            NotificationManager.occurrenceDateKey: yesterday.timeIntervalSince1970
+        ]
+        fakeCenter.pendingRequests = [
+            UNNotificationRequest(identifier: "snooze_\(task.id.uuidString)_1", content: content, trigger: nil)
+        ]
+
+        let todays = NotificationScheduleInfo(snoozing: task, firingAt: Date(), occurrence: today)
+        try await sut.scheduleSnoozedNotification(for: todays, delayMinutes: 10)
+
+        #expect(snoozedTaskIds(in: fakeCenter).count == 2)
+    }
+
+    @Test
+    func aReplacementThatCannotBeScheduledLeavesTheOldSnooze() async throws {
+        let fakeCenter = FakeUserNotificationCenterClient()
+        let sut = try await makeManager(notificationCenter: fakeCenter)
+        let task = makeTask()
+        try await sut.scheduleSnoozedNotification(for: info(for: task), delayMinutes: 60)
+        fakeCenter.addError = CocoaError(.featureUnsupported)
+
+        await #expect(throws: CocoaError.self) {
+            try await sut.scheduleSnoozedNotification(for: info(for: task), delayMinutes: 30)
+        }
+
+        #expect(snoozeDelays(in: fakeCenter) == [3_600])
+    }
+
+    /// The newest tap wins, even when the older tap's permission check ends last.
+    @Test(.timeLimit(.minutes(1)))
+    func anOlderTapThatFinishesLateDoesNotReplaceTheNewerSnooze() async throws {
+        let fakeCenter = FakeUserNotificationCenterClient()
+        let sut = try await makeManager(notificationCenter: fakeCenter)
+        let task = makeTask()
+        let gate = PermissionGate()
+        var permissionReadCount = 0
+        fakeCenter.authorizationStatusHandler = {
+            permissionReadCount += 1
+            if permissionReadCount == 1 { await gate.hold() }
+        }
+
+        let older = Task {
+            try await sut.scheduleSnoozedNotification(for: info(for: task), delayMinutes: 60)
+        }
+        await gate.waitUntilHeld()
+        try await sut.scheduleSnoozedNotification(for: info(for: task), delayMinutes: 30)
+        gate.release()
+        try await older.value
+
+        #expect(snoozeDelays(in: fakeCenter) == [1_800])
+    }
+
+    @Test
+    func replacingASnoozeWithFourPendingCostsNoOtherTaskItsSnooze() async throws {
+        let fakeCenter = FakeUserNotificationCenterClient()
+        let sut = try await makeManager(notificationCenter: fakeCenter)
+        let tasks = (0..<4).map { _ in makeTask() }
+        for task in tasks {
+            try await sut.scheduleSnoozedNotification(for: info(for: task), delayMinutes: 60)
+        }
+
+        try await sut.scheduleSnoozedNotification(for: info(for: tasks[3]), delayMinutes: 30)
+
+        #expect(Set(snoozedTaskIds(in: fakeCenter)) == Set(tasks.map(\.id.uuidString)))
+        #expect(snoozeDelays(in: fakeCenter).sorted() == [1_800, 3_600, 3_600, 3_600])
+    }
+
     // MARK: - Helpers
+
+    private func snoozeDelays(in fakeCenter: FakeUserNotificationCenterClient) -> [TimeInterval] {
+        fakeCenter.pendingRequests
+            .filter { $0.identifier.hasPrefix("snooze_") }
+            .compactMap { ($0.trigger as? UNTimeIntervalNotificationTrigger)?.timeInterval }
+    }
 
     private func snoozedTaskIds(in fakeCenter: FakeUserNotificationCenterClient) -> [String] {
         fakeCenter.pendingRequests
@@ -344,6 +514,25 @@ struct ReminderSnoozeTests {
         task.schedules = [schedule]
         context.insert(cat)
         context.insert(caregiver)
+        context.insert(task)
+        context.insert(schedule)
+        try context.save()
+        return task
+    }
+
+    private func insertDailyTaskOpenSinceYesterday(in context: ModelContext) throws -> CareTask {
+        let yesterday = try #require(Calendar.current.date(byAdding: .day, value: -1, to: Date()))
+        let task = makeTask()
+        task.createdAt = yesterday
+        let schedule = CareTaskSchedule(
+            scheduledDate: yesterday,
+            frequency: .daily,
+            frequencyInterval: 1,
+            reminderMinutes: 15
+        )
+        schedule.task = task
+        task.schedules = [schedule]
+        context.insert(Caregiver(name: "Primary Caregiver", role: .primary))
         context.insert(task)
         context.insert(schedule)
         try context.save()

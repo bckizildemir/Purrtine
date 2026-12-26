@@ -30,6 +30,7 @@ covered=(
   Purrtine/Utilities/NotificationActionCoordinator.swift
   Purrtine/Utilities/CatDeletionService.swift
   Purrtine/Utilities/StagedDeleteWatch.swift
+  Purrtine/Utilities/SnoozeCancellation.swift
   Purrtine/PurrtineApp.swift
 )
 if [[ -n $sync ]] && git -C "$repo" cat-file -e "$sync^{commit}" 2>/dev/null; then
@@ -61,7 +62,7 @@ cp "$here/ReminderResync.tla" "$work/"
 result=0
 # One TLC run per rule: with several invariants TLC names only the first one a state breaks, so a
 # rule could hide behind another. A breaking rule stops at its first counterexample, which is fast.
-for cfg in resync snooze; do
+for cfg in resync snooze day; do
   cfgfile="$here/ReminderResync-$cfg.cfg"
   rules=($(sed -n '/^INVARIANTS/,/^$/p' "$cfgfile" | sed 's/^INVARIANTS//; s/\\\*.*//'))
   print -r -- "== $cfg"

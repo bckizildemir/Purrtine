@@ -15,7 +15,9 @@ struct TaskAssistantTurkishCompletionTimeTests {
         (text: "dün akşam saat 21.30'da Luna'yı besledim", hour: 21, minute: 30),
         (text: "dün akşam saat 9.30'da Luna'yı besledim", hour: 21, minute: 30),
         (text: "dün akşam 09:30'da Luna'yı besledim", hour: 9, minute: 30),
-        (text: "dün akşam 9:30 am Luna'yı besledim", hour: 9, minute: 30)
+        (text: "dün akşam 9:30 am Luna'yı besledim", hour: 9, minute: 30),
+        (text: "dün akşam 9, Luna'yı besledim", hour: 21, minute: 0),
+        (text: "dün saat 9, Luna'yı besledim", hour: 9, minute: 0)
     ])
     func completionUsesStatedPeriod(text: String, hour: Int, minute: Int) throws {
         let fixture = try makeFixture()
@@ -31,8 +33,32 @@ struct TaskAssistantTurkishCompletionTimeTests {
         #expect(completion.time == TimeOfDay(hour: hour, minute: minute))
     }
 
+    /// The passive "beslendi" with an apostrophe time suffix, and the dotless-ı typing of it (#193).
+    @Test(arguments: [
+        "Luna dün saat 9'da beslendi",
+        "Luna dün saat 9’da beslendi",
+        "Luna dün saat 9'da beslendı"
+    ])
+    func passiveFedSentenceMatchesTheFeedingTask(text: String) throws {
+        let fixture = try makeFixture()
+        let result = TaskAssistantInterpreter().interpret(
+            text: text,
+            tasks: [fixture.task],
+            referenceDate: fixture.reference
+        )
+
+        let completion = try requireCompletion(result)
+        #expect(completion.id == fixture.task.id)
+        #expect(completion.day == fixture.yesterday)
+        #expect(completion.time == TimeOfDay(hour: 9, minute: 0))
+    }
+
     @Test(arguments: [
         "dün akşam 9 ml ile Luna'yı besledim",
+        "dün akşam 1,5 ml ile Luna'yı besledim",
+        "dün akşam 1.5 ml ile Luna'yı besledim",
+        "dün akşam saat 21,30'da Luna'yı besledim",
+        "dün saat 1,5 ml ile Luna'yı besledim",
         "dün sabah 9 saat bekleyip Luna'yı besledim",
         "dün akşam 0.25 ml ile Luna'yı besledim",
         "dün akşam 9.30 Luna'yı besledim",

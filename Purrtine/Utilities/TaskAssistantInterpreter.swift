@@ -68,7 +68,10 @@ struct TaskAssistantInterpreter {
         // completion verb for any candidate task's category) — the command itself is
         // ambiguous, not just the task. Ask which task, then what to do with it, rather than
         // silently assuming `.complete`.
-        guard explicitCommand != nil || hasCompletionVerbEvidence(in: analysis, tasks: tasks) else {
+        // A question asks about care, it does not report it, so its verb ("was Luna fed?") is no
+        // reason to offer a completion.
+        guard explicitCommand != nil
+                || (isQuestion(trimmedText) == false && hasCompletionVerbEvidence(in: analysis, tasks: tasks)) else {
             return interpretWithoutCommand(
                 analysis: analysis,
                 tasks: tasks,
@@ -252,6 +255,18 @@ struct TaskAssistantInterpreter {
         )
     }
 
+    /// Whether the text asks instead of tells: a question mark, a Turkish question particle or
+    /// "ne zaman", or an English question opening (voice input and quick typing drop the mark).
+    func isQuestion(_ text: String) -> Bool {
+        if text.hasSuffix("?") { return true }
+        let words = tokenize(text)
+        if let first = words.first, ["was", "is", "did", "has", "have", "when", "who", "what"].contains(first) {
+            return true
+        }
+        let particles: Set<String> = ["mi", "mu", "miydi", "muydu", "midir", "mudur"]
+        return words.contains(where: particles.contains) || normalize(text).contains("ne zaman")
+    }
+
     private func analyze(_ text: String) -> QueryAnalysis {
         let dominantLanguage = dominantLanguage(in: text)
         let normalizedText = normalize(text)
@@ -273,14 +288,15 @@ struct TaskAssistantInterpreter {
     /// A clock time the user stated, in the raw `text`, and only with a time marker: a colon ("9:30"),
     /// "at"/"saat" ("at 9", "saat 9", "saat 21.30"), am/pm ("9 pm"), or Turkish "sabah"/"akşam".
     /// A bare dotted number ("21.30", "0.25 ml") is a time only right after "at"/"saat".
+    /// A comma is the Turkish decimal mark ("1,5 ml"), never a time separator.
     /// This is when the care was done, not a duration: "saat 9" is nine o'clock, while the
     /// postpone reader takes "9 saat" as nine hours.
     private func detectCompletionTime(in text: String) -> TimeOfDay? {
         // Hour, minute (optional) and am/pm (optional) capture groups, by pattern.
         let patterns: [(pattern: String, hasMinute: Bool)] = [
-            ("(?<![\\d:.])(\\d{1,2}):(\\d{2})(?![\\d:.])\\s*(am|pm)?", true),
-            ("\\b(?:at|saat)\\s+(\\d{1,2})[:.](\\d{2})(?![\\d:.])\\s*(am|pm)?", true),
-            ("\\b(?:at|saat)\\s+(\\d{1,2})(?![\\d:.])\\s*(am|pm)?", false),
+            ("(?<![\\d:.])(\\d{1,2}):(\\d{2})(?![\\d:.]|,\\d)\\s*(am|pm)?", true),
+            ("\\b(?:at|saat)\\s+(\\d{1,2})[:.](\\d{2})(?![\\d:.]|,\\d)\\s*(am|pm)?", true),
+            ("\\b(?:at|saat)\\s+(\\d{1,2})(?![\\d:.]|,\\d)\\s*(am|pm)?", false),
             ("(?<![\\d:.])(\\d{1,2})\\s*(am|pm)\\b", false)
         ]
         let lowered = text.lowercased()
@@ -325,7 +341,7 @@ struct TaskAssistantInterpreter {
     /// An adjoining before/after/approximate qualifier is not an exact time.
     private func detectTurkishPeriodTime(in text: String) -> TurkishPeriodTime? {
         let pattern = #"\b(ak[şs]am|sabah)\s+(?:(saat)\s+)?([0-9]{1,2})(?:([.:])([0-9]{2}))?"#
-            + #"(?![\w:]|\.[0-9]|\s*(?:am|pm)\b)"#
+            + #"(?![\w:]|[.,][0-9]|\s*(?:am|pm)\b)"#
             + #"(?:\s*(['’](?:[dt][ae]n|[ae])\b|(?:[öo]nce|sonra|civar[ıi](?:nda)?|sular[ıi]nda|gibi)\b)"#
             + #"|(['’](?:[dt][ae])\b|(?=\s*[,.;!?]|\s*$)))?"#
         guard let regex = try? NSRegularExpression(pattern: pattern) else { return nil }
@@ -395,7 +411,7 @@ struct TaskAssistantInterpreter {
         let allCatsRequested = requestsAllCats(in: analysis)
 
         return tasks.compactMap { task in
-            if let command, supports(command, for: task) == false { return nil }
+            if let command, supports(command, for: task, referenceDate: referenceDate) == false { return nil }
 
             let normalizedTitle = normalize(task.title)
             let titleTokens = tokenize(task.title).filter { isSignificantToken($0, language: analysis.dominantLanguage) }
@@ -505,10 +521,12 @@ struct TaskAssistantInterpreter {
         }
     }
 
-    private func supports(_ command: Command, for task: CareTask) -> Bool {
+    private func supports(_ command: Command, for task: CareTask, referenceDate: Date) -> Bool {
         switch command {
         case .complete:
+            // A one-time task done today stays findable, so the chat can say it is already done.
             return task.status != .completed || task.isRecurring
+                || task.isCompletedToday(referenceDate: referenceDate)
         case .postpone:
             return task.status != .completed || task.isRecurring
         case .open:
@@ -994,6 +1012,8 @@ struct TaskAssistantInterpreter {
     private let turkishSuffixes = [
         "lerini", "larini", "lerden", "lardan", "lerin", "larin", "leri", "lari",
         "lere", "lara", "ler", "lar", "unu", "ini", "ni", "nu", "de", "da", "te", "ta",
-        "dim", "dum", "tim", "tum", "dir", "tir", "di", "du", "ti", "tu", "mis", "mus", "yor"
+        "dim", "dum", "tim", "tum", "dir", "tir", "di", "du", "ti", "tu", "mis", "mus", "yor",
+        // Passive past: "beslendi" (was fed), "temizlendi" (was cleaned).
+        "ndi"
     ]
 }

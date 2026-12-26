@@ -62,11 +62,10 @@ struct TaskRow: View {
         }
     }
     
-    /// What VoiceOver reads for the row, with the reason Complete is missing on a refused day.
+    /// What VoiceOver reads for the row button. The reason Complete is missing on a refused day is not
+    /// part of it: the reason text below is its own element, read once, right after the row.
     private var rowAccessibilityLabel: String {
-        let label = "\(task.title), \(task.assignedCatNames), \(timeText)"
-        guard let completionRefusal else { return label }
-        return "\(label), \(completionRefusal.message)"
+        "\(task.title), \(task.assignedCatNames), \(timeText)"
     }
 
     /// Completion time text
