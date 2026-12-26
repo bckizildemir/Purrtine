@@ -288,14 +288,15 @@ struct TaskAssistantInterpreter {
     /// A clock time the user stated, in the raw `text`, and only with a time marker: a colon ("9:30"),
     /// "at"/"saat" ("at 9", "saat 9", "saat 21.30"), am/pm ("9 pm"), or Turkish "sabah"/"akşam".
     /// A bare dotted number ("21.30", "0.25 ml") is a time only right after "at"/"saat".
+    /// A comma is the Turkish decimal mark ("1,5 ml"), never a time separator.
     /// This is when the care was done, not a duration: "saat 9" is nine o'clock, while the
     /// postpone reader takes "9 saat" as nine hours.
     private func detectCompletionTime(in text: String) -> TimeOfDay? {
         // Hour, minute (optional) and am/pm (optional) capture groups, by pattern.
         let patterns: [(pattern: String, hasMinute: Bool)] = [
-            ("(?<![\\d:.])(\\d{1,2}):(\\d{2})(?![\\d:.])\\s*(am|pm)?", true),
-            ("\\b(?:at|saat)\\s+(\\d{1,2})[:.](\\d{2})(?![\\d:.])\\s*(am|pm)?", true),
-            ("\\b(?:at|saat)\\s+(\\d{1,2})(?![\\d:.])\\s*(am|pm)?", false),
+            ("(?<![\\d:.])(\\d{1,2}):(\\d{2})(?![\\d:.]|,\\d)\\s*(am|pm)?", true),
+            ("\\b(?:at|saat)\\s+(\\d{1,2})[:.](\\d{2})(?![\\d:.]|,\\d)\\s*(am|pm)?", true),
+            ("\\b(?:at|saat)\\s+(\\d{1,2})(?![\\d:.]|,\\d)\\s*(am|pm)?", false),
             ("(?<![\\d:.])(\\d{1,2})\\s*(am|pm)\\b", false)
         ]
         let lowered = text.lowercased()
@@ -340,7 +341,7 @@ struct TaskAssistantInterpreter {
     /// An adjoining before/after/approximate qualifier is not an exact time.
     private func detectTurkishPeriodTime(in text: String) -> TurkishPeriodTime? {
         let pattern = #"\b(ak[şs]am|sabah)\s+(?:(saat)\s+)?([0-9]{1,2})(?:([.:])([0-9]{2}))?"#
-            + #"(?![\w:]|\.[0-9]|\s*(?:am|pm)\b)"#
+            + #"(?![\w:]|[.,][0-9]|\s*(?:am|pm)\b)"#
             + #"(?:\s*(['’](?:[dt][ae]n|[ae])\b|(?:[öo]nce|sonra|civar[ıi](?:nda)?|sular[ıi]nda|gibi)\b)"#
             + #"|(['’](?:[dt][ae])\b|(?=\s*[,.;!?]|\s*$)))?"#
         guard let regex = try? NSRegularExpression(pattern: pattern) else { return nil }
