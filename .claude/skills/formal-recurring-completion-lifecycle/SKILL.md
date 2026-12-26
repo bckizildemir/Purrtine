@@ -120,7 +120,11 @@ refused rather than mapped to the open one, which would break `CompletesTheOccur
 
 `run.sh` lists the exact anchor lines per file.
 
-Sync commit: `774fd8d` (2026-12-26; re-read where the empty-state branch meets `release/next`. `NotificationManager`
+Sync commit: `3db8c8c` (2026-12-26; re-read the one-alert change: `NotificationManager` changed only which alert
+and snooze stay pending, and posts a "not saved" notice when a Complete arrives while the store did not open, where
+nothing is recorded; `NotificationActionCoordinator` gained that notice reason. No completion, schedule or status
+transition changed, so no TLA+ change).
+Earlier sync commit: `774fd8d` (2026-12-26; re-read where the empty-state branch meets `release/next`. `NotificationManager`
 and `TaskAssistantViewModel` came in unchanged from `release/next` (note below); this branch adds only the
 picture and sizing of the two empty states in `TaskCalendarView`, which touch no completion. No TLA+ transition
 changes). Earlier sync commit: `581c924` (2026-12-26; re-read where `d703765` and `cb518c4` meet. `NotificationManager` changed only in which alert and snooze stay pending. Whiskers changed only which card shows: more postpone, open and question words, and a card confirmed on a later day is shown again instead of recording. What a completion records is as before. No TLA+ transition changes. The notes below are from the single branches).
