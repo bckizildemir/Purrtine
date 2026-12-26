@@ -36,7 +36,10 @@ Files: `Purrtine/Utilities/NotificationResyncCoordinator.swift`, `NotificationMa
 `CareTaskReminderSelection.swift`, `CareTaskWriter.swift`, `NotificationActionCoordinator.swift`,
 `CatDeletionService.swift`, `StagedDeleteWatch.swift`, `SnoozeCancellation.swift`, `Purrtine/PurrtineApp.swift`.
 
-Sync commit: `57de55e` (2026-12-26; the resync looks back by the follow-up delay, so a due day keeps its
+Sync commit: `d703765` (2026-12-26; a snooze and a follow-up within five minutes are one alert. The model changed
+with it: a snooze carries whether it lands near the follow-up, its add may fail, it ends with a resync, and a
+snooze cancel that removes a near one asks for a resync).
+Earlier sync commit: `57de55e` (2026-12-26; the resync looks back by the follow-up delay, so a due day keeps its
 follow-up; a snooze replaces the pending one of its task and day after its own add. New `day` config with
 `TimePasses`, rules `OverdueFollowUpKept` and `OneSnoozePerDay`. TLC: every rule holds).
 Earlier sync commit: `429637f` (2026-12-26; a snooze now belongs to its day. The model changed first: `occ` is the
