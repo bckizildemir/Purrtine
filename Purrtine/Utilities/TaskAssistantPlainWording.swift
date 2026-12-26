@@ -37,6 +37,7 @@ enum TaskAssistantPlainWording {
         (food + #" koydu([mk])\b"#, "$1 verdi$2"),
         (medicine + #" i[cç]t[iıİ]"# + atEnd, "$1 verdim"),
         (medicine + #" yutturdu([mk])\b"#, "$1 verdi$2"),
+        (#"\b(suyunu|su) de[gğ]i[sş]tirdi([mk])\b"#, "$1 tazeledi$2"),
         (#"\b(suyunu|su) koydu([mk])\b"#, "$1 tazeledi$2"),
         (#"\b(suyunu|su kab[iıİ]n[iıİ]) doldurdu([mk])\b"#, "$1 tazeledi$2"),
         (#"\b(suyunu|su kab[iıİ]n[iıİ]|su) yeniledi([mk])\b"#, "$1 tazeledi$2"),

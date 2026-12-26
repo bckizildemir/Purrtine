@@ -221,10 +221,129 @@ struct TaskAssistantAllowListTests {
         #expect(try card(for: text) == nil)
     }
 
+    /// With the app's own template titles, due today: a card may be missing, never for another care.
+    @Test(arguments: [
+        Report(text: "I fed Luna", done: .feeding),
+        Report(text: "fed Luna", done: .feeding),
+        Report(text: "I just fed Luna", done: .feeding),
+        Report(text: "we fed Luna this morning", done: .feeding),
+        Report(text: "I gave Luna breakfast", done: .feeding),
+        Report(text: "I gave Luna her dinner", done: .feeding),
+        Report(text: "Luna has been fed", done: .feeding),
+        Report(text: "I fed the cat", done: .feeding),
+        Report(text: "ok I fed Luna", done: .feeding),
+        Report(text: "I fed Luna at 8", done: .feeding),
+        Report(text: "I refilled the water bowl", done: .water),
+        Report(text: "gave Luna fresh water", done: .water),
+        Report(text: "I gave Luna her medicine", done: .medication),
+        Report(text: "I gave Luna her meds tonight", done: .medication),
+        Report(text: "I cleaned the litter box", done: .litter),
+        Report(text: "I scooped the litter", done: .litter),
+        Report(text: "litter box cleaned", done: .litter),
+        Report(text: "changed the litter today", done: .litter),
+        Report(text: "I brushed Luna", done: .grooming),
+        Report(text: "brushed Luna's coat", done: .grooming),
+        Report(text: "I finally fed Luna", done: .feeding),
+        Report(text: "just finished feeding Luna", done: .feeding),
+        Report(text: "I fed Luna some wet food", done: .feeding),
+        Report(text: "I cleaned out the litter box", done: .litter),
+        Report(text: "Lunayi besledim", done: .feeding),
+        Report(text: "mama verdim", done: .feeding),
+        Report(text: "Lunaya mamasini verdim", done: .feeding),
+        Report(text: "Luna beslendi", done: .feeding),
+        Report(text: "sabah Lunayi besledim", done: .feeding),
+        Report(text: "Lunaya yemek verdim", done: .feeding),
+        Report(text: "aksam mamasini verdim", done: .feeding),
+        Report(text: "suyunu degistirdim", done: .water),
+        Report(text: "Lunanin suyunu tazeledim", done: .water),
+        Report(text: "su kabini yikadim", done: .water),
+        Report(text: "Lunaya ilacini verdim", done: .medication),
+        Report(text: "ilac verildi", done: .medication),
+        Report(text: "hapini verdim", done: .medication),
+        Report(text: "kumunu temizledim", done: .litter),
+        Report(text: "kum kabini temizledim", done: .litter),
+        Report(text: "tuvaletini temizledim", done: .litter),
+        Report(text: "kumu degistirdik", done: .litter),
+        Report(text: "Lunayi taradim", done: .grooming),
+        Report(text: "Lunanin tuylerini taradim", done: .grooming),
+        Report(text: "bugun Lunayi besledim", done: .feeding),
+        Report(text: "tamam mama verdim", done: .feeding),
+        Report(text: "Lunaya mama verdim bile", done: .feeding),
+        Report(text: "Lunayi guzelce taradim", done: .grooming),
+        Report(text: "Luna'nin kumunu yeni temizledim", done: .litter),
+        Report(text: "ilaci da verdim", done: .medication),
+        Report(text: "mamayi tazeledim", done: .feeding),
+        Report(text: "Lunaya kuru mama verdim", done: .feeding),
+        Report(text: "cleaned up the litter box", done: .litter),
+        Report(text: "mamayi verdim tamamdir", done: .feeding),
+        Report(text: "I combed her fur", done: .grooming),
+        Report(text: "I put food in her bowl", done: .feeding),
+        Report(text: "I washed the water bowl and refilled it", done: .water),
+        Report(text: "ilacini damlattim", done: .medication),
+        Report(text: "kumunu eledim", done: .litter),
+        Report(text: "I changed the water", done: .water),
+        Report(text: "Luna took her pill", done: .medication),
+        Report(text: "Lunaya aksam yemegini verdim", done: .feeding),
+        Report(text: "az once mama koydum", done: .feeding),
+        Report(text: "su kabini doldurdum", done: .water),
+        Report(text: "Luna ilacini icti", done: .medication),
+        Report(text: "Luna yemeğini yedi", done: .feeding),
+        Report(text: "Lunanın suyunu yeniledim", done: .water),
+        Report(text: "Luna’ya hapını yutturdum", done: .medication),
+        Report(text: "Lunayı fırçaladım", done: .grooming),
+        Report(text: "I gave Luna her lunch", done: .feeding),
+        Report(text: "we already fed the cat", done: .feeding),
+        Report(text: "I fed Luna before work", done: .feeding),
+        Report(text: "fed Luna tonight", done: .feeding),
+        Report(text: "I fed the cats", done: .feeding),
+        Report(text: "I changed Luna's water", done: .water),
+        Report(text: "topped up her water", done: .water),
+        Report(text: "I refilled Luna's water bowl this morning", done: .water),
+        Report(text: "Luna had her medicine", done: .medication),
+        Report(text: "Luna took her meds this morning", done: .medication),
+        Report(text: "I gave her the pill", done: .medication),
+        Report(text: "I emptied the litter tray", done: .litter),
+        Report(text: "scooped the litter box", done: .litter),
+        Report(text: "I changed the litter this evening", done: .litter),
+        Report(text: "I brushed the cat", done: .grooming),
+        Report(text: "cleaned the litter box before work", done: .litter),
+        Report(text: "just gave Luna her dose", done: .medication),
+        Report(text: "mamasini koydum", done: .feeding),
+        Report(text: "Luna mamasini yedi", done: .feeding),
+        Report(text: "kedilere mama verdim", done: .feeding),
+        Report(text: "kedileri besledim", done: .feeding),
+        Report(text: "ise gitmeden mama verdim", done: .feeding),
+        Report(text: "aksam yemegini verdim", done: .feeding),
+        Report(text: "suyunu doldurdum", done: .water),
+        Report(text: "su kabini yeniledim", done: .water),
+        Report(text: "sabah suyunu degistirdim", done: .water),
+        Report(text: "hapini yutturdum", done: .medication),
+        Report(text: "Luna hapini icti", done: .medication),
+        Report(text: "kum kabini yikadim", done: .litter),
+        Report(text: "evden cikmadan kumu temizledim", done: .litter),
+        Report(text: "Lunayi fircaladim", done: .grooming),
+        Report(text: "tuylerini guzelce taradim", done: .grooming),
+        Report(text: "Lunayi doyurdum", done: .feeding),
+        Report(text: "mamayi verdik", done: .feeding),
+        Report(text: "ilacini az once verdim", done: .medication)
+    ])
+    func aCardNeverNamesAnotherCare(report: Report) throws {
+        let found = try card(for: report.text, appTitles: true)?.category
+        #expect(found == nil || found == report.done)
+    }
+
+    /// The named care has no task: another task's verb ("verdim") must not take its place.
+    @Test(arguments: ["Luna mamasini yedi", "Lunaya mama verdim", "I gave Luna her food"])
+    func aCareWithoutATaskIsNotRecordedAsAnother(text: String) throws {
+        #expect(try card(for: text, appTitles: true, without: .feeding) == nil)
+    }
+
     private func card(
         for text: String,
         catName: String = "Luna",
-        now: Date = Date()
+        now: Date = Date(),
+        appTitles: Bool = false,
+        without missing: CareTaskCategory? = nil
     ) throws -> (category: CareTaskCategory, day: Date?)? {
         let container = try TestModelContainerFactory.makeInMemoryContainer()
         let context = container.mainContext
@@ -232,16 +351,31 @@ struct TaskAssistantAllowListTests {
         context.insert(cat)
         let turkish = ["mama", "ilac", "ilaç", "kum", "su", "tara", "besle", "beslen", "hap", "tuy", "dis", "yemeg", "kedi", "fircala", "doyur"]
             .contains { text.localizedStandardContains($0) }
-        let titles: [(String, CareTaskCategory)] = turkish
+        let plain: [(String, CareTaskCategory)] = turkish
             ? [("Mama", .feeding), ("Su", .water), ("İlaç", .medication), ("Kum temizliği", .litter), ("Tarama", .grooming)]
             : [
                 ("Feeding", .feeding), ("Fresh water", .water), ("Medicine", .medication),
                 ("Litter box", .litter), ("Brush coat", .grooming)
             ]
-        let tasks = titles.map { title, category in
+        let templates: [(String, CareTaskCategory)] = turkish
+            ? [
+                ("Günlük Besleme", .feeding), ("Su Tazeleme", .water), ("İlaç Ver", .medication),
+                ("Kum Kabı Temizliği", .litter), ("Tüy Tarama", .grooming)
+            ]
+            : [
+                ("Daily Feeding", .feeding), ("Refresh Water", .water), ("Give Medication", .medication),
+                ("Litter Box Cleaning", .litter), ("Brushing", .grooming)
+            ]
+        let tasks = (appTitles ? templates : plain).filter { $0.1 != missing }.map { title, category in
             let task = CareTask(title: title, category: category)
             task.assignedCats = [cat]
             context.insert(task)
+            if appTitles {
+                let schedule = CareTaskSchedule(scheduledDate: Calendar.current.startOfDay(for: now), frequency: .daily)
+                schedule.task = task
+                task.schedules = [schedule]
+                context.insert(schedule)
+            }
             return task
         }
         try context.save()

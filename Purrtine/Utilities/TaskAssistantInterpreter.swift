@@ -132,6 +132,17 @@ struct TaskAssistantInterpreter {
                 )
             }
         }
+        // The thing named is the only care a card may record: "mama verdim" is food, though "verdim"
+        // (gave) fits medicine too. With no task for it, ask.
+        // An order with no care verb ("complete water") has no verb to mislead.
+        if explicitCommand == nil, namesSomeCare(taskAnalysis), hasCategoryVerbEvidence(in: taskAnalysis, tasks: tasks) {
+            // By category: a second task of that care stays in the choice.
+            let named = Set(candidates.filter { names($0.task, in: taskAnalysis) }.map(\.task.category))
+            if named.isEmpty, candidates.isEmpty == false {
+                return askWhichTask(candidates, completedForDate: completedForDate, completedAtTime: completedAtTime, notes: extractedNotes)
+            }
+            candidates = candidates.filter { named.contains($0.task.category) }
+        }
         // In a narrowed report the thing it names beats the verb ("changed the water" is not the
         // litter). Naming nothing, the verb must fit exactly one task.
         var isOnlyNamedTask = false
@@ -282,9 +293,23 @@ struct TaskAssistantInterpreter {
         if title.isEmpty == false, title.allSatisfy(isNamed) { return true }
         // Containers name no care: "su kabı", "kum kabı", "water bowl" and "litter box" differ by
         // their other word.
+        return careNouns(for: task.category).contains(where: isNamed)
+    }
+
+    private func namesSomeCare(_ analysis: QueryAnalysis) -> Bool {
+        let words = tokenize(analysis.normalizedText)
+        return CareTaskCategory.allCases.filter { $0 != .general }.flatMap(careNouns).contains { noun in
+            analysis.expandedTokens.contains(noun) || isNamed(noun, in: words)
+        }
+    }
+
+    /// The words that name a category's thing. Containers name no care: "su kabı", "kum kabı",
+    /// "water bowl" and "litter box" differ by their other word.
+    private func careNouns(for category: CareTaskCategory) -> [String] {
         let containers: Set<String> = ["bowl", "box", "kabi", "fresh"]
-        return categoryAliases(for: task.category).flatMap(tokenize)
-            .contains { containers.contains($0) == false && isNamed($0) }
+        // "yemeg": "yemeğini". Meals name food, and ranking needs no extra weight for them.
+        let meals = category == .feeding ? ["breakfast", "lunch", "dinner", "kibble", "yemeg"] : []
+        return (categoryAliases(for: category).flatMap(tokenize) + meals).filter { containers.contains($0) == false }
     }
 
     /// Endings are allowed ("kumu", "meds"). "su" is too short for that: only its own forms.
