@@ -392,9 +392,11 @@ SnoozeCommit ==
     /\ act["notif"].pc = "sz_commit"
     /\ LET a    == act["notif"]
            S    == a.snap
-           drop == {x \in S : Cardinality({u \in S : u.n > x.n}) >= SnoozeSlots - 1}
+           \* one snooze per task and day: the newest replaces the old one, after its own add
+           same == {x \in S : x.task = a.task /\ x.occ = a.occ}
+           drop == {x \in S \ same : Cardinality({u \in S \ same : u.n > x.n}) >= SnoozeSlots - 1}
            ok   == ~Cancelled(a) /\ RemindersOn
-       IN /\ pending' = IF ok THEN (pending \ drop) \cup {Snooze(a.task, a.occ, snoozeSeq)} ELSE pending
+       IN /\ pending' = IF ok THEN (pending \ (drop \cup same)) \cup {Snooze(a.task, a.occ, snoozeSeq)} ELSE pending
           /\ snoozeSeq' = IF ok THEN snoozeSeq + 1 ELSE snoozeSeq
     /\ wrongDrop' = (wrongDrop \/ (Cancelled(act["notif"]) /\ Owed(act["notif"])))
     /\ act' = [act EXCEPT !["notif"] = Idle]
@@ -459,6 +461,10 @@ ConvergesToStore ==
 OverdueFollowUpKept ==
     Quiet /\ lastPass = "ok" /\ RemindersOn =>
         \A t \in Tasks : alive[t] /\ phase[t] = 1 => FollowUp(t, occ[t], ver[t]) \in pending
+
+\* One day of one task never alerts from two snoozes.
+OneSnoozePerDay ==
+    \A s, u \in Snoozes(pending) : s.task = u.task /\ s.occ = u.occ => s = u
 
 \* A snooze never outlives its occurrence: not past a completion of its day or a later one ...
 NoSnoozeAfterCompletion ==

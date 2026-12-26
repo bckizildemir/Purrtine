@@ -390,7 +390,106 @@ struct ReminderSnoozeTests {
         #expect(fakeCenter.pendingRequests.filter { $0.identifier.hasPrefix("snooze_") }.count == 4)
     }
 
+    // MARK: - One snooze per day
+
+    /// "Tomorrow" on the reminder and again on its follow-up must not alert twice for one day.
+    @Test
+    func aSecondSnoozeOfTheSameDayReplacesTheFirst() async throws {
+        let fakeCenter = FakeUserNotificationCenterClient()
+        let sut = try await makeManager(notificationCenter: fakeCenter)
+        let task = makeTask()
+
+        try await sut.scheduleSnoozedNotification(for: info(for: task), delayMinutes: 60)
+        try await sut.scheduleSnoozedNotification(for: info(for: task), delayMinutes: 30)
+
+        #expect(snoozeDelays(in: fakeCenter) == [1_800])
+    }
+
+    @Test
+    func snoozesOfTwoDaysOfOneTaskBothStay() async throws {
+        let fakeCenter = FakeUserNotificationCenterClient()
+        let sut = try await makeManager(notificationCenter: fakeCenter)
+        let task = makeTask()
+        let today = Calendar.current.startOfDay(for: Date())
+        let yesterday = try #require(Calendar.current.date(byAdding: .day, value: -1, to: today))
+
+        // Yesterday's snooze is already pending, under its own name.
+        let content = UNMutableNotificationContent()
+        content.userInfo = [
+            "taskId": task.id.uuidString,
+            NotificationManager.occurrenceDateKey: yesterday.timeIntervalSince1970
+        ]
+        fakeCenter.pendingRequests = [
+            UNNotificationRequest(identifier: "snooze_\(task.id.uuidString)_1", content: content, trigger: nil)
+        ]
+
+        let todays = NotificationScheduleInfo(snoozing: task, firingAt: Date(), occurrence: today)
+        try await sut.scheduleSnoozedNotification(for: todays, delayMinutes: 10)
+
+        #expect(snoozedTaskIds(in: fakeCenter).count == 2)
+    }
+
+    @Test
+    func aReplacementThatCannotBeScheduledLeavesTheOldSnooze() async throws {
+        let fakeCenter = FakeUserNotificationCenterClient()
+        let sut = try await makeManager(notificationCenter: fakeCenter)
+        let task = makeTask()
+        try await sut.scheduleSnoozedNotification(for: info(for: task), delayMinutes: 60)
+        fakeCenter.addError = CocoaError(.featureUnsupported)
+
+        await #expect(throws: CocoaError.self) {
+            try await sut.scheduleSnoozedNotification(for: info(for: task), delayMinutes: 30)
+        }
+
+        #expect(snoozeDelays(in: fakeCenter) == [3_600])
+    }
+
+    /// The newest tap wins, even when the older tap's permission check ends last.
+    @Test(.timeLimit(.minutes(1)))
+    func anOlderTapThatFinishesLateDoesNotReplaceTheNewerSnooze() async throws {
+        let fakeCenter = FakeUserNotificationCenterClient()
+        let sut = try await makeManager(notificationCenter: fakeCenter)
+        let task = makeTask()
+        let gate = PermissionGate()
+        var permissionReadCount = 0
+        fakeCenter.authorizationStatusHandler = {
+            permissionReadCount += 1
+            if permissionReadCount == 1 { await gate.hold() }
+        }
+
+        let older = Task {
+            try await sut.scheduleSnoozedNotification(for: info(for: task), delayMinutes: 60)
+        }
+        await gate.waitUntilHeld()
+        try await sut.scheduleSnoozedNotification(for: info(for: task), delayMinutes: 30)
+        gate.release()
+        try await older.value
+
+        #expect(snoozeDelays(in: fakeCenter) == [1_800])
+    }
+
+    @Test
+    func replacingASnoozeWithFourPendingCostsNoOtherTaskItsSnooze() async throws {
+        let fakeCenter = FakeUserNotificationCenterClient()
+        let sut = try await makeManager(notificationCenter: fakeCenter)
+        let tasks = (0..<4).map { _ in makeTask() }
+        for task in tasks {
+            try await sut.scheduleSnoozedNotification(for: info(for: task), delayMinutes: 60)
+        }
+
+        try await sut.scheduleSnoozedNotification(for: info(for: tasks[3]), delayMinutes: 30)
+
+        #expect(Set(snoozedTaskIds(in: fakeCenter)) == Set(tasks.map(\.id.uuidString)))
+        #expect(snoozeDelays(in: fakeCenter).sorted() == [1_800, 3_600, 3_600, 3_600])
+    }
+
     // MARK: - Helpers
+
+    private func snoozeDelays(in fakeCenter: FakeUserNotificationCenterClient) -> [TimeInterval] {
+        fakeCenter.pendingRequests
+            .filter { $0.identifier.hasPrefix("snooze_") }
+            .compactMap { ($0.trigger as? UNTimeIntervalNotificationTrigger)?.timeInterval }
+    }
 
     private func snoozedTaskIds(in fakeCenter: FakeUserNotificationCenterClient) -> [String] {
         fakeCenter.pendingRequests
