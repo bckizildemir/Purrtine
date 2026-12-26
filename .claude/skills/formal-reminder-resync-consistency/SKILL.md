@@ -69,7 +69,8 @@ Three configs, to keep each run short:
   `OffMeansSilent`, `FailedReadKeepsSet`, `WithinIOSCap`.
 - `ReminderResync-day.cfg`: one task whose occurrence comes due (`TimePasses`: the reminder fires,
   later its follow-up) between the other events. Rules: `ConvergesToStore`, `OverdueFollowUpKept`,
-  `OffMeansSilent`, `OneSnoozePerDay`, `SnoozesWithinSlots` (2 snooze slots, up to 2 snoozes).
+  `OffMeansSilent`, `OneSnoozePerDay`, `OneAlertPerMinute`, `SnoozesWithinSlots` (2 snooze slots, up to 2
+  snoozes; a snooze may land within five minutes of the follow-up, and its add may fail).
 - `ReminderResync-snooze.cfg`: the same events plus up to 2 snoozes, 3 events, no failed read.
   A completion may name the day before, of, or after the open one. Rules: `NoSnoozeAfterCompletion`,
   `NoLaterSnoozeLost`, `NoSnoozeForDeletedTask`, `OffMeansSilent`,
@@ -138,6 +139,8 @@ What holds: every rule of both configs (resync: about 2.6 million states; snooze
   and the lower task number is "sooner". The nudge is wanted exactly when the limit cut the set; its
   date and the cut-by-horizon case are not modeled. The overdue follow-up is one per open occurrence and
   only in the `day` config; the delay and a change of it are not modeled.
+- The exact times: "within five minutes" is one bit, and only against the follow-up. A reminder close
+  to a snooze follows the same code path.
 - The order of two taps on one day (the handler model runs one snooze at a time) and a failed add:
   unit tests cover both.
 - Delivered notifications, the badge, and debug test notifications.
