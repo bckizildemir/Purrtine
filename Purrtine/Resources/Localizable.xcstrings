@@ -12255,6 +12255,40 @@
         }
       }
     },
+    "task.assistant.card_changed" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This task changed, so nothing was saved. Check it again."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu görev değişti, o yüzden hiçbir şey kaydedilmedi. Tekrar kontrol et."
+          }
+        }
+      }
+    },
+    "task.assistant.which_cat" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Which cat got it?"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hangi kedi için?"
+          }
+        }
+      }
+    },
     "task.assistant.which_day" : {
       "extractionState" : "manual",
       "localizations" : {

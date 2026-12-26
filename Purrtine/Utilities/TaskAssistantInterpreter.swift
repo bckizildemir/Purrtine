@@ -62,14 +62,103 @@ struct TaskAssistantInterpreter {
             list.replacesNoMatch = true
             result = .taskDisambiguation(list)
         }
-        // With no order in the message, a tap goes to the confirm card.
-        if case .taskDisambiguation(var list) = result {
+        let isDayUnread = isDayUnread(typed: typed, tasks: tasks, referenceDate: referenceDate)
+        let asksWhichCat = isCatUnclear(typed: typed, tasks: tasks)
+        switch result {
+        case .taskDisambiguation(var list):
+            // Only a clear done report goes from a tap to the confirm card.
             let wording = TaskAssistantPlainWording.apply(to: typed, catNames: catNames)
-            let isReport = reportsCare(wording, catNames: catNames)
-            list.confirmsOnTap = detectExplicitCommand(in: analyze(wording), isReport: isReport) == nil
+            let isReport = reportsCare(wording, catNames: catNames) && asks(typed, catNames: catNames) == false
+            list.confirmsOnTap = isReport
+                && detectExplicitCommand(in: analyze(wording), isReport: isReport) == nil
+                && TaskAssistantCareReport(words: tokenize(wording)).isNotDone == false
+                && typed.contains("?") == false
+            list.isDayUnread = isDayUnread
+            list.asksWhichCat = asksWhichCat
             result = .taskDisambiguation(list)
+        case .intentSelection(var selection):
+            selection.isDayUnread = isDayUnread
+            selection.asksWhichCat = asksWhichCat
+            result = .intentSelection(selection)
+        case .confirmation, .clarification, .assistantMessage:
+            break
         }
-        return result
+        return namingToday(result, typed: typed, referenceDate: referenceDate)
+    }
+
+    private func asks(_ typed: String, catNames: [String]) -> Bool {
+        isQuestion(String(TaskAssistantCareReport.withoutNote(typed)), catNames: catNames)
+    }
+
+    private func isDayUnread(typed: String, tasks: [CareTask], referenceDate: Date) -> Bool {
+        let known = tasks.flatMap { $0.assignedCats.map(\.name) + [$0.title] }
+        if TaskAssistantCareReport.leavesDayUnread(typed, known: known) { return true }
+        // "At 9" with no day, said before 9, is not today's 9.
+        let body = String(TaskAssistantCareReport.withoutNote(typed))
+        guard detectCompletionDate(in: analyze(body), referenceDate: referenceDate) == nil,
+              let time = detectCompletionTime(in: body)?.date(on: referenceDate) else {
+            return false
+        }
+        return time > referenceDate
+    }
+
+    private func isCatUnclear(typed: String, tasks: [CareTask]) -> Bool {
+        let catNames = tasks.flatMap(\.assignedCats).map(\.name)
+        let body = String(TaskAssistantCareReport.withoutNote(typed))
+        if TaskAssistantCareReport.namesCatsApart(body, catNames: catNames) { return true }
+        return tasks.contains { $0.assignedCats.count > 1 }
+            && mentionedCatIDs(in: typed, tasks: tasks).isEmpty
+            && TaskAssistantCareReport.speaksOfOneUnnamedCat(body)
+    }
+
+    /// "At 9" or "an hour ago" is today. A card for a task whose open day is another one has to
+    /// name today, or Confirm would record that other day.
+    private func namingToday(_ result: Interpretation, typed: String, referenceDate: Date) -> Interpretation {
+        let body = String(TaskAssistantCareReport.withoutNote(typed))
+        guard detectCompletionTime(in: body) != nil || TaskAssistantCareReport.saysTimeOfDay(body),
+              detectCompletionDate(in: analyze(body), referenceDate: referenceDate) == nil else {
+            return result
+        }
+        let isOpenElsewhen = { (task: CareTask) in
+            TaskActionService.openOccurrence(of: task).map {
+                Calendar.current.isDate($0, inSameDayAs: referenceDate) == false
+            } == true
+        }
+        switch result {
+        case .confirmation(let card):
+            guard case .complete(let task, nil, let time, let notes, let cats) = card.action,
+                  isOpenElsewhen(task) else { return result }
+            let action = TaskAssistantAction.complete(
+                task: task,
+                completedForDate: referenceDate,
+                completedAtTime: time,
+                notes: notes,
+                cats: cats
+            )
+            return .confirmation(
+                TaskAssistantConfirmation(title: card.title, message: confirmationMessage(for: action), action: action)
+            )
+        case .taskDisambiguation(var list):
+            if list.completedForDate == nil, list.choices.contains(where: { isOpenElsewhen($0.task) }) {
+                list.completedForDate = referenceDate
+            }
+            return .taskDisambiguation(list)
+        case .intentSelection(let selection):
+            guard selection.completedForDate == nil, isOpenElsewhen(selection.task) else { return result }
+            return .intentSelection(
+                TaskAssistantIntentSelection(
+                    task: selection.task,
+                    selectedCats: selection.selectedCats,
+                    completedForDate: referenceDate,
+                    completedAtTime: selection.completedAtTime,
+                    notes: selection.notes,
+                    isDayUnread: selection.isDayUnread,
+                    asksWhichCat: selection.asksWhichCat
+                )
+            )
+        case .clarification, .assistantMessage:
+            return result
+        }
     }
 
     /// The open tasks that fit the care, else the named cat, else today's open ones. Nil for a
@@ -134,10 +223,6 @@ struct TaskAssistantInterpreter {
         } == true
         return noteTakesBack
             || TaskAssistantCareReport.timeBack(in: typed).reachesBeforeToday(of: referenceDate)
-            || TaskAssistantCareReport.namesCatsApart(
-                String(TaskAssistantCareReport.withoutNote(typed)),
-                catNames: catNames
-            )
             || isQuestion(TaskAssistantCareReport.withoutOpeners(clause), catNames: catNames)
     }
 
@@ -158,7 +243,7 @@ struct TaskAssistantInterpreter {
         let catNames = tasks.flatMap(\.assignedCats).map(\.name)
         let wording = TaskAssistantPlainWording.apply(to: trimmedText, catNames: catNames)
         let analysis = analyze(wording)
-        let isReport = reportsCare(wording, catNames: catNames)
+        let isReport = reportsCare(wording, catNames: catNames) && asks(trimmedText, catNames: catNames) == false
         // A note after a report ("Note: remind me …") is not an order.
         let explicitCommand = detectExplicitCommand(
             in: isReport ? analyze(TaskAssistantCareReport.parts(of: wording).joined(separator: " ")) : analysis,
@@ -178,7 +263,9 @@ struct TaskAssistantInterpreter {
                     ? .assistantMessage(String(localized: .taskAssistantWhichDay))
                     : .assistantMessage(String(localized: .taskAssistantNoMatch))
             }
-            guard isUnsure(clause: clause, typed: trimmedText, catNames: catNames, referenceDate: referenceDate) == false else {
+            guard isUnsure(clause: clause, typed: trimmedText, catNames: catNames, referenceDate: referenceDate) == false,
+                  isDayUnread(typed: trimmedText, tasks: tasks, referenceDate: referenceDate) == false,
+                  isCatUnclear(typed: trimmedText, tasks: tasks) == false else {
                 return .assistantMessage(String(localized: .taskAssistantNoMatch))
             }
             source = clause
@@ -624,6 +711,11 @@ struct TaskAssistantInterpreter {
               TaskAssistantCareReport(words: tokenize(text)).isNotDone == false,
               let clause = TaskAssistantCareReport.soleClause(of: typed, catNames: catNames),
               isUnsure(clause: clause, typed: typed, catNames: catNames, referenceDate: referenceDate) == false,
+              asks(typed, catNames: catNames) == false,
+              isDayUnread(typed: typed, tasks: tasks, referenceDate: referenceDate) == false,
+              isCatUnclear(typed: typed, tasks: tasks) == false,
+              TaskAssistantCareReport.saysTimeOfDay(typed) == false
+                || TaskActionService.openOccurrence(of: task).map(Calendar.current.isDateInToday) != false,
               mentionedCatIDs(in: clause, tasks: tasks).isSubset(of: task.assignedCats.map(\.id)) else {
             return false
         }
@@ -657,6 +749,7 @@ struct TaskAssistantInterpreter {
         let openings: Set<String> = ["was", "were", "is", "are", "did", "does", "has", "have", "when", "who", "what"]
         // The sentence's own first word: without the leading name, "Luna was fed" would open with "was".
         if let first = opening, openings.contains(first) { return true }
+        if TaskAssistantCareReport.asksByWordOrder(words, catNames: names) { return true }
         // Normalized spellings: "kaçta" reads as "kacta", "mıyım" as "miyim".
         let questionWords: Set<String> = [
             "kim", "kacta", "mi", "mu", "miydi", "muydu", "midir", "mudur",

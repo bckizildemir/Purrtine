@@ -42,6 +42,56 @@ extension TaskAssistantCareReport {
         return .seconds(amount * (isHours ? 3600 : 60))
     }
 
+    /// Whether a number, a date or a longer time offset is left that the app does not read. Clock
+    /// times, "N hours ago" and amounts are read. `known` are cat names and task titles.
+    static func leavesDayUnread(_ text: String, known: [String]) -> Bool {
+        var rest = known.map(plain).filter { $0.isEmpty == false }.reduce(plain(text)) {
+            $0.replacing($1, with: " ")
+        }
+        if rest.contains(dateWords) { return true }
+        for read in readNumbers {
+            rest = rest.replacingOccurrences(of: read, with: " ", options: .regularExpression)
+        }
+        return rest.contains(where: \.isNumber)
+    }
+
+    /// "At 9", "2 hours ago", "this morning": a time that belongs to today when no day is named.
+    static func saysTimeOfDay(_ text: String) -> Bool {
+        let text = plain(String(withoutNote(text)))
+            .replacing(#/\b(?:good morning|good night|iyi geceler|gunaydin)\b/#, with: " ")
+        return timeBack(in: text) != .unsaid
+            || text.contains(#/\b(?:morning|evening|afternoon|night|noon|just now|sabah|aksam|gece|oglen|az once|demin)\b/#)
+    }
+
+    /// "Her", "him", "the little one": one cat that is not named.
+    static func speaksOfOneUnnamedCat(_ text: String) -> Bool {
+        plain(text).contains(#/\b(?:her|him|ona|onu|little one|one of (?:the |my )?(?:cats|them)|kedilerden biri(?:ni|ne)?)\b/#)
+    }
+
+    /// "Has Luna had it" after other words ("this morning has Luna …"): a spoken question.
+    static func asksByWordOrder(_ words: [String], catNames: Set<String>) -> Bool {
+        let subjects = catNames.union(["the", "you", "anyone", "anybody", "someone", "somebody"])
+        let tellers = catNames.union(["i", "we", "you", "he", "she", "it", "they", "cat", "cats", "who"])
+        return words.indices.dropFirst().dropLast().contains { index in
+            auxiliaries.contains(words[index]) && subjects.contains(words[index + 1])
+                && tellers.contains(words[index - 1]) == false
+        }
+    }
+
+    private static let auxiliaries: Set<String> = ["was", "were", "is", "are", "did", "does", "has", "have"]
+    private static var dateWords: Regex<Substring> {
+        #/\b(?:january|february|march|april|june|july|august|september|october|november|december|ocak|subat|mart|nisan|mayis|haziran|temmuz|agustos|eylul|ekim|kasim|aralik|monday|tuesday|wednesday|thursday|friday|saturday|sunday|pazartesi|sali|carsamba|persembe|cuma|cumartesi|pazar|tomorrow|yarin|gecen|evvelsi|onceki|last (?:night|week|month)|day before|(?:days?|weeks?|months?) ago|(?:gun|hafta|ay) once)\b/#
+    }
+    /// The numbers the app understands, in the order they are taken out.
+    private static let readNumbers = [
+        #"\b[0-9]+(?:[.,][0-9]+)?\s*(?:hours?|hrs?|h|minutes?|mins?|saat|dakika|dk)\s+(?:ago|once)\b"#,
+        #"\b(?:at|saat|sabah|aksam)\s+(?:[01]?[0-9]|2[0-3])(?:[:.][0-5][0-9])?(?![0-9]|[./][0-9])"#,
+        #"(?<![0-9:./])(?:[01]?[0-9]|2[0-3]):[0-5][0-9](?![0-9])"#,
+        #"(?<![0-9:./])(?:1[0-2]|[1-9])\s*(?:am|pm)\b"#,
+        #"(?<![0-9:./])(?:[01]?[0-9]|2[0-3])['’]?(?:de|da|te|ta)\b"#,
+        #"(?<![0-9])[0-9]+(?:[.,/][0-9]+)?\s*(?:cups?|scoops?|spoons?|spoonfuls?|pouch(?:es)?|grams?|gr|g|ml|mg|tablets?|drops?|pills?|damla|olcek|kasik|kase|paket|poset|tane|adet)\b"#
+    ]
+
     /// The sentence that starts at "note:", "because" and the like, without that mark.
     static func note(of text: String) -> String? {
         noteRange(in: text).map { range in

@@ -204,12 +204,28 @@ final class TaskAssistantViewModel {
         guard let disambiguation = pendingTaskDisambiguation else { return }
         pendingTaskDisambiguation = nil
 
+        // The list may be old: the task may have been done or given other cats meanwhile.
+        let isDone = choice.task.isCompletedToday(referenceDate: disambiguation.completedForDate ?? Date())
+        let isReassigned = choice.selectedCats.contains { cat in
+            choice.task.assignedCats.contains { $0.id == cat.id } == false
+        }
+        if isDone || isReassigned {
+            let text = isDone
+                ? String(localized: .taskAssistantAlreadyDoneToday)
+                : String(localized: .taskAssistantCardChanged)
+            messages.append(TaskAssistantMessage(role: .assistant, text: text))
+            scrollToBottomToken += 1
+            return
+        }
+
         let selection = TaskAssistantIntentSelection(
             task: choice.task,
             selectedCats: choice.selectedCats,
             completedForDate: disambiguation.completedForDate,
             completedAtTime: disambiguation.completedAtTime,
-            notes: disambiguation.notes
+            notes: disambiguation.notes,
+            isDayUnread: disambiguation.isDayUnread,
+            asksWhichCat: disambiguation.asksWhichCat
         )
         pendingIntentSelection = selection
         if disambiguation.confirmsOnTap, selection.availableIntents.contains(.complete) {
@@ -232,6 +248,11 @@ final class TaskAssistantViewModel {
         // status can change out from under a stale card (see `revalidatePendingActions`).
         guard let selection = pendingIntentSelection, selection.availableIntents.contains(intent) else { return }
         pendingIntentSelection = nil
+
+        if intent == .complete, selection.asksWhichCat, selection.task.assignedCats.count > 1 {
+            askWhichCat(selection)
+            return
+        }
 
         let action: TaskAssistantAction
         let commandKind: TaskAssistantCommandKind
@@ -265,6 +286,52 @@ final class TaskAssistantViewModel {
         )
         messages.append(TaskAssistantMessage(role: .assistant, text: message))
         scrollToBottomToken += 1
+    }
+
+    /// One button per cat of the task; each leads to that cat's own confirm card.
+    private func askWhichCat(_ selection: TaskAssistantIntentSelection) {
+        let message = String(localized: .taskAssistantWhichCat)
+        pendingClarification = TaskAssistantClarification(
+            message: message,
+            suggestions: selection.task.assignedCats.map { cat in
+                TaskAssistantSuggestion(
+                    title: selection.task.title,
+                    subtitle: cat.name,
+                    action: .complete(
+                        task: selection.task,
+                        completedForDate: selection.completedForDate,
+                        completedAtTime: selection.completedAtTime,
+                        notes: selection.notes,
+                        cats: [cat]
+                    )
+                )
+            }
+        )
+        messages.append(TaskAssistantMessage(role: .assistant, text: message))
+        scrollToBottomToken += 1
+    }
+
+    /// The task or its cats changed since the card was shown: nothing is written, and a new card
+    /// names what Confirm would write now.
+    private func showsAgainForAChangedTask(_ card: TaskAssistantConfirmation) -> Bool {
+        guard case .complete(let task, let day, let time, let notes, let cats) = card.action,
+              task.title != card.taskTitle || Set(task.assignedCats.map(\.id)) != card.taskCatIDs else {
+            return false
+        }
+        messages.append(TaskAssistantMessage(role: .assistant, text: String(localized: .taskAssistantCardChanged)))
+        let kept = cats.filter { cat in task.assignedCats.contains { $0.id == cat.id } }
+        let action = TaskAssistantAction.complete(
+            task: task,
+            completedForDate: day,
+            completedAtTime: time,
+            notes: notes,
+            cats: kept
+        )
+        let message = confirmationMessage(for: action)
+        pendingConfirmation = TaskAssistantConfirmation(title: card.title, message: message, action: action)
+        messages.append(TaskAssistantMessage(role: .assistant, text: message))
+        scrollToBottomToken += 1
+        return true
     }
 
     func endChat() {
@@ -537,7 +604,9 @@ final class TaskAssistantViewModel {
                     completedAtTime: pendingTaskDisambiguation.completedAtTime,
                     notes: pendingTaskDisambiguation.notes,
                     confirmsOnTap: pendingTaskDisambiguation.confirmsOnTap,
-                    replacesNoMatch: pendingTaskDisambiguation.replacesNoMatch
+                    replacesNoMatch: pendingTaskDisambiguation.replacesNoMatch,
+                    isDayUnread: pendingTaskDisambiguation.isDayUnread,
+                    asksWhichCat: pendingTaskDisambiguation.asksWhichCat
                 )
             }
         }
@@ -558,6 +627,7 @@ final class TaskAssistantViewModel {
 
         self.pendingConfirmation = nil
         pendingClarification = nil
+        if showsAgainForAChangedTask(pendingConfirmation) { return .none }
         if showsAgainOnANewDay(pendingConfirmation, in: context) { return .none }
         isProcessing = true
         defer { isProcessing = false }

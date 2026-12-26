@@ -21,6 +21,23 @@ struct TaskAssistantChoiceListTests {
         #expect(fixture.card("fed the little one") == nil)
     }
 
+    /// Review finding 54: a message that is no clear done report never taps through to "mark done".
+    @Test(arguments: [
+        "dün mama vermedim", "yarın mama vereceğim", "mamayı verecektim ama uyuyordu",
+        "Luna'ya mama vermeyi unuttum", "annem mama vermiş mi bilmiyorum", "Luna is sick", "I fed Luna not Milo"
+    ])
+    func aMessageThatIsNoDoneReportAsksWhatToDo(text: String) throws {
+        let fixture = try Fixture()
+        #expect(fixture.card(text) == nil)
+        guard let list = fixture.list(text) else { return }
+        #expect(list.confirmsOnTap == false)
+        let sut = try fixture.viewModel()
+        sut.pendingTaskDisambiguation = list
+        sut.chooseTaskChoice(try #require(list.choices.first))
+        #expect(sut.pendingConfirmation == nil)
+        #expect(sut.pendingIntentSelection != nil)
+    }
+
     @Test(arguments: ["what is the weather like", "bana bir şiir yaz"])
     func aMessageWithoutCareStaysUnmatched(text: String) throws {
         let fixture = try Fixture()
