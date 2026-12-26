@@ -106,7 +106,7 @@ struct TaskAssistantChatView: View {
         if reduceMotion {
             isComposerVisible = true
         } else {
-            withAnimation(.easeOut(duration: 0.25)) {
+            withAnimation(Motion.quick) {
                 isComposerVisible = true
             }
         }
@@ -114,6 +114,28 @@ struct TaskAssistantChatView: View {
 }
 
 private extension TaskAssistantChatView {
+    var listAnimation: Animation {
+        Motion.resolve(Motion.standard, reduceMotion: reduceMotion)
+    }
+
+    var cardTransition: AnyTransition {
+        reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .bottom))
+    }
+
+    var jumpButtonTransition: AnyTransition {
+        reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.8, anchor: .bottomTrailing))
+    }
+
+    /// A bubble grows a little from its sender's side.
+    func bubbleTransition(for role: TaskAssistantMessage.Role) -> AnyTransition {
+        guard reduceMotion == false else { return .opacity }
+        let anchor: UnitPoint = role == .user ? .bottomTrailing : .bottomLeading
+        return .asymmetric(
+            insertion: .opacity.combined(with: .scale(scale: 0.96, anchor: anchor)),
+            removal: .opacity
+        )
+    }
+
     var messageList: some View {
         ScrollView {
             // A plain VStack (not lazy): the assistant only ever holds a handful of chat
@@ -131,10 +153,7 @@ private extension TaskAssistantChatView {
                 ForEach(viewModel.messages) { message in
                     TaskAssistantMessageBubbleView(message: message)
                         .id(message.id)
-                        .transition(.asymmetric(
-                            insertion: .move(edge: .bottom).combined(with: .opacity),
-                            removal: .opacity
-                        ))
+                        .transition(bubbleTransition(for: message.role))
                 }
 
                 if viewModel.isProcessing {
@@ -144,27 +163,27 @@ private extension TaskAssistantChatView {
 
                 if let clarification = viewModel.pendingClarification {
                     clarificationCard(clarification)
-                        .transition(.opacity.combined(with: .move(edge: .bottom)))
+                        .transition(cardTransition)
                 }
 
                 if let disambiguation = viewModel.pendingTaskDisambiguation {
                     taskDisambiguationCard(disambiguation)
-                        .transition(.opacity.combined(with: .move(edge: .bottom)))
+                        .transition(cardTransition)
                 }
 
                 if let intentSelection = viewModel.pendingIntentSelection {
                     intentSelectionCard(intentSelection)
-                        .transition(.opacity.combined(with: .move(edge: .bottom)))
+                        .transition(cardTransition)
                 }
 
                 if let confirmation = viewModel.pendingConfirmation {
                     confirmationCard(confirmation)
-                        .transition(.opacity.combined(with: .move(edge: .bottom)))
+                        .transition(cardTransition)
                 }
 
                 if let session = viewModel.taskCreationSession {
                     taskCreationCard(session)
-                        .transition(.opacity.combined(with: .move(edge: .bottom)))
+                        .transition(cardTransition)
                 }
             }
             .padding()
@@ -181,14 +200,14 @@ private extension TaskAssistantChatView {
         .defaultScrollAnchor(.bottom, for: .sizeChanges)
         .scrollDismissesKeyboard(.interactively)
         .dismissKeyboardOnTap()
-        .animation(.default, value: viewModel.messages.count)
-        .animation(.default, value: viewModel.isProcessing)
-        .animation(.default, value: viewModel.pendingClarification == nil)
-        .animation(.default, value: viewModel.pendingTaskDisambiguation == nil)
-        .animation(.default, value: viewModel.pendingIntentSelection == nil)
-        .animation(.default, value: viewModel.pendingConfirmation == nil)
-        .animation(.default, value: viewModel.taskCreationSession == nil)
-        .animation(.default, value: viewModel.draftText.isEmpty)
+        .animation(listAnimation, value: viewModel.messages.count)
+        .animation(listAnimation, value: viewModel.isProcessing)
+        .animation(listAnimation, value: viewModel.pendingClarification == nil)
+        .animation(listAnimation, value: viewModel.pendingTaskDisambiguation == nil)
+        .animation(listAnimation, value: viewModel.pendingIntentSelection == nil)
+        .animation(listAnimation, value: viewModel.pendingConfirmation == nil)
+        .animation(listAnimation, value: viewModel.taskCreationSession == nil)
+        .animation(listAnimation, value: viewModel.draftText.isEmpty)
         .onScrollGeometryChange(for: ScrollMetrics.self) { geometry in
             ScrollMetrics(contentHeight: geometry.contentSize.height, visibleMaxY: geometry.visibleRect.maxY)
         } action: { oldValue, newValue in
@@ -253,7 +272,7 @@ private extension TaskAssistantChatView {
                 .padding(12)
                 .accessibilityLabel(String(localized: .taskAssistantJumpToLatest))
                 .accessibilityIdentifier("taskAssistant.jumpToLatestButton")
-                .transition(.opacity.combined(with: .scale))
+                .transition(jumpButtonTransition)
             }
         }
     }
@@ -281,7 +300,7 @@ private extension TaskAssistantChatView {
         if reduceMotion {
             scrollPosition.scrollTo(edge: .bottom)
         } else {
-            withAnimation(.easeOut(duration: 0.25)) {
+            withAnimation(Motion.quick) {
                 scrollPosition.scrollTo(edge: .bottom)
             }
         }
@@ -383,7 +402,7 @@ private extension TaskAssistantChatView {
                 Image(systemName: "waveform")
                     .font(.system(size: 20))
                     .foregroundStyle(.red)
-                    .symbolEffect(.variableColor.iterative.reversing)
+                    .symbolEffect(.variableColor.iterative.reversing, isActive: reduceMotion == false)
                     .frame(width: 28, height: 28)
             }
             .accessibilityLabel(String(localized: .taskAssistantStopButton))

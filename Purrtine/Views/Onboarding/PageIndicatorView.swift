@@ -16,7 +16,7 @@ struct PageIndicatorView: View {
             }
         }
         .frame(maxWidth: .infinity)
-        .animation(reduceMotion ? nil : .easeInOut(duration: 0.3), value: currentStep)
+        .animation(reduceMotion ? nil : Motion.standard, value: currentStep)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(currentStep.title))
         .accessibilityValue(

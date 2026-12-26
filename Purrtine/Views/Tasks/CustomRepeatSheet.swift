@@ -5,6 +5,7 @@ struct CustomRepeatSheet: View {
     let onSave: (RepeatConfiguration) -> Void
     
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isIntervalPickerVisible = false
     @State private var initialConfiguration: RepeatConfiguration?
 
@@ -88,7 +89,7 @@ struct CustomRepeatSheet: View {
                 .padding(.leading, 16)
             
             Button {
-                withAnimation(.easeInOut(duration: 0.2)) {
+                withAnimation(Motion.resolve(Motion.standard, reduceMotion: reduceMotion)) {
                     isIntervalPickerVisible.toggle()
                 }
             } label: {
@@ -111,7 +112,7 @@ struct CustomRepeatSheet: View {
                 .pickerStyle(.wheel)
                 .fixedSize()
                 .frame(maxWidth: .infinity)
-                .transition(.opacity.combined(with: .move(edge: .bottom)))
+                .transition(reduceMotion ? .opacity : .opacity.combined(with: .scale(scale: 0.97, anchor: .top)))
             }
         }
         .background(Color(UIColor.secondarySystemBackground))
