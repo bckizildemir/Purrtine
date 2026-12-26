@@ -69,8 +69,7 @@ A count below that carries its own date was measured on that date; the others we
 - The project reports `SWIFT_VERSION = 6.0` (verified 2026-09-24, all configurations and targets),
   which selects the **language mode** only. The host toolchain is Swift 6.4 (Xcode 27.0), so
   `@concurrent` and `nonisolated(nonsending)` **do compile here**. Availability, not language mode,
-  is what iOS 18.4 constrains. See "Version reconciliation" below and
-  `docs/swift6-concurrency-assessment.md`.
+  is what iOS 18.4 constrains. See "Version reconciliation" below.
 - The project depends on the `firebase-ios-sdk` Swift package (four products, two importing files).
   Never enable `SWIFT_STRICT_CONCURRENCY = complete` project-wide: it crashed the compiler on the
   `FirebaseAuth` target when tried, and no config in `project.pbxproj` sets it now (verified
@@ -102,7 +101,7 @@ notes reconcile its rules with what is here: "the standard to write new code aga
 codebase does now". Read them before you apply the guide.
 
 - **iOS/Swift version.** The project reports `IPHONEOS_DEPLOYMENT_TARGET = 18.4` and `SWIFT_VERSION = 6.0` (verified 2026-09-24, all configurations and targets), not the guide's iOS 26.0 / Swift 6.2. Treat the guide's version numbers as the aspirational target for new code, and flag — don't silently skip — any API the current deployment target can't actually support.
-- **Three settings, three different limits. Do not conflate them.** The measured source is `docs/swift6-concurrency-assessment.md`:
+- **Three settings, three different limits. Do not conflate them.** The measured source is `Config/StrictConcurrency.xcconfig`:
   - `SWIFT_VERSION = 6.0` sets the **language mode**. It governs semantics and strictness. It does **not** limit which syntax the Swift 6.4 compiler accepts.
   - The **toolchain** is Swift 6.4 (Xcode 27.0). `@concurrent` and `nonisolated(nonsending)` **do compile today**, at `SWIFT_VERSION = 6.0`, on iOS 18.4. Any document that calls them unavailable here is wrong.
   - `IPHONEOS_DEPLOYMENT_TARGET = 18.4` sets **API availability**. This is the real constraint. It does rule out `Task.immediate`, `InlineArray` and `withTaskPriorityEscalationHandler`, which carry an iOS 26 floor.
