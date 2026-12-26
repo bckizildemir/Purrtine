@@ -38,6 +38,8 @@ enum CompletionRefusalNoticeReason: Equatable, Sendable {
     case alreadyDone
     case notDue
     case noCaregiver
+    /// The data store did not open.
+    case notSaved
 }
 
 /// Tells the caregiver that a reminder's Complete was refused and nothing was recorded (#141).

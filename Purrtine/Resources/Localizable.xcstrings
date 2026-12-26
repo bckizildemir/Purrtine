@@ -6900,6 +6900,23 @@
         }
       }
     },
+    "notification.completion_not_saved.body" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not saved. Try again."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kaydedilmedi, tekrar dene"
+          }
+        }
+      }
+    },
     "notification.completion_refused.body" : {
       "extractionState" : "manual",
       "localizations" : {
