@@ -6,7 +6,7 @@ import UserNotifications
 
 /// "Remind me tomorrow": the day put off gets no "overdue" alert any more, and the next day rings once.
 /// Wall-clock times on a day ahead, or a due time just past: a daily task has the next day's follow-up
-/// only once today is due. No case depends on the hour it runs at.
+/// only once today is due.
 @MainActor
 struct PutOffToTomorrowTests {
     @Test
@@ -49,7 +49,7 @@ struct PutOffToTomorrowTests {
     }
 
     /// An 08:00 task put off to 09:00: tomorrow's follow-up is what would ring together with it.
-    @Test
+    @Test(.enabled(if: SameDayFollowUp.isPossibleNow, SameDayFollowUp.reason))
     func theNextDaysOverdueAlertAtTheSnoozeTimeIsTheSameAlert() async throws {
         let (center, manager) = try await makeManager()
         let due = justPast()

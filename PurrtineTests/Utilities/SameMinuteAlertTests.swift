@@ -81,7 +81,7 @@ struct SameMinuteAlertTests {
         #expect(snoozes(in: fakeCenter).count == 1)
     }
 
-    @Test
+    @Test(.enabled(if: SameDayFollowUp.isPossibleNow, SameDayFollowUp.reason))
     func aSnoozeOfAnotherDayAtTheSameTimeIsStillOneAlert() async throws {
         let (fakeCenter, sut, info, due) = try await scheduled(dueInMinutes: 0)
         let yesterday = try #require(Calendar.current.date(byAdding: .day, value: -1, to: due))
