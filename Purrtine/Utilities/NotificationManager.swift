@@ -549,8 +549,8 @@ final class NotificationManager:
         )
     }
 
-    /// Every reminder `info` could schedule: one per upcoming occurrence, plus one overdue follow-up
-    /// for the next occurrence. An identifier names its occurrence by due date rather than by
+    /// Every reminder `info` could schedule: one per upcoming occurrence, plus an overdue follow-up
+    /// for each occurrence already due whose follow-up is still ahead and for the next one. An identifier names its occurrence by due date rather than by
     /// position, so it stays the same while earlier occurrences pass.
     private func reminderCandidates(
         for info: NotificationScheduleInfo,
@@ -569,22 +569,22 @@ final class NotificationManager:
                 )
             }
 
-        if let delay = settings.overdueReminderDelayMinutes, delay > 0 {
-            let (_, didDelayOverflow) = delay.multipliedReportingOverflow(by: 60)
-            if didDelayOverflow == false,
-               let dueDate = calculateReminderOccurrences(for: info, offsetMinutes: 0, now: now)
-                   .occurrences.first?.dueDate,
-               let overdueDate = Calendar.current.date(byAdding: .minute, value: delay, to: dueDate),
-               overdueDate > dueDate {
+        if let delay = settings.overdueReminderDelayMinutes, delay > 0,
+           delay.multipliedReportingOverflow(by: 60).overflow == false {
+            // Looking back by the delay keeps the follow-up of a day that is already due while its
+            // follow-up is still ahead: opening the app must not cancel it. The list ends with the
+            // next day not yet due, so that one has its follow-up too without another resync.
+            for occurrence in calculateReminderOccurrences(for: info, offsetMinutes: -delay, now: now).occurrences {
                 candidates.append(
                     CareTaskReminderCandidate(
-                        identifier: "\(identifierPrefix)_overdue_\(Int(dueDate.timeIntervalSince1970))",
-                        fireDate: overdueDate,
+                        identifier: "\(identifierPrefix)_overdue_\(Int(occurrence.dueDate.timeIntervalSince1970))",
+                        fireDate: occurrence.fireDate,
                         info: info,
                         isOverdue: true,
-                        occurrenceDate: dueDate
+                        occurrenceDate: occurrence.dueDate
                     )
                 )
+                if occurrence.dueDate > now { break }
             }
         }
         return (candidates, series.cutEnd)

@@ -58,12 +58,15 @@ the copy the `/statechart` skill installs with mise. It runs every rule of both 
 per rule, in about two minutes on this Mac, and prints `holds` / `breaks (known finding)` / `BREAKS (NEW)` /
 `HOLDS (was a known finding)`. Exit 0 means the result is the known one.
 
-Two configs, to keep each run short:
+Three configs, to keep each run short:
 
 - `ReminderResync-resync.cfg`: no snoozes; complete, delete (commit lands or fails and stays
   staged), edit, cat delete, settings toggle, permission change, app activation, cold launch with the
   permission not yet read, one failed store read; 4 events. Rules: `ConvergesToStore`,
   `OffMeansSilent`, `FailedReadKeepsSet`, `WithinIOSCap`.
+- `ReminderResync-day.cfg`: one task whose occurrence comes due (`TimePasses`: the reminder fires,
+  later its follow-up) between the other events. Rules: `ConvergesToStore`, `OverdueFollowUpKept`,
+  `OffMeansSilent`.
 - `ReminderResync-snooze.cfg`: the same events plus up to 2 snoozes, 3 events, no failed read.
   A completion may name the day before, of, or after the open one. Rules: `NoSnoozeAfterCompletion`,
   `NoLaterSnoozeLost`, `NoSnoozeForDeletedTask`, `OffMeansSilent`,
@@ -125,12 +128,13 @@ What holds: every rule of both configs (resync: about 2.6 million states; snooze
 
 - A snooze stored with no day (made before #141), and a completion that finishes the task (a one-off, or a
   series that ends), which cancels every snooze. Unit tests cover the first.
-- Time. Reminders do not fire in the model, so the short window between a commit and the end of its
+- Time. Reminders fire only in the `day` config, and only while nothing is in flight, so the short window between a commit and the end of its
   resync (a reminder for a just-completed occurrence can still fire) is not checked; the rules look
   at states where nothing is in flight.
 - Fire dates, recurrence and the 12-month horizon: each open task offers one reminder candidate,
   and the lower task number is "sooner". The nudge is wanted exactly when the limit cut the set; its
-  date and the cut-by-horizon case are not modeled. Overdue follow-ups are not modeled.
+  date and the cut-by-horizon case are not modeled. The overdue follow-up is one per open occurrence and
+  only in the `day` config; the delay and a change of it are not modeled.
 - Delivered notifications, the badge, and debug test notifications.
 - `CareTaskWriter.save` of a new task, onboarding, `DebugDataService`; a failed commit of complete or
   save (their undo leaves nothing staged); a failed cat-delete commit (same shape as a task delete).

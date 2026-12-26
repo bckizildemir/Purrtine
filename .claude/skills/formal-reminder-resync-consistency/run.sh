@@ -62,7 +62,7 @@ cp "$here/ReminderResync.tla" "$work/"
 result=0
 # One TLC run per rule: with several invariants TLC names only the first one a state breaks, so a
 # rule could hide behind another. A breaking rule stops at its first counterexample, which is fast.
-for cfg in resync snooze; do
+for cfg in resync snooze day; do
   cfgfile="$here/ReminderResync-$cfg.cfg"
   rules=($(sed -n '/^INVARIANTS/,/^$/p' "$cfgfile" | sed 's/^INVARIANTS//; s/\\\*.*//'))
   print -r -- "== $cfg"
