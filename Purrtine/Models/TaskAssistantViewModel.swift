@@ -99,7 +99,7 @@ final class TaskAssistantViewModel {
         defer { isProcessing = false }
 
         if let cloudResult = try? await cloudInterpreter.interpret(text: text, tasks: tasks, referenceDate: Date()),
-           interpreter.isQuestion(text) == false || offersCompletion(cloudResult) == false {
+           interpreter.isQuestion(text, catNames: tasks.flatMap(\.assignedCats).map(\.name)) == false || offersCompletion(cloudResult) == false {
             return (cloudResult, true)
         }
 
@@ -536,6 +536,7 @@ final class TaskAssistantViewModel {
 
         self.pendingConfirmation = nil
         pendingClarification = nil
+        if showsAgainOnANewDay(pendingConfirmation, in: context) { return .none }
         isProcessing = true
         defer { isProcessing = false }
 
@@ -618,6 +619,27 @@ final class TaskAssistantViewModel {
             )
             return .openTask(task.id)
         }
+    }
+
+    /// A completion card with no named day, confirmed on a later day than it was made: its "today"
+    /// is over. Nothing is recorded; the card comes back and names the day (the formatting does that
+    /// for any open day but today). Returns whether it did. A card whose open day has moved (completed
+    /// elsewhere) is not shown again: the normal confirm refuses it.
+    private func showsAgainOnANewDay(_ card: TaskAssistantConfirmation, in context: ModelContext) -> Bool {
+        guard case .complete(let task, completedForDate: nil, _, _, _) = card.action,
+              Calendar.current.isDateInToday(card.madeAt) == false else {
+            return false
+        }
+        // A failed read leaves the held values, and the confirm itself reads the store again.
+        try? TaskActionService.refreshFromStore(task, in: context)
+        guard TaskActionService.openOccurrence(of: task) == card.openOccurrence else { return false }
+        if declinesRefusedCompletion(card.action) == false {
+            let message = confirmationMessage(for: card.action)
+            pendingConfirmation = TaskAssistantConfirmation(title: card.title, message: message, action: card.action)
+            messages.append(TaskAssistantMessage(role: .assistant, text: message))
+        }
+        scrollToBottomToken += 1
+        return true
     }
 
     func completeDetailedTask(

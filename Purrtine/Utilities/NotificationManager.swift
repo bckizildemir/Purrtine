@@ -162,6 +162,12 @@ final class NotificationManager:
     /// How far past its first occurrence a recurring series may materialize reminders.
     /// See `calculateReminderOccurrences(for:offsetMinutes:now:)`.
     private static let schedulingHorizonMonths = 12
+    /// A snooze and a scheduled alert of one task and day this close together are one alert. Five
+    /// minutes, because "1 hour" tapped a few minutes after the reminder would otherwise ring again
+    /// right after the 60-minute follow-up.
+    private static let sameAlertWindow: TimeInterval = 5 * 60
+    /// `userInfo` key of a snooze's fire time: a time-interval trigger cannot say it later.
+    private static let snoozeFireDateKey = "snoozeFireDate"
 
     private let notificationCenter: any UserNotificationCenterClient
     private let settingsStore: NotificationSettingsStore
@@ -366,12 +372,16 @@ final class NotificationManager:
         }
 
         try? await inSnoozeQueue { [notificationCenter] in
-            let snoozeIds = await notificationCenter.pendingNotificationRequests()
+            let snoozes = await notificationCenter.pendingNotificationRequests()
                 .filter { Self.isSnooze($0) && $0.content.userInfo["taskId"] as? String == taskId.uuidString }
                 .filter { cancellation.covers(Self.occurrenceDay(of: $0)) }
-                .map(\.identifier)
-            guard snoozeIds.isEmpty == false else { return }
-            notificationCenter.removePendingNotificationRequests(withIdentifiers: snoozeIds)
+            guard snoozes.isEmpty == false else { return }
+            notificationCenter.removePendingNotificationRequests(withIdentifiers: snoozes.map(\.identifier))
+            // A removed snooze may have kept a scheduled alert out, and not every caller resyncs
+            // (a delete whose save failed).
+            if snoozes.contains(where: { Self.snoozeFireDate(of: $0) != nil }) {
+                self.requestFullReminderResync()
+            }
         }
     }
 
@@ -391,6 +401,10 @@ final class NotificationManager:
                 occurrence: NotificationManager.occurrenceDay(of: request)
             )
         }
+    }
+
+    private static func snoozeFireDate(of request: UNNotificationRequest) -> Date? {
+        (request.content.userInfo[snoozeFireDateKey] as? Double).map(Date.init(timeIntervalSince1970:))
     }
 
     private static func occurrenceDay(of request: UNNotificationRequest) -> Date? {
@@ -447,7 +461,8 @@ final class NotificationManager:
         // the store. Every delete path ends in a full resync, so this is what removes the snooze of
         // a deleted task, including a delete that lands later (#142).
         let liveTaskIds = Set(infos.map { $0.taskId.uuidString })
-        let pendingCareTaskRequests = await notificationCenter.pendingNotificationRequests()
+        let pendingRequests = await notificationCenter.pendingNotificationRequests()
+        let pendingCareTaskRequests = pendingRequests
             .filter {
                 Self.isCareTaskReminder($0) || Self.isNudge($0)
                     || (Self.isSnooze($0)
@@ -458,7 +473,7 @@ final class NotificationManager:
 
         let now = Date()
         let pass = remindersOn
-            ? selectedReminderCandidates(for: infos, now: now)
+            ? selectedReminderCandidates(for: infos, now: now, snoozes: pendingRequests.filter(Self.isSnooze))
             : ReminderSelectionPass(selected: [], candidateCount: 0, cutSeriesEnds: [])
         var wantedRequests = pass.selected.map(reminderRequest(for:))
         // The nudge shares the diff: an unchanged one is kept, a moved one replaced in place under
@@ -509,8 +524,11 @@ final class NotificationManager:
     /// The requests a resync wants pending: the soonest reminders across every eligible schedule.
     private func selectedReminderCandidates(
         for infos: [NotificationScheduleInfo],
-        now: Date
+        now: Date,
+        snoozes: [UNNotificationRequest]
     ) -> ReminderSelectionPass {
+        let snoozeFireDates = Dictionary(grouping: snoozes, by: { SnoozeDay($0) })
+            .mapValues { $0.compactMap(Self.snoozeFireDate(of:)) }
         var candidates: [CareTaskReminderCandidate] = []
         var cutSeriesEnds: [Date] = []
         let eligibleInfos = infos.filter {
@@ -522,7 +540,12 @@ final class NotificationManager:
         }
         for info in eligibleInfos {
             let series = reminderCandidates(for: info, now: now)
-            candidates += series.candidates
+            // A snooze pending for the same day at the same time already is that alert.
+            candidates += series.candidates.filter { candidate in
+                let day = SnoozeDay(taskId: info.taskId.uuidString, occurrence: candidate.occurrenceDate)
+                return snoozeFireDates[day, default: []]
+                    .contains { abs($0.timeIntervalSince(candidate.fireDate)) <= Self.sameAlertWindow } == false
+            }
             if let cutEnd = series.cutEnd {
                 cutSeriesEnds.append(cutEnd)
             }
@@ -848,17 +871,9 @@ final class NotificationManager:
         guard isCurrent() else { return }
         guard areRemindersOn else { throw NotificationSchedulingError.remindersOff }
 
-        let content = createNotificationContent(
-            for: info,
-            firingAt: Date().addingTimeInterval(delayInterval),
-            occurrenceDate: info.occurrenceDate
-        )
-        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: delayInterval, repeats: false)
-        let request = UNNotificationRequest(
-            identifier: "snooze_\(info.taskId.uuidString)_\(Int(Date().timeIntervalSince1970 * 1_000))",
-            content: content,
-            trigger: trigger
-        )
+        let requestedDate = Date().addingTimeInterval(delayInterval)
+        let identifier = "snooze_\(info.taskId.uuidString)_\(Int(Date().timeIntervalSince1970 * 1_000))"
+        var wasScheduled = false
 
         try await inSnoozeQueue { [notificationCenter, taskTitle = info.taskTitle] in
             guard isCurrent() else { return }
@@ -867,8 +882,9 @@ final class NotificationManager:
             guard tap > self.newestScheduledSnoozeTap[snoozeDay, default: 0] else { return }
             // Four snoozes fit beside 59 reminders and the nudge in iOS's 64 slots; a fifth replaces
             // the oldest, because iOS would otherwise drop the furthest reminder.
-            let pendingSnoozes = await notificationCenter.pendingNotificationRequests()
-                .filter { Self.isSnooze($0) && $0.identifier != request.identifier }
+            let pending = await notificationCenter.pendingNotificationRequests()
+            let pendingSnoozes = pending
+                .filter { Self.isSnooze($0) && $0.identifier != identifier }
                 .sorted { Self.snoozeCreationStamp($0) < Self.snoozeCreationStamp($1) }
             // Re-check after the read and before the cap removes anything: a snooze that is dropped
             // here must not have cost another task its reminder.
@@ -883,6 +899,30 @@ final class NotificationManager:
                     withIdentifiers: others.prefix(overflow).map(\.identifier)
                 )
             }
+            // A scheduled alert of this day close to the snooze is the same alert. Only the later of the
+            // two times stays, so a later resync never brings the other one back.
+            let close = pending.compactMap { alert -> (identifier: String, date: Date)? in
+                guard Self.isCareTaskReminder(alert), SnoozeDay(alert) == snoozeDay,
+                      let date = (alert.trigger as? UNCalendarNotificationTrigger)?.nextTriggerDate(),
+                      abs(date.timeIntervalSince(requestedDate)) <= Self.sameAlertWindow else { return nil }
+                return (alert.identifier, date)
+            }
+            let fireDate = close.map(\.date).reduce(requestedDate, max)
+            let content = self.createNotificationContent(
+                for: info,
+                firingAt: fireDate,
+                occurrenceDate: info.occurrenceDate
+            )
+            // Without a day nothing can be matched against it.
+            if info.occurrenceDate != nil {
+                content.userInfo[Self.snoozeFireDateKey] = fireDate.timeIntervalSince1970
+            }
+            let interval = fireDate > requestedDate ? fireDate.timeIntervalSinceNow : delayInterval
+            let request = UNNotificationRequest(
+                identifier: identifier,
+                content: content,
+                trigger: UNTimeIntervalNotificationTrigger(timeInterval: interval, repeats: false)
+            )
             try await notificationCenter.add(request)
             // The add may have been slow: if the occurrence finished or reminders went off meanwhile,
             // take the request back out.
@@ -891,18 +931,20 @@ final class NotificationManager:
                 guard isCurrent() else { return }
                 throw NotificationSchedulingError.remindersOff
             }
-            // Only now that the new one is pending does the old one go.
+            // Only now that the new one is pending do the old ones go.
             self.newestScheduledSnoozeTap[snoozeDay] = tap
-            if replaced.isEmpty == false {
-                notificationCenter.removePendingNotificationRequests(withIdentifiers: replaced)
-                // With all four slots taken, old and new together were one over iOS's 64 for a moment,
-                // and iOS may have dropped the furthest reminder: a resync puts it back.
-                if pendingSnoozes.count >= CareTaskReminderSelection.snoozeSlots {
-                    self.requestFullReminderResync()
-                }
+            wasScheduled = true
+            let gone = replaced + close.map(\.identifier)
+            if gone.isEmpty == false {
+                notificationCenter.removePendingNotificationRequests(withIdentifiers: gone)
             }
             self.debugLog("🛌 Snoozed notification for task \(taskTitle) by \(delayMinutes) minutes")
         }
+        // A resync in flight may have read the set before this add, a replaced snooze may have kept a
+        // follow-up out, and iOS may have dropped a reminder while five snoozes were pending. One
+        // awaited pass settles all three; a notification action has no later chance. A failure here
+        // does not undo the snooze, and the next pass rebuilds the set.
+        if wasScheduled { try? await onFullResyncAwaited?() }
     }
 
     /// The creation stamp at the end of a snooze identifier, `snooze_<taskId>_<stamp>`.

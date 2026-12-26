@@ -71,7 +71,7 @@ struct TaskAssistantInterpreter {
         // A question asks about care, it does not report it, so its verb ("was Luna fed?") is no
         // reason to offer a completion.
         guard explicitCommand != nil
-                || (isQuestion(trimmedText) == false && hasCompletionVerbEvidence(in: analysis, tasks: tasks)) else {
+                || (isQuestion(trimmedText, catNames: tasks.flatMap(\.assignedCats).map(\.name)) == false && hasCompletionVerbEvidence(in: analysis, tasks: tasks)) else {
             return interpretWithoutCommand(
                 analysis: analysis,
                 tasks: tasks,
@@ -255,16 +255,35 @@ struct TaskAssistantInterpreter {
         )
     }
 
-    /// Whether the text asks instead of tells: a question mark, a Turkish question particle or
-    /// "ne zaman", or an English question opening (voice input and quick typing drop the mark).
-    func isQuestion(_ text: String) -> Bool {
+    private func asksToPostpone(_ word: String) -> Bool {
+        postponeWords.contains(word) || postponeStems.contains { word.hasPrefix($0) }
+    }
+
+    /// Whether the text asks instead of tells: a question mark, a Turkish question word or particle,
+    /// or an English question opening (voice input and quick typing drop the mark).
+    /// A word that is one of the cats' names (Kim, Mu, Mi) is read as the name, not as a question
+    /// word, only where it shows as a name: with its apostrophe ("Mi'yi") or first in the text.
+    func isQuestion(_ text: String, catNames: [String] = []) -> Bool {
         if text.hasSuffix("?") { return true }
-        let words = tokenize(text)
-        if let first = words.first, ["was", "is", "did", "has", "have", "when", "who", "what"].contains(first) {
-            return true
+        var words = tokenize(text)
+        let normalized = normalize(text)
+        for name in Set(catNames.flatMap(tokenize)) {
+            let pattern = "\\b\(NSRegularExpression.escapedPattern(for: name))['’]"
+            let hasApostrophe = normalized.range(of: pattern, options: [.regularExpression, .caseInsensitive]) != nil
+            guard hasApostrophe || words.first == name, let index = words.firstIndex(of: name) else { continue }
+            words.remove(at: index)
         }
-        let particles: Set<String> = ["mi", "mu", "miydi", "muydu", "midir", "mudur"]
-        return words.contains(where: particles.contains) || normalize(text).contains("ne zaman")
+        let openings: Set<String> = ["was", "were", "is", "are", "did", "does", "has", "have", "when", "who", "what"]
+        if let first = words.first, openings.contains(first) { return true }
+        // Normalized spellings: "kaçta" reads as "kacta", "mıyım" as "miyim".
+        let questionWords: Set<String> = [
+            "kim", "kacta", "mi", "mu", "miydi", "muydu", "midir", "mudur",
+            "miyim", "muyum", "misin", "musun", "miyiz", "muyuz"
+        ]
+        if words.contains(where: questionWords.contains) { return true }
+        // "kaç" asks how many, but "bir kaç" is "a few".
+        let asksHowMany = words.indices.contains { words[$0] == "kac" && ($0 == 0 || words[$0 - 1] != "bir") }
+        return asksHowMany || normalize(text).contains("ne zaman")
     }
 
     private func analyze(_ text: String) -> QueryAnalysis {
@@ -538,12 +557,14 @@ struct TaskAssistantInterpreter {
     /// when the text carries no explicit command keyword at all.
     private func detectExplicitCommand(in analysis: QueryAnalysis) -> Command? {
         let normalizedText = analysis.normalizedText
+        // "later than usual" compares, it does not ask to be reminded later.
+        let words = tokenize(normalizedText.replacingOccurrences(of: "later than", with: ""))
 
-        if matchesAlias(in: analysis, aliases: postponeAliases) || containsAny(normalizedText, phrases: postponeAliases) {
+        if words.contains(where: asksToPostpone) {
             return .postpone(minutes: detectDuration(in: normalizedText) ?? 30)
         }
 
-        if matchesAlias(in: analysis, aliases: openAliases) || containsAny(normalizedText, phrases: openAliases) {
+        if words.contains(where: openWords.contains) {
             return .open
         }
 
@@ -1006,8 +1027,21 @@ struct TaskAssistantInterpreter {
         "drank": "drink",
         "took": "take"
     ]
-    private let postponeAliases = ["remind", "snooze", "postpone", "later", "hatirlat", "hatırlat", "ertele", "sonra"]
-    private let openAliases = ["open", "show", "view", "details", "detail", "ac", "aç", "goster", "göster", "incele"]
+    /// A word that starts with one of these asks to postpone or to be reminded, whatever its ending
+    /// ("reminder", "hatırlatıcı", "erteleyiver"), so it is never read as a report of care.
+    private let postponeStems = ["remind", "snooze", "postpone", "hatirlat", "ertele"]
+    /// These count only as whole words.
+    private let postponeWords: Set<String> = ["later", "sonra", "sonraya"]
+    /// Whole words only ("aç" is not inside "ilaç"). The Turkish ones are listed with the endings
+    /// that still ask for something, in their normalized spelling.
+    private let openWords: Set<String> = [
+        "open", "opens", "opening", "show", "shows", "view", "details", "detail", "aciver", "gosteriver",
+        "ac", "acin", "aciniz", "acsana", "acar", "acarsin", "acabilir", "acabilirsin", "acalim", "acayim",
+        "goster", "gosterin", "gosteriniz", "gostersene", "gosterir", "gosterirsin",
+        "gosterebilir", "gosterebilirsin", "gosterelim",
+        "incele", "inceleyin", "inceleyiniz", "incelesene", "inceler", "incelersin",
+        "inceleyebilir", "inceleyebilirsin", "inceleyelim"
+    ]
     private let englishSuffixes = ["ing", "ed", "es", "s", "d"]
     private let turkishSuffixes = [
         "lerini", "larini", "lerden", "lardan", "lerin", "larin", "leri", "lari",
