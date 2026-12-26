@@ -10,6 +10,8 @@ struct CaregiverDeletionService {
         guard stored.contains(where: { leaving.contains($0.persistentModelID) == false }) else {
             throw CaregiverDeletionError.lastCaregiver
         }
+        // Whatever is already waiting goes first, so the rollback below holds only this delete.
+        try saveContext(context)
         caregivers.forEach(context.delete)
         do {
             try saveContext(context)
