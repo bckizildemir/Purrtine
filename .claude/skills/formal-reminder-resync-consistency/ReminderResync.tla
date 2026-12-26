@@ -6,6 +6,7 @@
 (* Pending set (iOS's pending notification requests):                     *)
 (*   "rem"    one care-task reminder of an occurrence (task, occ, ver)     *)
 (*   "nudge"  the one "open the app" nudge (app_open_nudge)                *)
+(*   "fu"     the overdue follow-up of an occurrence (Time configs only)   *)
 (*   "snooze" a snooze_<taskId>_<ts> request, carrying the day of the     *)
 (*            reminder it postpones (content occurrenceDate, field occ)    *)
 (*                                                                         *)
@@ -24,7 +25,8 @@ CONSTANTS
     MaxEvents,      \* bound on user and system events
     MaxSnoozes,     \* bound on snoozes added (taps count in MaxEvents too)
     OtherDays,      \* a completion may also name the day before or after the open one
-    MaxFetchFailures
+    MaxFetchFailures,
+    Time            \* occurrences come due and reminders fire (adds the overdue follow-ups)
 
 Actors == {"app", "notif"}   \* the app's screens; the notification action handler
 
@@ -51,18 +53,20 @@ VARIABLES
     remAtPassStart, \* ghost: the reminder part of pending when the pass started
     \* actors
     act,
+    phase,          \* the open occurrence: 0 not due, 1 due, 2 its follow-up fired too
     events, fetchFails
 
 vars == <<alive, occ, ver, staged, catGone, settingsOn, perm, sysPerm, launched,
           pending, snoozeSeq, cancels, done, wrongDrop, queued, cancelled, passPc, passInfo, passOn, passSnap,
-          passToAdd, lastPass, remAtPassStart, act, events, fetchFails>>
+          passToAdd, lastPass, remAtPassStart, act, phase, events, fetchFails>>
 
 Rec(k, t, o, v, n) == [kind |-> k, task |-> t, occ |-> o, ver |-> v, n |-> n]
 Rem(t, o, v) == Rec("rem", t, o, v, 0)
 Nudge == Rec("nudge", 0, 0, 0, 0)
+FollowUp(t, o, v) == Rec("fu", t, o, v, 0)
 Snooze(t, o, n) == Rec("snooze", t, o, 0, n)
 
-Reminders(S) == {r \in S : r.kind \in {"rem", "nudge"}}
+Reminders(S) == {r \in S : r.kind \in {"rem", "fu", "nudge"}}
 Snoozes(S) == {r \in S : r.kind = "snooze"}
 
 RemindersOn == settingsOn /\ perm = "on"
@@ -73,7 +77,9 @@ Derived(info, on) ==
     IF ~on THEN {}
     ELSE LET open == {t \in Tasks : info.alive[t]}
              sel  == {t \in open : Cardinality({u \in open : u < t}) < Limit}
-         IN {Rem(t, info.occ[t], info.ver[t]) : t \in sel}
+         IN {Rem(t, info.occ[t], info.ver[t]) : t \in {u \in sel : phase[u] = 0}}
+            \* NotificationManager.reminderCandidates: the follow-up stays until it fired, also after the due time
+            \cup {FollowUp(t, info.occ[t], info.ver[t]) : t \in {u \in sel : Time /\ phase[u] < 2}}
             \cup (IF Cardinality(open) > Limit THEN {Nudge} ELSE {})
 
 Store == [alive |-> alive, occ |-> occ, ver |-> ver]
@@ -100,7 +106,7 @@ NoRequest == UNCHANGED <<queued, cancelled>>
 
 PassVars == <<passPc, passInfo, passOn, passSnap, passToAdd, lastPass, remAtPassStart, fetchFails>>
 \* cancels and done ride along: only Complete and the deletes change them.
-StoreVars == <<alive, occ, ver, staged, catGone, cancels, done>>
+StoreVars == <<alive, occ, ver, staged, catGone, cancels, done, phase>>
 
 \* NotificationManager.inSnoozeQueue: one snooze add or cancel body at a time. The pcs that hold it.
 LockHeld == \E a \in Actors : act[a].pc \in {"cs_remove", "sz_commit"}
@@ -116,6 +122,7 @@ Init ==
     /\ perm = "unknown"                 \* cold launch: nothing read yet
     /\ sysPerm = "on"
     /\ launched = FALSE
+    /\ phase = [t \in Tasks |-> 0]
     \* the set the previous run of the app left behind
     /\ pending = Derived([alive |-> alive, occ |-> occ, ver |-> ver], TRUE)
     /\ snoozeSeq = 0
@@ -187,7 +194,7 @@ PassApply ==
     /\ IF cancelled
        THEN /\ passPc' = "idle" /\ lastPass' = "cancelled"
             /\ UNCHANGED <<pending, passToAdd>>
-       ELSE LET owned  == {r \in passSnap : r.kind \in {"rem", "nudge"}
+       ELSE LET owned  == {r \in passSnap : r.kind \in {"rem", "fu", "nudge"}
                                        \/ (r.kind = "snooze" /\ (~passOn \/ ~passInfo.alive[r.task]))}
                 wanted == Derived(passInfo, passOn /\ RemindersOn)
             IN /\ pending' = pending \ (owned \ wanted)
@@ -227,6 +234,7 @@ Complete(a, t, d) ==
     /\ CanAct(a) /\ alive[t] /\ ~staged[t] /\ d \notin done[t]
     /\ occ' = [occ EXCEPT ![t] = IF d >= @ THEN d + 1 ELSE @]
     /\ done' = [done EXCEPT ![t] = @ \cup {d}]
+    /\ phase' = [phase EXCEPT ![t] = IF d >= occ[t] THEN 0 ELSE @]
     /\ cancels' = [cancels EXCEPT ![t] = Append(@, d)]
     /\ act' = [act EXCEPT ![a] = [Idle EXCEPT !.pc = "cs_read", !.tasks = {t}, !.thru = d, !.then = "resync"]]
     /\ events' = events + 1
@@ -247,7 +255,7 @@ DeleteTask(t) ==
           /\ UNCHANGED alive
     /\ cancels' = [cancels EXCEPT ![t] = Append(@, AllDays)]   \* cancelSnoozedNotifications, on both paths
     /\ events' = events + 1
-    /\ UNCHANGED <<occ, done, ver, catGone, settingsOn, perm, sysPerm, launched, pending, snoozeSeq,
+    /\ UNCHANGED <<phase, occ, done, ver, catGone, settingsOn, perm, sysPerm, launched, pending, snoozeSeq,
                    queued, cancelled, PassVars>>
 
 \* NotificationManager.cancelSnoozedNotifications: its turn in the snooze queue, then
@@ -281,7 +289,7 @@ EditSchedule(t) ==
     /\ staged' = [u \in Tasks |-> FALSE]
     /\ Request
     /\ events' = events + 1
-    /\ UNCHANGED <<occ, catGone, cancels, done, settingsOn, perm, sysPerm, launched, pending, snoozeSeq, act, PassVars>>
+    /\ UNCHANGED <<phase, occ, catGone, cancels, done, settingsOn, perm, sysPerm, launched, pending, snoozeSeq, act, PassVars>>
 
 \* CatDeletionService.delete: commit (the cascade deletes the cat's own tasks), then
 \* taskWriter.refreshReminders: CareTaskWriter cancels the snoozes of every touched task the store no
@@ -296,7 +304,7 @@ DeleteCat ==
     /\ act' = [act EXCEPT !["app"] = [Idle EXCEPT !.pc = "cs_read", !.tasks = {t \in CatOnlyTasks : alive[t]},
                                                  !.thru = AllDays, !.then = "resync"]]
     /\ events' = events + 1
-    /\ UNCHANGED <<occ, done, ver, staged, settingsOn, perm, sysPerm, launched, pending, snoozeSeq,
+    /\ UNCHANGED <<phase, occ, done, ver, staged, settingsOn, perm, sysPerm, launched, pending, snoozeSeq,
                    queued, cancelled, PassVars>>
 
 \* NotificationManager.applySettings -> requestFullReminderResync
@@ -384,9 +392,11 @@ SnoozeCommit ==
     /\ act["notif"].pc = "sz_commit"
     /\ LET a    == act["notif"]
            S    == a.snap
-           drop == {x \in S : Cardinality({u \in S : u.n > x.n}) >= SnoozeSlots - 1}
+           \* one snooze per task and day: the newest replaces the old one, after its own add
+           same == {x \in S : x.task = a.task /\ x.occ = a.occ}
+           drop == {x \in S \ same : Cardinality({u \in S \ same : u.n > x.n}) >= SnoozeSlots - 1}
            ok   == ~Cancelled(a) /\ RemindersOn
-       IN /\ pending' = IF ok THEN (pending \ drop) \cup {Snooze(a.task, a.occ, snoozeSeq)} ELSE pending
+       IN /\ pending' = IF ok THEN (pending \ (drop \cup same)) \cup {Snooze(a.task, a.occ, snoozeSeq)} ELSE pending
           /\ snoozeSeq' = IF ok THEN snoozeSeq + 1 ELSE snoozeSeq
     /\ wrongDrop' = (wrongDrop \/ (Cancelled(act["notif"]) /\ Owed(act["notif"])))
     /\ act' = [act EXCEPT !["notif"] = Idle]
@@ -396,6 +406,16 @@ Quiet ==
     /\ passPc = "idle" /\ ~queued
     /\ \A a \in Actors : act[a].pc = "idle"
     /\ launched
+
+\* The clock: with nothing in flight the open occurrence comes due, later its follow-up fires. iOS
+\* delivers the fired request, so it leaves the pending set.
+TimePasses(t) ==
+    /\ Time /\ Quiet /\ events < MaxEvents /\ alive[t] /\ phase[t] < 2
+    /\ phase' = [phase EXCEPT ![t] = @ + 1]
+    /\ pending' = pending \ {IF phase[t] = 0 THEN Rem(t, occ[t], ver[t]) ELSE FollowUp(t, occ[t], ver[t])}
+    /\ events' = events + 1
+    /\ UNCHANGED <<alive, occ, ver, staged, catGone, cancels, done, settingsOn, perm, sysPerm, launched,
+                   snoozeSeq, wrongDrop, queued, cancelled, act, PassVars>>
 
 \* End state: nothing in flight. Lets TLC tell a real deadlock from the end of the bounded run.
 Done == Quiet /\ UNCHANGED vars
@@ -415,6 +435,7 @@ Next ==
     \/ SnoozeAdd
     \/ SnoozeRead
     \/ SnoozeCommit
+    \/ \E t \in Tasks : TimePasses(t)
     \/ Done
 
 Spec == Init /\ [][Next]_vars
@@ -426,7 +447,7 @@ StateView ==
       queued, passPc,
       IF passPc = "idle" THEN <<>> ELSE <<cancelled, passInfo, passOn, passSnap, passToAdd>>,
       lastPass, IF lastPass = "failed" THEN remAtPassStart ELSE {},
-      act, events, fetchFails>>
+      act, phase, events, fetchFails>>
 
 -----------------------------------------------------------------------------
 (* Rules                                                                    *)
@@ -435,6 +456,15 @@ StateView ==
 \* nudge are exactly the set derived from the committed store.
 ConvergesToStore ==
     Quiet /\ lastPass = "ok" => Reminders(pending) = Derived(Store, RemindersOn)
+
+\* Opening the app after the due time never cancels the follow-up that is still ahead.
+OverdueFollowUpKept ==
+    Quiet /\ lastPass = "ok" /\ RemindersOn =>
+        \A t \in Tasks : alive[t] /\ phase[t] = 1 => FollowUp(t, occ[t], ver[t]) \in pending
+
+\* One day of one task never alerts from two snoozes.
+OneSnoozePerDay ==
+    \A s, u \in Snoozes(pending) : s.task = u.task /\ s.occ = u.occ => s = u
 
 \* A snooze never outlives its occurrence: not past a completion of its day or a later one ...
 NoSnoozeAfterCompletion ==

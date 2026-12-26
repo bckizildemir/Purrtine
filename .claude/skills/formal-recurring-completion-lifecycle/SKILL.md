@@ -120,7 +120,10 @@ refused rather than mapped to the open one, which would break `CompletesTheOccur
 
 `run.sh` lists the exact anchor lines per file.
 
-Sync commit: `429637f` (2026-12-26; re-read the per-day snooze change: `CareTaskWriter.complete` records the
+Sync commit: `57de55e` (2026-12-26; `NotificationManager` changed only in the overdue follow-up search of
+the resync and in the snooze add. A follow-up carries the same `occurrenceDate` as before, so `ReminderFires`
+and `expect` do not change. No TLA+ transition changes).
+Earlier sync commit: `429637f` (2026-12-26; re-read the per-day snooze change: `CareTaskWriter.complete` records the
 completion, the next schedule and the undo as before; only which snoozes are cancelled afterwards changed, and
 `NotificationManager` changed only in the snooze paths. Snooze is outside this model. No TLA+ transition changes).
 Earlier sync commit: `f9f5dbf` (2026-12-26; re-read since `4da2b8d`: the retry screen only moves when the launch work runs; deleting the last caregiver is now refused; `CareTaskWriter.complete` records the completion as before and only skips the snooze cancel when an older day than the open one is recorded; the coordinator picks another notice text for a missing caregiver. Schedules and completions change as before. Snooze is outside this model. No TLA+ transition changes).
