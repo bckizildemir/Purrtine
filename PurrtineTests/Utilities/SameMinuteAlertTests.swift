@@ -3,8 +3,8 @@ import Testing
 import UserNotifications
 @testable import Purrtine
 
-/// A snooze and a scheduled alert of one task and day within five minutes are one alert: the
-/// snooze, at the later of the two times.
+/// A snooze and a scheduled alert of one task within five minutes are one alert: the snooze, at the
+/// later of the two times.
 @MainActor
 struct SameMinuteAlertTests {
     private let taskId: UUID
@@ -69,8 +69,8 @@ struct SameMinuteAlertTests {
         #expect(followUps(in: fakeCenter).count == 1)
     }
 
-    /// Owner question 10 stays as it is: a follow-up at a clearly different time is not touched.
-    @Test(arguments: [10, 30, 120])
+    /// A snooze within the same day keeps a follow-up at a clearly different time.
+    @Test(arguments: [10, 30, 40])
     func aSnoozeAtAClearlyDifferentTimeKeepsTheFollowUp(delay: Int) async throws {
         let (fakeCenter, sut, info, due) = try await scheduled(dueInMinutes: 0)
 
@@ -82,24 +82,25 @@ struct SameMinuteAlertTests {
     }
 
     @Test
-    func aSnoozeOfAnotherDayKeepsTheFollowUp() async throws {
+    func aSnoozeOfAnotherDayAtTheSameTimeIsStillOneAlert() async throws {
         let (fakeCenter, sut, info, due) = try await scheduled(dueInMinutes: 0)
         let yesterday = try #require(Calendar.current.date(byAdding: .day, value: -1, to: due))
 
         try await sut.scheduleSnoozedNotification(for: snoozeInfo(due: yesterday), delayMinutes: 60)
         try await sut.resyncCareTaskNotifications(with: [info])
 
-        #expect(followUps(in: fakeCenter).count == 1)
+        #expect(followUps(in: fakeCenter).isEmpty)
+        #expect(snoozes(in: fakeCenter).count == 1)
     }
 
     @Test
-    func replacingTheCloseSnoozeWithALaterOneBringsTheFollowUpBack() async throws {
+    func replacingTheCloseSnoozeWithAnEarlierOneBringsTheFollowUpBack() async throws {
         let (fakeCenter, sut, info, due) = try await scheduled(dueInMinutes: 0)
         sut.onFullResyncAwaited = { try await sut.resyncCareTaskNotifications(with: [info]) }
         try await sut.scheduleSnoozedNotification(for: snoozeInfo(due: due), delayMinutes: 60)
         try #require(followUps(in: fakeCenter).isEmpty)
 
-        try await sut.scheduleSnoozedNotification(for: snoozeInfo(due: due), delayMinutes: 120)
+        try await sut.scheduleSnoozedNotification(for: snoozeInfo(due: due), delayMinutes: 30)
 
         #expect(followUps(in: fakeCenter).count == 1)
         #expect(snoozes(in: fakeCenter).count == 1)

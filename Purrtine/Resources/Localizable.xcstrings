@@ -6900,6 +6900,23 @@
         }
       }
     },
+    "notification.completion_not_saved.body" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Not saved. Try again."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Kaydedilmedi, tekrar dene"
+          }
+        }
+      }
+    },
     "notification.completion_refused.body" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6930,6 +6947,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Kaydedilmedi"
+          }
+        }
+      }
+    },
+    "notification.snooze.today_open_too" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Today's care is open too."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bugünün bakımı da açık."
           }
         }
       }

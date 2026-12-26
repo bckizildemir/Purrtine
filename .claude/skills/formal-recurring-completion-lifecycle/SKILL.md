@@ -120,7 +120,18 @@ refused rather than mapped to the open one, which would break `CompletesTheOccur
 
 `run.sh` lists the exact anchor lines per file.
 
-Sync commit: `774fd8d` (2026-12-26; re-read where the empty-state branch meets `release/next`. `NotificationManager`
+Sync commit: `8d59312` (2026-12-26; re-read: the same-day swap at 64 and the ring-at-once put-back change no modeled step. No TLA+ change, TLC not re-run here; CI runs it).
+Earlier sync commit: `e70a781` (2026-12-26; re-read: a failed snooze rewrite and the order of eviction change no transition here. No TLA+ change, TLC not re-run).
+Earlier sync commit: `e85a9ce` (2026-12-26; re-read: snooze eviction order, snooze refresh on resync and the 04:00 day start change no transition here. No TLA+ change, TLC not re-run).
+Earlier sync commit: `b469277` (2026-12-26; re-read: only the title of the "not saved" notice changed. No TLA+ change).
+Earlier sync commit: `4d5e59a` (2026-12-26; re-read the "not saved" and "today is open too" change: a snooze's text and its
+`userInfo` gained a line, the coordinator posts a notice when a write fails, and the notice takes the tapped title.
+No pending-set, completion or schedule transition changed, so no TLA+ change).
+Earlier sync commit: `3db8c8c` (2026-12-26; re-read the one-alert change: `NotificationManager` changed only which alert
+and snooze stay pending, and posts a "not saved" notice when a Complete arrives while the store did not open, where
+nothing is recorded; `NotificationActionCoordinator` gained that notice reason. No completion, schedule or status
+transition changed, so no TLA+ change).
+Earlier sync commit: `774fd8d` (2026-12-26; re-read where the empty-state branch meets `release/next`. `NotificationManager`
 and `TaskAssistantViewModel` came in unchanged from `release/next` (note below); this branch adds only the
 picture and sizing of the two empty states in `TaskCalendarView`, which touch no completion. No TLA+ transition
 changes). Earlier sync commit: `581c924` (2026-12-26; re-read where `d703765` and `cb518c4` meet. `NotificationManager` changed only in which alert and snooze stay pending. Whiskers changed only which card shows: more postpone, open and question words, and a card confirmed on a later day is shown again instead of recording. What a completion records is as before. No TLA+ transition changes. The notes below are from the single branches).
