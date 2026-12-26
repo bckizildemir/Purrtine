@@ -36,7 +36,10 @@ Files: `Purrtine/Utilities/NotificationResyncCoordinator.swift`, `NotificationMa
 `CareTaskReminderSelection.swift`, `CareTaskWriter.swift`, `NotificationActionCoordinator.swift`,
 `CatDeletionService.swift`, `StagedDeleteWatch.swift`, `SnoozeCancellation.swift`, `Purrtine/PurrtineApp.swift`.
 
-Sync commit: `429637f` (2026-12-26; a snooze now belongs to its day. The model changed first: `occ` is the
+Sync commit: `57de55e` (2026-12-26; the resync looks back by the follow-up delay, so a due day keeps its
+follow-up; a snooze replaces the pending one of its task and day after its own add. New `day` config with
+`TimePasses`, rules `OverdueFollowUpKept` and `OneSnoozePerDay`. TLC: every rule holds).
+Earlier sync commit: `429637f` (2026-12-26; a snooze now belongs to its day. The model changed first: `occ` is the
 snoozed reminder's day, `Complete` names a day, cancels cover days up to it, new rule `NoLaterSnoozeLost`;
 `NoSnoozeAfterCompletion` now means "no snooze for a completed day or an earlier one". TLC: every rule holds).
 Earlier sync commit: `f9f5dbf` (2026-12-26; re-read since `4da2b8d`: the launch work (coordinator, resync hooks) is the same, now started by `StoreLauncher` once the store opens, also after a retry. `CareTaskWriter.complete` no longer cancels snoozes or bumps the generation when the recorded day is older than the open one, so the open day's snooze stays. The model's `Complete` is the completion of the open day and does not change; the older-day completion is NOT modeled, so its rules are not checked for that path (unit test `completingAnOlderDayKeepsTheOpenDaysSnooze`)).
