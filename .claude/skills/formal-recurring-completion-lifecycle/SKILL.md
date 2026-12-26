@@ -120,7 +120,8 @@ refused rather than mapped to the open one, which would break `CompletesTheOccur
 
 `run.sh` lists the exact anchor lines per file.
 
-Sync commit: `4d5e59a` (2026-12-26; re-read the "not saved" and "today is open too" change: a snooze's text and its
+Sync commit: `b469277` (2026-12-26; re-read: only the title of the "not saved" notice changed. No TLA+ change).
+Earlier sync commit: `4d5e59a` (2026-12-26; re-read the "not saved" and "today is open too" change: a snooze's text and its
 `userInfo` gained a line, the coordinator posts a notice when a write fails, and the notice takes the tapped title.
 No pending-set, completion or schedule transition changed, so no TLA+ change).
 Earlier sync commit: `3db8c8c` (2026-12-26; re-read the one-alert change: `NotificationManager` changed only which alert
