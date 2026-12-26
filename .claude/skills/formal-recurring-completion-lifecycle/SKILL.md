@@ -120,7 +120,8 @@ refused rather than mapped to the open one, which would break `CompletesTheOccur
 
 `run.sh` lists the exact anchor lines per file.
 
-Sync commit: `3fe37a8` (2026-12-26; re-read since `11b8db1`: Whiskers matches command words as whole words, and a card confirmed on a later day is shown again instead of recording. Both only change which card shows or delay the Confirm; what a completion records is as before. No TLA+ transition changes).
+Sync commit: `cb518c4` (2026-12-26; re-read since `3fe37a8`: more postpone and open words, and a late Confirm whose day was completed elsewhere goes to the normal refusal. What a completion records is as before. No TLA+ transition changes).
+Earlier sync note, `3fe37a8`: (2026-12-26; re-read since `11b8db1`: Whiskers matches command words as whole words, and a card confirmed on a later day is shown again instead of recording. Both only change which card shows or delay the Confirm; what a completion records is as before. No TLA+ transition changes).
 Earlier sync note, `11b8db1`: (2026-12-26; re-read since `924423d`: more question words stop Whiskers from offering a completion. Input reading only. No TLA+ transition changes).
 Earlier sync note, `924423d`: (2026-12-26; re-read since `b0405a9`: the interpreter no longer reads a comma amount ("1,5 ml") as a time of day. Input reading only. No TLA+ transition changes).
 Earlier sync note, `b0405a9`: (2026-12-26; re-read since `f3ac2e4`: Whiskers offers no completion for a question, and no card for a task done today whose open day is later; a card names the open day when it is not today. These only stop or relabel a completion before it starts; what a completion records is as before. No TLA+ transition changes).
