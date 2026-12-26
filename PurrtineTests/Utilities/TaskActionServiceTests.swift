@@ -976,6 +976,29 @@ struct TaskActionServiceTests {
         #expect(CompletionDayRefusal.timeAfterNow.message == String(localized: .taskCalendarRefusalTimeNotYet))
     }
 
+    /// Pins the accepted edge of #163: a care stated "at 00:00" cannot be told from a fill-in, because
+    /// both are stored as the day's start. The record still counts for that day, and shows no time.
+    @Test(.bug("https://github.com/bckizildemir/Purrtine/issues/193", id: 193))
+    func aCareStatedAtMidnightReadsAsAFillInOfItsDay() throws {
+        let calendar = Calendar.current
+        let now = try fixedNow()
+        let today = calendar.startOfDay(for: now)
+        let yesterday = try #require(calendar.date(byAdding: .day, value: -1, to: today))
+        let fixture = try makeTimedFixture(frequency: .daily, openDay: today, now: now)
+
+        try TaskActionService.recordCompletion(
+            of: fixture.task,
+            with: CareTaskCompletionInput(completedForDate: yesterday, completedAtTime: TimeOfDay(hour: 0, minute: 0)),
+            in: fixture.context,
+            now: now
+        )
+
+        let completion = try #require(fixture.task.completions.first)
+        #expect(completion.completedForDate == yesterday)
+        #expect(completion.completedAt == yesterday)
+        #expect(completion.isFillIn())
+    }
+
     // MARK: - Weekday-list tasks (#163)
 
     /// Listed on two weekdays, due on the first, tapped on a day that is not listed: accepted, the real
