@@ -140,7 +140,7 @@ struct TaskCalendarView: View {
             Label {
                 Text(.tasksNoTasksFound)
             } icon: {
-                Image(systemName: "calendar.badge.plus")
+                WhiskersCatView()
             }
         } description: {
             Text(.tasksNoTasksFilterDescription)
@@ -153,7 +153,7 @@ struct TaskCalendarView: View {
             Label {
                 Text(.taskCalendarNoTasksDate)
             } icon: {
-                Image(systemName: "calendar.badge.clock")
+                WhiskersCatView()
             }
         }
         .accessibilityIdentifier("taskCalendar.noTasksOnDay")

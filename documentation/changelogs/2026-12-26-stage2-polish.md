@@ -7,3 +7,5 @@
 - Typing dots and the dictation waveform stand still under Reduce Motion.
 - No haptic on tab changes; Home navigation uses the selection haptic.
 - Remaining hand-typed animation curves use the `Motion` tokens (calendar and the notification bell excepted).
+
+- Empty calendar, "no tasks on this date" and the Whiskers chat empty state show a line-art cat drawn in code. It blinks; its tail sways in the chat only. Still under Reduce Motion and while the app is not active. (#128)
