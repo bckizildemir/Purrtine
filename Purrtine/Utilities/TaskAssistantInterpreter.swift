@@ -71,7 +71,7 @@ struct TaskAssistantInterpreter {
         // A question asks about care, it does not report it, so its verb ("was Luna fed?") is no
         // reason to offer a completion.
         guard explicitCommand != nil
-                || (isQuestion(trimmedText) == false && hasCompletionVerbEvidence(in: analysis, tasks: tasks)) else {
+                || (isQuestion(trimmedText, catNames: tasks.flatMap(\.assignedCats).map(\.name)) == false && hasCompletionVerbEvidence(in: analysis, tasks: tasks)) else {
             return interpretWithoutCommand(
                 analysis: analysis,
                 tasks: tasks,
@@ -257,9 +257,15 @@ struct TaskAssistantInterpreter {
 
     /// Whether the text asks instead of tells: a question mark, a Turkish question word or particle,
     /// or an English question opening (voice input and quick typing drop the mark).
-    func isQuestion(_ text: String) -> Bool {
+    /// A word that is one of the cats' names (Kim, Mu, Mi) counts only when the text holds it twice.
+    func isQuestion(_ text: String, catNames: [String] = []) -> Bool {
         if text.hasSuffix("?") { return true }
-        let words = tokenize(text)
+        var words = tokenize(text)
+        for name in Set(catNames.flatMap(tokenize)) {
+            if let index = words.firstIndex(of: name) {
+                words.remove(at: index)
+            }
+        }
         let openings: Set<String> = ["was", "were", "is", "are", "did", "does", "has", "have", "when", "who", "what"]
         if let first = words.first, openings.contains(first) { return true }
         // Normalized spellings: "kaçta" reads as "kacta", "mıyım" as "miyim".
@@ -544,12 +550,14 @@ struct TaskAssistantInterpreter {
     /// when the text carries no explicit command keyword at all.
     private func detectExplicitCommand(in analysis: QueryAnalysis) -> Command? {
         let normalizedText = analysis.normalizedText
+        // "later than usual" compares, it does not ask to be reminded later.
+        let words = tokenize(normalizedText.replacingOccurrences(of: "later than", with: ""))
 
-        if matchesAlias(in: analysis, aliases: postponeAliases) || containsAny(normalizedText, phrases: postponeAliases) {
+        if words.contains(where: postponeWords.contains) {
             return .postpone(minutes: detectDuration(in: normalizedText) ?? 30)
         }
 
-        if matchesAlias(in: analysis, aliases: openAliases) || containsAny(normalizedText, phrases: openAliases) {
+        if words.contains(where: openWords.contains) {
             return .open
         }
 
@@ -1012,8 +1020,23 @@ struct TaskAssistantInterpreter {
         "drank": "drink",
         "took": "take"
     ]
-    private let postponeAliases = ["remind", "snooze", "postpone", "later", "hatirlat", "hatırlat", "ertele", "sonra"]
-    private let openAliases = ["open", "show", "view", "details", "detail", "ac", "aç", "goster", "göster", "incele"]
+    /// Command words count only as whole words ("aç" is not inside "ilaç"). The Turkish ones are
+    /// listed with the endings that still ask for something, in their normalized spelling.
+    private let postponeWords: Set<String> = [
+        "remind", "snooze", "postpone", "later", "sonra", "sonraya",
+        "ertele", "erteleyin", "erteleyiniz", "ertelesene", "erteler", "ertelersin",
+        "erteleyebilir", "erteleyebilirsin", "erteleyelim",
+        "hatirlat", "hatirlatin", "hatirlatiniz", "hatirlatsana", "hatirlatir", "hatirlatirsin",
+        "hatirlatabilir", "hatirlatabilirsin", "hatirlatalim"
+    ]
+    private let openWords: Set<String> = [
+        "open", "show", "view", "details", "detail",
+        "ac", "acin", "aciniz", "acsana", "acar", "acarsin", "acabilir", "acabilirsin", "acalim", "acayim",
+        "goster", "gosterin", "gosteriniz", "gostersene", "gosterir", "gosterirsin",
+        "gosterebilir", "gosterebilirsin", "gosterelim",
+        "incele", "inceleyin", "inceleyiniz", "incelesene", "inceler", "incelersin",
+        "inceleyebilir", "inceleyebilirsin", "inceleyelim"
+    ]
     private let englishSuffixes = ["ing", "ed", "es", "s", "d"]
     private let turkishSuffixes = [
         "lerini", "larini", "lerden", "lardan", "lerin", "larin", "leri", "lari",
