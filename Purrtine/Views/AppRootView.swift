@@ -19,7 +19,7 @@ struct AppRootView: View {
                 }
                 .modelContainer(container)
         } else {
-            StoreUnavailableView(retry: storeLauncher.open)
+            StoreUnavailableView(retry: storeLauncher.retry)
         }
     }
 }

@@ -11,12 +11,28 @@ final class StoreLauncher {
 
     private let openStore: () throws -> ModelContainer
     private let onOpen: (ModelContainer) -> Void
+    private let onRetrySuccess: () -> Void
     private let logger = Logger(subsystem: "com.berkecankizildemir.CatCareCalendar", category: "Launch")
 
-    /// - Parameter onOpen: The launch work that needs a store. Runs once, before any view reads the store.
-    init(openStore: @escaping () throws -> ModelContainer, onOpen: @escaping (ModelContainer) -> Void) {
+    /// - Parameters:
+    ///   - onOpen: The launch work that needs a store. Runs once, before any view reads the store.
+    ///   - onRetrySuccess: The activation work a retry missed, because the app was already active.
+    init(
+        openStore: @escaping () throws -> ModelContainer,
+        onOpen: @escaping (ModelContainer) -> Void,
+        onRetrySuccess: @escaping () -> Void = {}
+    ) {
         self.openStore = openStore
         self.onOpen = onOpen
+        self.onRetrySuccess = onRetrySuccess
+    }
+
+    func retry() {
+        guard container == nil else { return }
+        open()
+        if container != nil {
+            onRetrySuccess()
+        }
     }
 
     func open() {

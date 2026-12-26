@@ -25,6 +25,11 @@ struct PurrtineApp: App {
                     notificationManager: notificationManager,
                     taskWriter: taskWriter
                 )
+            },
+            onRetrySuccess: {
+                Task {
+                    await notificationManager.handleAppActivation()
+                }
             }
         )
         launcher.open()

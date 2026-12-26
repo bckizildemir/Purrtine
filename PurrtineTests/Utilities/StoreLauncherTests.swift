@@ -12,6 +12,7 @@ struct StoreLauncherTests {
         var failures: Int
         private(set) var attempts = 0
         private(set) var launched: [ModelContainer] = []
+        private(set) var retrySuccesses = 0
 
         init(failures: Int) {
             self.failures = failures
@@ -24,7 +25,8 @@ struct StoreLauncherTests {
                     if self.attempts <= self.failures { throw StoreClosed() }
                     return try TestModelContainerFactory.makeInMemoryContainer()
                 },
-                onOpen: { self.launched.append($0) }
+                onOpen: { self.launched.append($0) },
+                onRetrySuccess: { self.retrySuccesses += 1 }
             )
         }
     }
@@ -66,6 +68,29 @@ struct StoreLauncherTests {
 
         #expect(store.attempts == 1)
         #expect(store.launched.count == 1)
+    }
+
+    @Test
+    func onlyTheRetryThatOpensTheStoreReportsSuccess() {
+        let store = Store(failures: 2)
+        let launcher = store.makeLauncher()
+
+        launcher.open()
+        launcher.retry()
+        #expect(store.retrySuccesses == 0)
+        launcher.retry()
+        launcher.retry()
+
+        #expect(store.retrySuccesses == 1)
+    }
+
+    @Test
+    func openingAtLaunchIsNotARetry() {
+        let store = Store(failures: 0)
+
+        store.makeLauncher().open()
+
+        #expect(store.retrySuccesses == 0)
     }
 
     @Test
