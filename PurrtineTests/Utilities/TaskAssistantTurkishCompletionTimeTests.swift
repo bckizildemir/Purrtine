@@ -31,6 +31,26 @@ struct TaskAssistantTurkishCompletionTimeTests {
         #expect(completion.time == TimeOfDay(hour: hour, minute: minute))
     }
 
+    /// The passive "beslendi" with an apostrophe time suffix, and the dotless-ı typing of it (#193).
+    @Test(arguments: [
+        "Luna dün saat 9'da beslendi",
+        "Luna dün saat 9’da beslendi",
+        "Luna dün saat 9'da beslendı"
+    ])
+    func passiveFedSentenceMatchesTheFeedingTask(text: String) throws {
+        let fixture = try makeFixture()
+        let result = TaskAssistantInterpreter().interpret(
+            text: text,
+            tasks: [fixture.task],
+            referenceDate: fixture.reference
+        )
+
+        let completion = try requireCompletion(result)
+        #expect(completion.id == fixture.task.id)
+        #expect(completion.day == fixture.yesterday)
+        #expect(completion.time == TimeOfDay(hour: 9, minute: 0))
+    }
+
     @Test(arguments: [
         "dün akşam 9 ml ile Luna'yı besledim",
         "dün sabah 9 saat bekleyip Luna'yı besledim",

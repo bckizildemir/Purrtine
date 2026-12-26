@@ -994,6 +994,8 @@ struct TaskAssistantInterpreter {
     private let turkishSuffixes = [
         "lerini", "larini", "lerden", "lardan", "lerin", "larin", "leri", "lari",
         "lere", "lara", "ler", "lar", "unu", "ini", "ni", "nu", "de", "da", "te", "ta",
-        "dim", "dum", "tim", "tum", "dir", "tir", "di", "du", "ti", "tu", "mis", "mus", "yor"
+        "dim", "dum", "tim", "tum", "dir", "tir", "di", "du", "ti", "tu", "mis", "mus", "yor",
+        // Passive past: "beslendi" (was fed), "temizlendi" (was cleaned).
+        "ndi"
     ]
 }
