@@ -349,61 +349,21 @@ struct TaskEditView: View {
     }
 
     // MARK: - Category Section
-    @ViewBuilder
     private var categorySection: some View {
-        Menu {
-            ForEach(CareTaskCategory.allCases, id: \.self) { category in
-                Button {
-                    selectedCategory = category
-                    iconName = category.iconName
-                } label: {
-                    HStack {
-                        Image(systemName: category.iconName)
-                        Text(category.displayName)
-                        if selectedCategory == category {
-                            Spacer()
-                            Image(systemName: "checkmark")
-                        }
-                    }
-                }
-            }
-        } label: {
-            SimpleOptionRow(
-                icon: selectedCategory.iconName,
-                iconColor: colorForCategory(selectedCategory),
-                title: String(localized: .tasksConfigCategory),
-                value: selectedCategory.displayName
-            )
+        TaskAddCategorySection(
+            selectedCategory: selectedCategory,
+            iconColor: colorForCategory(selectedCategory)
+        ) { category in
+            selectedCategory = category
+            iconName = category.iconName
         }
     }
-    
+
     // MARK: - Priority Section
-    @ViewBuilder
     private var prioritySection: some View {
-        Menu {
-            ForEach(CareTaskPriority.allCases, id: \.self) { priority in
-                Button {
-                    selectedPriority = priority
-                } label: {
-                    HStack {
-                        Text(priority.displayName)
-                        if selectedPriority == priority {
-                            Spacer()
-                            Image(systemName: "checkmark")
-                        }
-                    }
-                }
-            }
-        } label: {
-            SimpleOptionRow(
-                icon: "exclamationmark",
-                iconColor: Theme.iconPriority,
-                title: String(localized: .tasksConfigPriority),
-                value: selectedPriority.displayName
-            )
-        }
+        TaskAddPrioritySection(selectedPriority: $selectedPriority)
     }
-    
+
     // MARK: - Caregiver Section
     private var additionalCaregivers: [Caregiver] {
         allCaregivers.filter { $0.localizationKey != CaregiverBootstrapper.defaultCaregiverLocalizationKey }
