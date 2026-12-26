@@ -1055,7 +1055,15 @@ final class NotificationManager:
 
     // MARK: - Reminder Buttons
 
-    /// `title` is the tapped notification's, for the alert that says the tap was not saved.
+    /// What the "not saved" alert is titled: the task and its cats, which a notification carries only
+    /// with task details on, else the tapped notification's own title.
+    nonisolated static func notSavedTitle(userInfo: [AnyHashable: Any], fallback: String) -> String {
+        guard let task = userInfo["taskTitle"] as? String, task.isEmpty == false else { return fallback }
+        guard let cats = userInfo["catNames"] as? String, cats.isEmpty == false else { return task }
+        return "\(task) · \(cats)"
+    }
+
+    /// `title` names the tapped notification in the alert that says the tap was not saved.
     func performReminderAction(
         _ action: NotificationActionCommand,
         taskId: UUID,
@@ -1206,7 +1214,10 @@ private struct NotificationResponseSnapshot: Sendable {
     nonisolated init(response: UNNotificationResponse) {
         let userInfo = response.notification.request.content.userInfo
         requestIdentifier = response.notification.request.identifier
-        title = response.notification.request.content.title
+        title = NotificationManager.notSavedTitle(
+            userInfo: userInfo,
+            fallback: response.notification.request.content.title
+        )
         taskId = (userInfo["taskId"] as? String).flatMap(UUID.init(uuidString:))
         occurrenceDate = (userInfo[NotificationManager.occurrenceDateKey] as? Double)
             .map(Date.init(timeIntervalSince1970:))

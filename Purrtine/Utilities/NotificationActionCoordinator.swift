@@ -39,7 +39,7 @@ enum CompletionRefusalNoticeReason: Equatable, Sendable {
     case notDue
     case noCaregiver
     /// The tap could not be carried out: the data store did not open, or the write failed.
-    /// `title` is the tapped notification's.
+    /// `title` names the tapped notification: see `NotificationManager.notSavedTitle`.
     case notSaved(title: String)
 }
 
