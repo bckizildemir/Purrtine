@@ -139,6 +139,27 @@ struct NotificationActionCoordinatorTests {
         #expect(fixture.refusalNotice.postedTaskIds.isEmpty)
     }
 
+    /// The lock screen would otherwise swallow Complete with no caregiver and say nothing.
+    @Test(.bug("https://github.com/bckizildemir/Purrtine/issues/239"))
+    func aReminderCompleteWithNoCaregiverTellsTheCaregiverAndRecordsNothing() async throws {
+        let fixture = try makeFixture(frequency: .once)
+        let context = fixture.container.mainContext
+        let caregivers = try context.fetch(FetchDescriptor<Caregiver>())
+        for caregiver in caregivers {
+            context.delete(caregiver)
+        }
+        try context.save()
+        try #require(try context.fetchCount(FetchDescriptor<Caregiver>()) == 0)
+
+        let result = await fixture.coordinator.handle(.complete, taskId: fixture.task.id)
+        let task = try #require(try fetchTask(id: fixture.task.id, in: fixture.container))
+
+        #expect(result.didPerformAction == false)
+        #expect(fixture.refusalNotice.postedTaskIds == [fixture.task.id])
+        #expect(task.completions.isEmpty)
+        #expect(fixture.spy.resyncCount == 0)
+    }
+
     @Test
     func theNoticeIsOneStableRequestPerTaskAndNamesNoTask() async throws {
         let center = FakeUserNotificationCenterClient()
