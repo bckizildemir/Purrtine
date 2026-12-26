@@ -168,6 +168,8 @@ final class NotificationManager:
     private static let sameAlertWindow: TimeInterval = 5 * 60
     /// `userInfo` key of a snooze's fire time: a time-interval trigger cannot say it later.
     private static let snoozeFireDateKey = "snoozeFireDate"
+    /// `userInfo` key of the day whose alert a snooze of an earlier day stands in for.
+    private static let coveredDayKey = "coveredDay"
 
     private let notificationCenter: any UserNotificationCenterClient
     private let settingsStore: NotificationSettingsStore
@@ -922,7 +924,8 @@ final class NotificationManager:
             guard isCurrent() else { return }
             guard self.areRemindersOn else { throw NotificationSchedulingError.remindersOff }
             // The snooze this one replaces frees its slot, so it does not count toward the cap.
-            let replaced = pendingSnoozes.filter { SnoozeDay($0) == snoozeDay }.map(\.identifier)
+            let sameDay = pendingSnoozes.filter { SnoozeDay($0) == snoozeDay }
+            let replaced = sameDay.map(\.identifier)
             let others = pendingSnoozes.filter { SnoozeDay($0) != snoozeDay }
             let overflow = others.count - (CareTaskReminderSelection.snoozeSlots - 1)
             if overflow > 0 {
@@ -956,6 +959,18 @@ final class NotificationManager:
                 firingAt: fireDate,
                 occurrenceDate: info.occurrenceDate
             )
+            // One alert for two days says so. A snooze that replaces one that said it keeps the line.
+            let fireDay = Calendar.current.startOfDay(for: fireDate)
+            let standsForFireDay = covered.contains {
+                let day = SnoozeDay($0.request).day
+                return day == fireDay && day != snoozeDay.day
+            } || sameDay.contains {
+                $0.content.userInfo[Self.coveredDayKey] as? Double == fireDay.timeIntervalSince1970
+            }
+            if standsForFireDay {
+                content.body += "\n" + String(localized: .notificationSnoozeTodayOpenToo)
+                content.userInfo[Self.coveredDayKey] = fireDay.timeIntervalSince1970
+            }
             // Without a day nothing can be matched against it.
             if info.occurrenceDate != nil {
                 content.userInfo[Self.snoozeFireDateKey] = fireDate.timeIntervalSince1970
@@ -1018,7 +1033,8 @@ final class NotificationManager:
         case .notDue:
             content.title = String(localized: .notificationCompletionRefusedTitle)
             content.body = String(localized: .notificationCompletionRefusedBody)
-        case .notSaved:
+        case .notSaved(let title):
+            content.title = title
             content.body = String(localized: .notificationCompletionNotSavedBody)
         case .noCaregiver:
             content.title = String(localized: .notificationCompletionRefusedTitle)
@@ -1039,15 +1055,19 @@ final class NotificationManager:
 
     // MARK: - Reminder Buttons
 
-    func performReminderAction(_ action: NotificationActionCommand, taskId: UUID, occurrence: Date?) async {
+    /// `title` is the tapped notification's, for the alert that says the tap was not saved.
+    func performReminderAction(
+        _ action: NotificationActionCommand,
+        taskId: UUID,
+        occurrence: Date?,
+        title: String
+    ) async {
         guard let actionCoordinator else {
-            // The data store did not open, so nothing can be recorded: say so.
-            if action == .complete {
-                await postCompletionNotRecordedNotice(forTaskId: taskId, reason: .notSaved)
-            }
+            // The data store did not open, so nothing can be recorded or postponed: say so.
+            await postCompletionNotRecordedNotice(forTaskId: taskId, reason: .notSaved(title: title))
             return
         }
-        _ = await actionCoordinator.handle(action, taskId: taskId, occurrence: occurrence)
+        _ = await actionCoordinator.handle(action, taskId: taskId, occurrence: occurrence, alertTitle: title)
     }
 
     // MARK: - Cancel Notifications
@@ -1177,6 +1197,7 @@ final class NotificationManager:
 // MARK: - Notification Response Handling
 private struct NotificationResponseSnapshot: Sendable {
     let requestIdentifier: String
+    let title: String
     let taskId: UUID?
     let occurrenceDate: Date?
     let actionIdentifier: String
@@ -1185,6 +1206,7 @@ private struct NotificationResponseSnapshot: Sendable {
     nonisolated init(response: UNNotificationResponse) {
         let userInfo = response.notification.request.content.userInfo
         requestIdentifier = response.notification.request.identifier
+        title = response.notification.request.content.title
         taskId = (userInfo["taskId"] as? String).flatMap(UUID.init(uuidString:))
         occurrenceDate = (userInfo[NotificationManager.occurrenceDateKey] as? Double)
             .map(Date.init(timeIntervalSince1970:))
@@ -1248,7 +1270,12 @@ extension NotificationManager: UNUserNotificationCenterDelegate {
 
         if let action = NotificationActionCommand(identifier: snapshot.actionIdentifier) {
             // Absent on a reminder scheduled before it was added; the action then acts on the open occurrence.
-            await performReminderAction(action, taskId: taskId, occurrence: snapshot.occurrenceDate)
+            await performReminderAction(
+                action,
+                taskId: taskId,
+                occurrence: snapshot.occurrenceDate,
+                title: snapshot.title
+            )
             completionHandler()
             return
         }

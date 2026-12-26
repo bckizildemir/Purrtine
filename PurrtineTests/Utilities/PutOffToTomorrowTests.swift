@@ -25,6 +25,7 @@ struct PutOffToTomorrowTests {
         try await manager.resyncCareTaskNotifications(with: [reminder])
         #expect(followUps(in: center, of: due).isEmpty)
         #expect(snoozes(in: center).count == 1)
+        #expect(saysTodayIsOpen(snoozes(in: center)) == [false])
     }
 
     @Test
@@ -43,6 +44,7 @@ struct PutOffToTomorrowTests {
 
         #expect(reminders(in: center, of: tomorrow).isEmpty)
         #expect(snoozes(in: center).map(occurrence(of:)) == [due])
+        #expect(saysTodayIsOpen(snoozes(in: center)) == [true])
         #expect(followUps(in: center, of: tomorrow).count == 1)
     }
 
@@ -62,7 +64,24 @@ struct PutOffToTomorrowTests {
 
         #expect(followUps(in: center, of: tomorrow).isEmpty)
         #expect(reminders(in: center, of: tomorrow).count == 1)
-        #expect(snoozes(in: center).count == 1)
+        #expect(saysTodayIsOpen(snoozes(in: center)) == [true])
+    }
+
+    /// The second tap replaces the first snooze, after the next day's reminder is already gone.
+    @Test
+    func aSecondTomorrowKeepsTheLineAboutToday() async throws {
+        let (center, manager) = try await makeManager()
+        let due = justPast()
+        let tomorrow = try nextDay(due)
+        let task = CareTask(title: "Feed Mochi", category: .feeding)
+        let reminder = info(task, due: due, frequency: .daily)
+        manager.onFullResyncAwaited = { try await manager.resyncCareTaskNotifications(with: [reminder]) }
+        try await manager.resyncCareTaskNotifications(with: [reminder])
+
+        try await snooze(manager, task, occurrence: due, until: tomorrow)
+        try await snooze(manager, task, occurrence: due, until: tomorrow)
+
+        #expect(saysTodayIsOpen(snoozes(in: center)) == [true])
     }
 
     /// Two hours from 22:00 is still tonight, not "tomorrow".
@@ -169,6 +188,10 @@ struct PutOffToTomorrowTests {
             customDays: nil,
             reminderMinutes: 0
         )
+    }
+
+    private func saysTodayIsOpen(_ requests: [UNNotificationRequest]) -> [Bool] {
+        requests.map { $0.content.body.hasSuffix(String(localized: .notificationSnoozeTodayOpenToo)) }
     }
 
     private func occurrence(of request: UNNotificationRequest) -> Date? {

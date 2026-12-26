@@ -221,6 +221,24 @@ struct NotificationActionCoordinatorTests {
         #expect(fixture.spy.resyncCount == 0)
     }
 
+    @Test(arguments: [NotificationActionCommand.complete, .snooze(minutes: 30)])
+    func aFailedSaveOrScheduleSaysNotSaved(action: NotificationActionCommand) async throws {
+        let fixture = try makeFixture(frequency: .daily)
+        let writer = CareTaskWriterSpy()
+        writer.completeError = CocoaError(.fileWriteOutOfSpace)
+        writer.snoozeError = CocoaError(.fileWriteOutOfSpace)
+        let coordinator = NotificationActionCoordinator(
+            modelContainer: fixture.container,
+            taskWriter: writer,
+            refusalNotice: fixture.refusalNotice
+        )
+
+        let result = await coordinator.handle(action, taskId: fixture.task.id, alertTitle: "Care task reminder")
+
+        #expect(result.didPerformAction == false)
+        #expect(fixture.refusalNotice.postedReasons == [.notSaved(title: "Care task reminder")])
+    }
+
     @Test
     func theNoticeIsOneStableRequestPerTaskAndNamesNoTask() async throws {
         let center = FakeUserNotificationCenterClient()

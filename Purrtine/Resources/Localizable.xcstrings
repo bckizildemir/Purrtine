@@ -6951,6 +6951,23 @@
         }
       }
     },
+    "notification.snooze.today_open_too" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Today's care is open too."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bugünün bakımı da açık."
+          }
+        }
+      }
+    },
     "notification.nudge.body" : {
       "extractionState" : "manual",
       "localizations" : {

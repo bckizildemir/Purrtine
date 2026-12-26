@@ -11,23 +11,25 @@ struct ReminderActionWithoutDataTests {
         let (center, manager) = try await makeManager()
         let taskId = UUID()
 
-        await manager.performReminderAction(.complete, taskId: taskId, occurrence: nil)
+        await manager.performReminderAction(.complete, taskId: taskId, occurrence: nil, title: "Care task reminder")
 
         let request = try #require(center.addedRequests.first)
         #expect(center.addedRequests.count == 1)
         #expect(request.identifier == NotificationManager.completionRefusalNoticeIdentifier(forTaskId: taskId))
+        #expect(request.content.title == "Care task reminder")
         #expect(request.content.body == String(localized: .notificationCompletionNotSavedBody))
         #expect(request.content.userInfo["taskId"] == nil)
         #expect(request.trigger == nil)
     }
 
-    @Test
-    func aSnoozePostsNoSuchNotice() async throws {
+    @Test(arguments: [NotificationActionCommand.snooze(minutes: 30), .snoozeUntil(.tomorrowMorning)])
+    func aSnoozeSaysTheSame(action: NotificationActionCommand) async throws {
         let (center, manager) = try await makeManager()
 
-        await manager.performReminderAction(.snooze(minutes: 10), taskId: UUID(), occurrence: nil)
+        await manager.performReminderAction(action, taskId: UUID(), occurrence: nil, title: "Care task reminder")
 
-        #expect(center.addedRequests.isEmpty)
+        let request = try #require(center.addedRequests.first)
+        #expect(request.content.body == String(localized: .notificationCompletionNotSavedBody))
     }
 
     private func makeManager() async throws -> (FakeUserNotificationCenterClient, NotificationManager) {
