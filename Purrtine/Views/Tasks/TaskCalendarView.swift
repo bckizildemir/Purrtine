@@ -145,6 +145,9 @@ struct TaskCalendarView: View {
         } description: {
             Text(.tasksNoTasksFilterDescription)
         }
+        // Without this the taller cat makes the list row cut the title off at the largest text sizes.
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity)
         .accessibilityIdentifier("taskCalendar.noTasks")
     }
 
@@ -156,6 +159,9 @@ struct TaskCalendarView: View {
                 WhiskersCatView()
             }
         }
+        // Without this the taller cat makes the list row cut the title off at the largest text sizes.
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity)
         .accessibilityIdentifier("taskCalendar.noTasksOnDay")
     }
 
