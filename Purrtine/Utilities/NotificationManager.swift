@@ -170,6 +170,8 @@ final class NotificationManager:
     private static let pendingLimit = 64
     /// `userInfo` key of a snooze's fire time: a time-interval trigger cannot say it later.
     private static let snoozeFireDateKey = "snoozeFireDate"
+    /// `userInfo` key of a snooze's creation stamp, kept when it took over another's identifier.
+    private static let snoozeStampKey = "snoozeStamp"
     /// `userInfo` key of the day whose alert a snooze of an earlier day stands in for.
     private static let coveredDayKey = "coveredDay"
 
@@ -641,6 +643,7 @@ final class NotificationManager:
             // An alert that is just past was still the snooze's.
             let earlier = now.addingTimeInterval(-Self.sameAlertWindow)
             let snoozes = await notificationCenter.pendingNotificationRequests().filter(Self.isSnooze)
+            guard snoozes.isEmpty == false else { return }
             // Only a snoozed task's alerts can matter, so with no snooze nothing is built.
             let snoozedTasks = Set(snoozes.compactMap { $0.content.userInfo["taskId"] as? String })
             let alerts = self.eligible(infos)
@@ -700,8 +703,9 @@ final class NotificationManager:
         for snooze in snoozes {
             var trigger = snooze.trigger
             // Added again as it is, an interval trigger would start its count over.
-            if let interval = Self.snoozeFireDate(of: snooze)?.timeIntervalSinceNow, interval > 0 {
-                trigger = UNTimeIntervalNotificationTrigger(timeInterval: interval, repeats: false)
+            // One whose time passed while it was out rings at once.
+            if let interval = Self.snoozeFireDate(of: snooze)?.timeIntervalSinceNow {
+                trigger = UNTimeIntervalNotificationTrigger(timeInterval: max(interval, 1), repeats: false)
             }
             do {
                 try await notificationCenter.add(
@@ -1098,16 +1102,24 @@ final class NotificationManager:
                 content.userInfo[Self.snoozeFireDateKey] = fireDate.timeIntervalSince1970
             }
             let interval = fireDate > requestedDate ? fireDate.timeIntervalSinceNow : delayInterval
+            // With 64 pending, a snooze that replaces this day's own takes its identifier: the add then
+            // swaps the two in one step, and a refused add leaves the old one. The stamp keeps its age
+            // right, which the identifier no longer tells.
+            let isFull = pending.count >= Self.pendingLimit
+            let swapped = isFull ? replaced.last : nil
+            if swapped != nil {
+                content.userInfo[Self.snoozeStampKey] = Self.creationStamp(ofIdentifier: identifier)
+            }
             let request = UNNotificationRequest(
-                identifier: identifier,
+                identifier: swapped ?? identifier,
                 content: content,
                 trigger: UNTimeIntervalNotificationTrigger(timeInterval: interval, repeats: false)
             )
             // iOS keeps 64 and drops the rest unasked, so at 64 the old snooze makes room first, and
             // comes back if the new one does not get in.
-            let takenOut = pending.count < Self.pendingLimit
-                ? []
-                : pendingSnoozes.filter { (replaced + evicted).contains($0.identifier) }
+            let takenOut = isFull && swapped == nil
+                ? pendingSnoozes.filter { evicted.contains($0.identifier) }
+                : []
             if takenOut.isEmpty == false {
                 notificationCenter.removePendingNotificationRequests(withIdentifiers: takenOut.map(\.identifier))
                 madeRoom = true
@@ -1132,7 +1144,7 @@ final class NotificationManager:
             // Only now that the new one is pending do the old ones go.
             self.newestScheduledSnoozeTap[snoozeDay] = tap
             wasScheduled = true
-            let gone = replaced + evicted + covered.map(\.request.identifier)
+            let gone = (replaced + evicted + covered.map(\.request.identifier)).filter { $0 != request.identifier }
             if gone.isEmpty == false {
                 notificationCenter.removePendingNotificationRequests(withIdentifiers: gone)
             }
@@ -1152,9 +1164,13 @@ final class NotificationManager:
         if wasScheduled || madeRoom { try? await onFullResyncAwaited?() }
     }
 
-    /// The creation stamp at the end of a snooze identifier, `snooze_<taskId>_<stamp>`.
+    /// When a snooze was made: its own stamp, else the one at the end of `snooze_<taskId>_<stamp>`.
     private static func snoozeCreationStamp(_ request: UNNotificationRequest) -> Int {
-        request.identifier.split(separator: "_").last.flatMap { Int($0) } ?? 0
+        request.content.userInfo[snoozeStampKey] as? Int ?? creationStamp(ofIdentifier: request.identifier)
+    }
+
+    private static func creationStamp(ofIdentifier identifier: String) -> Int {
+        identifier.split(separator: "_").last.flatMap { Int($0) } ?? 0
     }
 
     // MARK: - Refused completion notice (#141)

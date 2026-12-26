@@ -52,6 +52,55 @@ struct CoveredDayTests {
         #expect(reminders(in: full.center, task: full.first, of: tomorrow).count == 1)
     }
 
+    /// A second tap for the same day replaces its own snooze, so with 64 pending nothing has to make
+    /// room for it, and a refused add leaves the old one where it was.
+    @Test
+    func aRefusedSecondSnoozeOfTheSameDayTakesNothingOut() async throws {
+        let full = try await fullSet()
+        let before = identifiers(in: full.center)
+        let old = try #require(snoozes(in: full.center, of: full.first).first?.identifier)
+        var seenAtAdd: [(replacesOld: Bool, oldPending: Bool)] = []
+        full.center.refusesAdd = {
+            // Only the new one is refused, not anything put back after it.
+            guard seenAtAdd.isEmpty, $0.identifier.hasPrefix("snooze_\(full.first.id.uuidString)") else {
+                return false
+            }
+            seenAtAdd.append(($0.identifier == old, identifiers(in: full.center).contains(old)))
+            return true
+        }
+
+        await #expect(throws: CocoaError.self) {
+            try await snooze(full.manager, full.first, occurrence: full.due, until: try nextDay(full.due))
+        }
+
+        #expect(seenAtAdd.map(\.replacesOld) == [true])
+        #expect(seenAtAdd.map(\.oldPending) == [true])
+        #expect(identifiers(in: full.center) == before)
+    }
+
+    /// The old snooze's time passes while the new one is being refused: put back, it rings at once.
+    @Test
+    func anOverdueSnoozePutBackRingsAtOnce() async throws {
+        let full = try await fullSet()
+        let old = try #require(snoozes(in: full.center, of: full.first).first)
+        let content = try #require(old.content.mutableCopy() as? UNMutableNotificationContent)
+        content.userInfo["snoozeFireDate"] = Date().addingTimeInterval(-1).timeIntervalSince1970
+        try await full.center.add(UNNotificationRequest(
+            identifier: old.identifier,
+            content: content,
+            trigger: UNTimeIntervalNotificationTrigger(timeInterval: 3_600, repeats: false)
+        ))
+        full.center.refusesAdd = { $0.content.userInfo["taskId"] as? String == full.newcomer.id.uuidString }
+
+        await #expect(throws: CocoaError.self) {
+            try await snooze(full.manager, full.newcomer, occurrence: full.due, until: try nextDay(full.due))
+        }
+
+        let putBack = try #require(snoozes(in: full.center, of: full.first).first)
+        let trigger = try #require(putBack.trigger as? UNTimeIntervalNotificationTrigger)
+        #expect(trigger.timeInterval <= 1)
+    }
+
     /// Put off from 11:00 to 09:00 tomorrow, then the task moves to 09:00.
     @Test
     func anEditThatMovesTomorrowOntoTheSnoozeAddsTheLine() async throws {
@@ -80,12 +129,12 @@ struct CoveredDayTests {
         try await manager.resyncCareTaskNotifications(with: [info(task, due: due)])
         try await snooze(manager, task, occurrence: due, until: tomorrow)
         try #require(saysTodayIsOpen(snoozes(in: center)) == [true])
-        let fireDate = try #require(fireDate(of: snoozes(in: center)))
+        let armedAt = try #require(fireDate(of: snoozes(in: center)))
 
         try await manager.resyncCareTaskNotifications(with: [info(task, due: try time(hour), frequency: frequency)])
 
         #expect(saysTodayIsOpen(snoozes(in: center)) == [false])
-        #expect(try #require(self.fireDate(of: snoozes(in: center))) == fireDate)
+        #expect(try #require(fireDate(of: snoozes(in: center))) == armedAt)
         if frequency == .daily {
             #expect(reminders(in: center, task: task, of: try nextDay(try time(hour))).count == 1)
         }
