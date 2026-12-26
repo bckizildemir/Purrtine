@@ -1174,6 +1174,40 @@
         }
       }
     },
+    "caregiver.delete.last_message" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Purrtine records who completed each task. Add another caregiver first, then delete this one."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Purrtine her görevi kimin yaptığını kaydeder. Önce başka bir bakıcı ekle, sonra bunu sil."
+          }
+        }
+      }
+    },
+    "caregiver.delete.last_title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The last caregiver can’t be deleted"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Son bakıcı silinemez"
+          }
+        }
+      }
+    },
     "caregiver.list.add_first" : {
       "extractionState" : "manual",
       "localizations" : {
