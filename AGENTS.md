@@ -5,16 +5,20 @@ This file provides guidance to coding agents (Claude Code, Codex) working in thi
 `AGENTS.md` is the single rules file. `CLAUDE.md` imports it with `@AGENTS.md` and holds only the Claude Code-only
 lines. Edit rules here, never in `CLAUDE.md`.
 
-Read `STATUS.md` (focus, next step, what waits for the owner) at session start; update it before the final report.
-Open PRs are not in it: read them from GitHub (`gh pr list`).
+## The code is the only source
+
+The code, its tests and the checks in CI say how the app works. This repository holds no status file, no decision
+records (ADR), no plans and no change notes: do not add one, and do not take an old one from git history as today's
+truth. Open work is in GitHub issues and PRs. The owner's goals and decisions live outside the repository.
+(owner, 26.12.2026: "repolarda kaynağın sadece kod olmasını istiyorum")
 
 **Safe merges.** The owner (2026-11-11) keeps routine PRs off their list. Once CI is green and GitHub
 shows the PR `MERGEABLE`, an agent squash-merges these itself and deletes the branch (main requires an up-to-date branch: when
 GitHub says it is behind, run `gh pr update-branch` and wait for the new CI): docs-only PRs
-(Markdown and `docs/` only), including `STATUS.md` updates, and Dependabot patch and minor bumps. App
+(Markdown and `docs/` only) and Dependabot patch and minor bumps. App
 code, config, a major bump and every Cloud Function change still wait for the owner. A merged bump in
 the functions folder still needs a deploy, and the deploy needs the owner's yes: ask once, in the same
-message that reports the merges. Record each merge in `STATUS.md` in the same session.
+message that reports the merges.
 
 ## Swift skills are mandatory
 
@@ -55,7 +59,7 @@ The app is local-first, but it is **not dependency-free**. Verified 2026-09-08:
 
 Two consequences an agent must respect:
 
-- **Never set `SWIFT_STRICT_CONCURRENCY = complete` project-wide.** It crashes the compiler on the `FirebaseAuth` target. `docs/swift6-concurrency-assessment.md` and `Config/StrictConcurrency.xcconfig` hold the measured per-file plan instead.
+- **Never set `SWIFT_STRICT_CONCURRENCY = complete` project-wide.** It crashes the compiler on the `FirebaseAuth` target. `Config/StrictConcurrency.xcconfig` holds the measured per-file plan instead.
 - `Package.resolved` **is tracked in git**, pinning the vendor SDK version so every checkout resolves the same one. Adding another file under `project.xcworkspace/` needs the same trick, so know why: `*.xcworkspace` at `.gitignore:4` ignores the whole **directory**, and git never descends into an ignored directory, so `git add` on a path inside it silently does nothing and a lone `!…/Package.resolved` cannot rescue it. Every parent directory on the path carries its own negating rule (`.gitignore:12-15`). Re-verify with `git check-ignore -v Purrtine.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved` — it prints nothing today.
 
 ## Build & Test Commands
@@ -107,10 +111,10 @@ The app is local-first, and everything above works with no network. One feature 
 ### Feature organization
 - `Models/`: the five SwiftData `@Model` types — `Cat`, `CareTask`, `CareTaskSchedule`, `CareTaskCompletion`, `Caregiver` (verified 2026-09-08; recount with `grep -rn -A2 '^@Model' --include='*.swift' Purrtine`). Only `Cat` sits in its own file: the other four are declared in `Models/CareTask.swift`, which is a known exception to the one-type-per-file convention in `.claude/rules/swift-conventions.md`. `CareTaskTemplate` and `RepeatConfiguration` are **not** persistent models — both are plain `struct`s, so `swiftdata-pro` rules do not govern them. The folder also holds `@Observable` view models (`TaskManagementViewModel`, `TaskAssistantViewModel`) and pure "presentation" structs that derive display-ready data from models (`TaskListPresentation`, `HistoryPresentation`, `HomeRoutineStatusPresentation`, `TaskCalendarPresentation`, `NotificationSettingsPresentation`). These presentation types are the seam most business-logic tests target directly (see the parallel files in `PurrtineTests/Models/`).
 - Views stay thin; they read `@Query`/`ModelContext` and delegate to models/services.
-- **Bulk task edit is not a feature of this app.** There is no multi-select mode and no production entry point that presents one. This is a product decision, recorded in `docs/adr/0001-no-bulk-task-edit.md` — do not propose the feature. Older documents in `docs/` that describe bulk editing as live describe orphaned code, not a screen a user can reach.
+- **Bulk task edit is not a feature of this app.** There is no multi-select mode and no production entry point that presents one. This is a product decision: do not propose the feature.
 - `Style/Theme.swift` and `Style/CatCardStyle.swift` hold shared visual constants — use these instead of hardcoded colors/fonts.
 - `Resources/Localizable.xcstrings` is the single String Catalog holding all localized strings (en + tr); every key must be translated in every locale (see `.claude/rules/localization.md`).
-- The product requirements (PRD), per-flow specs, plans and audits moved to the owner's notes (private). `documentation/changelogs/` holds dated change notes — add a dated file there for a substantial change. There is no root `CHANGELOG.md` in this repo.
+- The product requirements (PRD), per-flow specs, plans and audits moved to the owner's notes (private). What changed is in the commits and PRs.
 
 ---
 
@@ -118,21 +122,15 @@ The app is local-first, and everything above works with no network. One feature 
 
 ### Issue tracker
 
-Issues live as GitHub issues in `bckizildemir/Purrtine`, managed via the `gh` CLI. See `docs/agents/issue-tracker.md`.
+Issues live as GitHub issues in `bckizildemir/Purrtine`, managed via the `gh` CLI.
 
 ### Triage labels
 
-The five canonical triage roles, used verbatim as label strings. All five exist in the tracker as of 2026-09-09. See `docs/agents/triage-labels.md`.
+The five canonical triage roles, used verbatim as label strings. All five exist in the tracker as of 2026-09-09.
 
-### Domain docs
+### Domain words
 
-Single-context — `GLOSSARY.md` and `docs/adr/` at the repo root. See `docs/agents/domain.md`.
-
-### Coordinator and session briefs
-
-Read `docs/agents/coordinator.md` when you coordinate a batch: start implement sessions, review their
-PRs, or merge them. Start each session from `docs/agents/implement-session-prompt.md`; review each PR
-with `docs/agents/pr-review-brief.md`.
+`GLOSSARY.md` names the words the code uses. It is not a decision log.
 
 ### Documentation audits
 

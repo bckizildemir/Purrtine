@@ -52,9 +52,9 @@ Agents and the local loop run only the changed suites with `--only`; CI runs the
 | `PurrtineTests/`, `PurrtineUITests/` | Unit and UI tests |
 | `functions/` | Firebase Cloud Function for the task assistant's fallback interpreter |
 | `Scripts/` | Build lock wrapper, coverage check |
-| `documentation/` | Changelogs, localization guidelines, App Store privacy answers |
-| `docs/` | Agent docs, ADRs, flow reports, legal pages (GitHub Pages) |
-| `GLOSSARY.md`, `docs/adr/` | Domain language and architecture decision records |
+| `documentation/` | Localization guidelines, App Store privacy answers |
+| `docs/` | Flow reports, legal pages (GitHub Pages) |
+| `GLOSSARY.md` | Domain language |
 
 ## Contributing
 
