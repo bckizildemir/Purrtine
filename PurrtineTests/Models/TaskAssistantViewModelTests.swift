@@ -1219,7 +1219,8 @@ struct TaskAssistantViewModelTests {
             taskWriter: fixture.writer,
             userDefaults: freshUserDefaults(cloudConsentGranted: true)
         )
-        sut.draftText = "this phrase matches nothing heuristically"
+        // An order the local rules cannot place: only such text may bring a done card from the AI.
+        sut.draftText = "complete it please"
 
         await sut.sendCurrentDraft(tasks: [fixture.task])
         let confirmation = try #require(sut.pendingConfirmation)
@@ -1285,7 +1286,8 @@ struct TaskAssistantViewModelTests {
             taskWriter: fixture.writer,
             userDefaults: freshUserDefaults(cloudConsentGranted: true)
         )
-        sut.draftText = "this phrase matches nothing heuristically"
+        // An order the local rules cannot place: only such text may bring a done card from the AI.
+        sut.draftText = "complete it please"
 
         await sut.sendCurrentDraft(tasks: [fixture.task])
 

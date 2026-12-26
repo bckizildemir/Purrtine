@@ -94,7 +94,7 @@ struct TaskAssistantReportedTaskTests {
         task.assignedCats = [cat]
         container.mainContext.insert(cat)
         container.mainContext.insert(task)
-        #expect(TaskAssistantInterpreter().refusesCloudCompletion(text, tasks: [task]) == refused)
+        #expect(TaskAssistantInterpreter().allowsDoneCard(for: task, typed: text, tasks: [task]) != refused)
     }
 
     private func recordedCare(for text: String) throws -> CareTaskCategory? {

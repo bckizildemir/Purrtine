@@ -28,7 +28,7 @@ struct TaskAssistantCareReport {
         pastStem(of: word) != nil
     }
 
-    private static func pastStem(of word: String) -> String? {
+    static func pastStem(of word: String) -> String? {
         turkishStems.first { stem in
             word.hasPrefix(stem) && word.dropFirst(stem.count)
                 .range(of: turkishPastEnding, options: .regularExpression) != nil
@@ -54,13 +54,18 @@ struct TaskAssistantCareReport {
     /// The sentences of a text without its note ("not al", "because …"). A comma parts two only
     /// before "I" ("I didn't forget, I fed Luna"), never inside "I haven't, actually, fed Luna".
     static func parts(of text: String) -> [String] {
-        let unmarked = text.replacing(#/^\s*(?i:not al|notes?:|not:)[\s:,]*/#, with: "")
+        withoutNote(text).split(separator: #/[.!?;]+(?:\s+|$)|\n|,\s*(?=[Ii]\s)/#).map(String.init)
+    }
+
+    /// The text without its note.
+    static func withoutNote(_ text: String) -> Substring {
+        let unmarked = String(text.replacing(#/^\s*(?i:not al|notes?:|not:)[\s:,]*/#, with: ""))
         let noteStarts = [#"\bnot al\b"#, #"\bnotes?:"#, #"\bnot:"#, #"\bbecause\b"#, #"\bçünkü\b"#]
             .compactMap { unmarked.range(of: $0, options: [.regularExpression, .caseInsensitive])?.lowerBound }
         let head = unmarked[..<(noteStarts.min() ?? unmarked.endIndex)]
         // "Because she cried, I fed Luna" opens with the reason: nothing comes before it.
         let body = head.allSatisfy(\.isWhitespace) ? unmarked[...] : head
-        return body.split(separator: #/[.!?;]+(?:\s+|$)|\n|,\s*(?=[Ii]\s)/#).map(String.init)
+        return Substring(body)
     }
 
     /// Whether this part alone says, plainly, that care was done. The task is chosen from these only.

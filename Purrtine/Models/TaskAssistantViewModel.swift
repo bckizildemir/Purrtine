@@ -99,21 +99,22 @@ final class TaskAssistantViewModel {
         defer { isProcessing = false }
 
         if let cloudResult = try? await cloudInterpreter.interpret(text: text, tasks: tasks, referenceDate: Date()),
-           interpreter.refusesCloudCompletion(text, tasks: tasks) == false || offersCompletion(cloudResult) == false {
+           completionTasks(in: cloudResult).allSatisfy({ interpreter.allowsDoneCard(for: $0, typed: text, tasks: tasks) }) {
             return (cloudResult, true)
         }
 
         return (heuristicResult, false)
     }
 
-    private func offersCompletion(_ interpretation: TaskAssistantInterpreter.Interpretation) -> Bool {
+    /// The tasks the answer would let one tap record as done.
+    private func completionTasks(in interpretation: TaskAssistantInterpreter.Interpretation) -> [CareTask] {
         let actions: [TaskAssistantAction] = switch interpretation {
         case .confirmation(let confirmation): [confirmation.action]
         case .clarification(let clarification): clarification.suggestions.map(\.action)
         case .taskDisambiguation, .intentSelection, .assistantMessage: []
         }
-        return actions.contains { action in
-            if case .complete = action { true } else { false }
+        return actions.compactMap { action in
+            if case .complete(let task, _, _, _, _) = action { task } else { nil }
         }
     }
 

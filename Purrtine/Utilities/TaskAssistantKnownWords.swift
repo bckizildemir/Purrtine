@@ -55,7 +55,8 @@ struct TaskAssistantKnownWords {
     }
 
     private func isFiller(_ word: String) -> Bool {
-        if word.allSatisfy(\.isNumber) || Self.filler.contains(word) || nouns.contains(word) {
+        // "8de" is "8'de" typed without the apostrophe.
+        if word.wholeMatch(of: #/[0-9]+(?:de|da|te|ta)?/#) != nil || Self.filler.contains(word) || nouns.contains(word) {
             return true
         }
         // "mamasini", "kumunu", "Lunaya"; "lunas" is "Luna's" typed without the apostrophe.
@@ -73,7 +74,7 @@ struct TaskAssistantKnownWords {
                 && word.wholeMatch(of: #/.*[dt][iu](n|niz|nuz)/#) == nil)
     }
 
-    private static var turkishEnding: Regex<Substring> {
+    static var turkishEnding: Regex<Substring> {
         #/(?:ler|lar)?(?:si|su|im|um|in|un|i|u|m|n)?(?:miz|muz)?(?:(?:y|n)?(?:in|un|i|u|a|e))?(?:(?:d|t)(?:an|en|a|e))?(?:ki)?/#
     }
 
@@ -83,7 +84,9 @@ struct TaskAssistantKnownWords {
         "and we are done", "later than usual", "cleaned up", "bi baktim kum dolmus", "mama yedi", "before work", "evden cikmadan", "ise gitmeden"
     ]
 
-    private static let ownIntake = ["took my", "had my", "ate my", "drank my"]
+    private static let ownIntake = [
+        "took my", "had my", "ate my", "drank my", "i ate", "we ate", "my teeth", "my hair", "sacimi"
+    ]
 
     /// Past forms and participles, and the orders to the app ("complete", "tamamla").
     private static let englishPastVerbs: Set<String> = [
@@ -106,7 +109,8 @@ struct TaskAssistantKnownWords {
         "i", "we", "ive", "weve", "the", "a", "an", "her", "him", "his", "it", "them", "their", "my",
         "our", "some", "to", "for", "of", "with", "in", "on", "at", "out", "and", "is", "are", "was",
         "were", "has", "have", "been", "got", "ok", "okay", "yes", "also", "too", "again", "all",
-        "both", "already", "just", "now", "finally",
+        "both", "already", "just", "now", "finally", "myself", "good", "after", "around", "work", "home",
+        "ago", "hour", "hours", "minute", "minutes",
         "ben", "biz", "de", "da", "bir", "bu", "ve", "ile", "icin", "ona", "onu", "onun", "onlari",
         "hepsini", "hepsine", "hep", "tum", "butun", "her", "tamam", "evet",
         // Day and time.
@@ -114,7 +118,7 @@ struct TaskAssistantKnownWords {
         "am", "pm", "early", "earlier",
         "dun", "bugun", "sabah", "aksam", "oglen", "ogle", "gece", "saat", "once", "az", "biraz",
         "simdi", "demin", "tam", "yeni", "yine", "tekrar", "hemen", "zaten", "artik", "bile", "erken",
-        "gec", "kadar", "civarinda", "civari", "sularinda", "bekleyip", "guzelce",
+        "gec", "dakika", "isten", "eve", "gelince", "kadar", "civarinda", "civari", "sularinda", "bekleyip", "guzelce",
         // Amounts.
         "one", "two", "three", "half", "cup", "cups", "scoops", "spoon", "spoons", "spoonful",
         "pouch", "gram", "grams", "g", "gr", "ml", "mg", "tablet", "tablets", "drop", "drops",

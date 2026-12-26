@@ -5,10 +5,11 @@ import Foundation
 /// about, so "Luna su içti" (the cat drank) or "I took my medicine" stay as typed and are asked.
 /// It teaches words only: the allow list and every refusal still read the result.
 enum TaskAssistantPlainWording {
-    static func apply(to text: String) -> String {
+    static func apply(to text: String, catNames: [String]) -> String {
         // "Dişlerini fırçaladım" is teeth, not the coat.
         let namesTeeth = text.range(of: #"\bdi[sş]"#, options: [.regularExpression, .caseInsensitive]) != nil
-        return (namesTeeth ? rules : rules + [coatRule]).reduce(text) { result, rule in
+        let all = [tookRule(catNames: catNames)] + rules
+        return (namesTeeth ? all : all + [coatRule]).reduce(text) { result, rule in
             result.replacingOccurrences(
                 of: rule.pattern,
                 with: rule.template,
@@ -25,6 +26,17 @@ enum TaskAssistantPlainWording {
     private static let medicine = #"\b((?:hap|ila[cç])\w*)"#
     private static let owned = #"((?:the |her |his |\w+['’]s )?)"#
 
+    /// "Luna took her pill": only with the cat as the one who took it. "I just took her medicine"
+    /// is the person's own act and stays as typed.
+    private static func tookRule(catNames: [String]) -> Rule {
+        let subjects = (catNames.filter { $0.isEmpty == false }.map(NSRegularExpression.escapedPattern) + ["the cat"])
+            .joined(separator: "|")
+        return (
+            #"\b(\#(subjects))((?: (?:just|already|finally|also|has))*) (?:took|had) (her|his) (pill|pills|medicine|meds|medication)\b"#,
+            "$1$2 gave $3 $4"
+        )
+    }
+
     private static let coatRule: Rule = (#"\bf[iıİ]r[cç]ala(?=d[iıİ])"#, "tara")
 
     private static let rules: [Rule] = [
@@ -32,15 +44,14 @@ enum TaskAssistantPlainWording {
         (#"\btopped (?:up|off) \#(owned)water\b"#, "refilled $1water"),
         (#"\btopped \#(owned)water (?:up|off)\b"#, "refilled $1water"),
         (#"\bemptied (the )?litter\b"#, "cleaned $1litter"),
-        (#"(?<!\bI )(?<!\bwe )\b(?:took|had) (her|his) (pill|pills|medicine|meds|medication)\b"#, "gave $1 $2"),
         (food + #" yed[iıİ]"# + atEnd, "$1 verdim"),
         (food + #" koydu([mk])\b"#, "$1 verdi$2"),
         (medicine + #" i[cç]t[iıİ]"# + atEnd, "$1 verdim"),
         (medicine + #" yutturdu([mk])\b"#, "$1 verdi$2"),
-        (#"\b(suyunu|su) de[gğ]i[sş]tirdi([mk])\b"#, "$1 tazeledi$2"),
-        (#"\b(suyunu|su) koydu([mk])\b"#, "$1 tazeledi$2"),
-        (#"\b(suyunu|su kab[iıİ]n[iıİ]) doldurdu([mk])\b"#, "$1 tazeledi$2"),
-        (#"\b(suyunu|su kab[iıİ]n[iıİ]|su) yeniledi([mk])\b"#, "$1 tazeledi$2"),
+        (#"\b(suyunu|suyu|su) de[gğ]i[sş]tirdi([mk])\b"#, "$1 tazeledi$2"),
+        (#"\b(suyunu|suyu|su) koydu([mk])\b"#, "$1 tazeledi$2"),
+        (#"\b(suyunu|suyu|su kab[iıİ]n[iıİ]) doldurdu([mk])\b"#, "$1 tazeledi$2"),
+        (#"\b(suyunu|suyu|su kab[iıİ]n[iıİ]|su) yeniledi([mk])\b"#, "$1 tazeledi$2"),
         (#"\b(kum kab[iıİ]n[iıİ]|tuvaletini) y[iıİ]kad[iıİ]([mk])\b"#, "$1 temizledi$2"),
         // "akşam yemeğini verdim" is the meal. Last: a rewrite above may end in "verdim".
         (#"\byeme[gğ]in[iıİ](?= verdi)"#, "yemek")

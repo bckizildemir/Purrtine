@@ -123,7 +123,7 @@ struct TaskAssistantAllowListTests {
         Report(text: "kumunu eledim", done: .litter)
     ])
     func aReportThatIsStillAsked(report: Report) throws {
-        #expect(try card(for: report.text)?.category != report.done)
+        #expect(try card(for: report.text) == nil)
     }
 
     /// Asked in round one, taught since.
@@ -330,6 +330,36 @@ struct TaskAssistantAllowListTests {
     func aCardNeverNamesAnotherCare(report: Report) throws {
         let found = try card(for: report.text, appTitles: true)?.category
         #expect(found == nil || found == report.done)
+    }
+
+    /// Template titles must still get cards, not only avoid wrong ones.
+    @Test(arguments: [
+        Report(text: "I fed Luna", done: .feeding),
+        Report(text: "mama verdim", done: .feeding),
+        Report(text: "I refilled the water bowl", done: .water),
+        Report(text: "suyu degistirdim", done: .water),
+        Report(text: "I gave Luna her medicine", done: .medication),
+        Report(text: "Lunaya ilacini verdim", done: .medication),
+        Report(text: "I cleaned the litter box", done: .litter),
+        Report(text: "kumunu temizledim", done: .litter),
+        Report(text: "I brushed Luna", done: .grooming),
+        Report(text: "Lunayi taradim", done: .grooming)
+    ])
+    func templateTitlesStillGetTheirCard(report: Report) throws {
+        #expect(try card(for: report.text, appTitles: true)?.category == report.done)
+    }
+
+    @Test(arguments: ["I fed Luna today and yesterday", "Dün Luna'yı besledim bugün de"])
+    func twoDaysGetTheirOwnMessage(text: String) throws {
+        let container = try TestModelContainerFactory.makeInMemoryContainer()
+        let task = CareTask(title: "Feeding", category: .feeding)
+        container.mainContext.insert(task)
+        let result = TaskAssistantInterpreter().interpret(text: text, tasks: [task])
+        guard case .assistantMessage(let message) = result else {
+            Issue.record("expected a message")
+            return
+        }
+        #expect(message == String(localized: .taskAssistantWhichDay))
     }
 
     /// The named care has no task: another task's verb ("verdim") must not take its place.
