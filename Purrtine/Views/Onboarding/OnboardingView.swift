@@ -9,6 +9,9 @@ struct OnboardingView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var currentStep: OnboardingStep = .welcome
     @State private var direction: OnboardingStepDirection = .forward
+    /// The step to show once a turn of direction has been rendered.
+    @State private var pendingStep: OnboardingStep?
+    @State private var isChangingStep = false
     /// Built on first appearance, because its dependencies come from the environment.
     @State private var taskSetupModel: OnboardingTaskSetupModel?
     
@@ -60,6 +63,14 @@ struct OnboardingView: View {
                     }
                     .transition(stepTransition)
                 }
+                // The next step's button sits where the last one did, so a second tap would press it.
+                .allowsHitTesting(isChangingStep == false)
+                // The leaving step keeps the removal transition of its last render, so after a turn
+                // the step changes only once the new direction is in place.
+                .onChange(of: direction) {
+                    guard let pendingStep else { return }
+                    show(pendingStep)
+                }
             }
         }
         .onAppear {
@@ -98,20 +109,23 @@ struct OnboardingView: View {
     }
 
     private func go(to step: OnboardingStep, direction newDirection: OnboardingStepDirection) {
-        let move = {
-            withAnimation(Motion.resolve(Motion.screen, reduceMotion: reduceMotion)) {
-                currentStep = step
-                onboardingManager.currentStep = step
-            }
-        }
+        isChangingStep = true
         guard newDirection != direction else {
-            move()
+            show(step)
             return
         }
-        // The leaving step keeps the removal transition of its last render, so a turn has to be
-        // rendered before the step changes.
+        pendingStep = step
         direction = newDirection
-        Task { move() }
+    }
+
+    private func show(_ step: OnboardingStep) {
+        pendingStep = nil
+        withAnimation(Motion.resolve(Motion.screen, reduceMotion: reduceMotion)) {
+            currentStep = step
+            onboardingManager.currentStep = step
+        } completion: {
+            isChangingStep = false
+        }
     }
 }
 
