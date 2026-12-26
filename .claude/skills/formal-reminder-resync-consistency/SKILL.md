@@ -36,7 +36,8 @@ Files: `Purrtine/Utilities/NotificationResyncCoordinator.swift`, `NotificationMa
 `CareTaskReminderSelection.swift`, `CareTaskWriter.swift`, `NotificationActionCoordinator.swift`,
 `CatDeletionService.swift`, `StagedDeleteWatch.swift`, `SnoozeCancellation.swift`, `Purrtine/PurrtineApp.swift`.
 
-Sync commit: `b469277` (2026-12-26; re-read: only the title of the "not saved" notice changed. No TLA+ change).
+Sync commit: `e85a9ce` (2026-12-26; model changed with the code: snoozes are refreshed by each pass, edits move them, removal goes by identifier; rule LineIsTrue added. All resync, snooze and day rules hold).
+Earlier sync commit: `b469277` (2026-12-26; re-read: only the title of the "not saved" notice changed. No TLA+ change).
 Earlier sync commit: `4d5e59a` (2026-12-26; re-read the "not saved" and "today is open too" change: a snooze's text and its
 `userInfo` gained a line, the coordinator posts a notice when a write fails, and the notice takes the tapped title.
 No pending-set, completion or schedule transition changed, so no TLA+ change).
