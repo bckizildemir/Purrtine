@@ -405,10 +405,19 @@ final class NotificationManager:
         }
     }
 
+    /// A pending snooze with a fire time, as a selection pass sees it.
+    private struct TimedSnooze {
+        let day: SnoozeDay
+        let fireDate: Date
+        /// Its text says that the day it rings on is open too.
+        let saysFireDayIsOpen: Bool
+    }
+
     /// Whether a pending snooze is the alert of a scheduled reminder or follow-up, which then stays
-    /// out. Within `sameAlertWindow` it is, for any day of the task: "tomorrow" lands on the next
-    /// day's reminder, and one alert rings for both, while each day stays open on its own. A day put
-    /// off to a later day also loses its "overdue" follow-up.
+    /// out, within `sameAlertWindow`. For another day of the task that holds only for the day the
+    /// snooze rings on, because its text can name that one: "tomorrow" lands on the next day's
+    /// reminder, one alert rings for both, and each day stays open on its own. A day put off to a
+    /// later day also loses its "overdue" follow-up.
     private static func snooze(
         of snoozeDay: SnoozeDay,
         firingAt snoozeDate: Date,
@@ -417,16 +426,31 @@ final class NotificationManager:
         isFollowUp: Bool
     ) -> Bool {
         guard snoozeDay.taskId == alertDay.taskId else { return false }
-        if abs(snoozeDate.timeIntervalSince(alertDate)) <= sameAlertWindow { return true }
-        return isFollowUp && snoozeDay == alertDay && careDay(of: snoozeDate) > careDay(of: alertDate)
+        let isClose = abs(snoozeDate.timeIntervalSince(alertDate)) <= sameAlertWindow
+        guard snoozeDay == alertDay else {
+            return isClose && alertDay.day == Calendar.current.startOfDay(for: snoozeDate)
+        }
+        return isClose || (isFollowUp && careDay(of: snoozeDate) > careDay(of: alertDate))
     }
 
     /// The day `date` belongs to for a caregiver: the hours before `ReminderDayPart.dayStartHour` are
     /// still the night before, so a short snooze past midnight is not "tomorrow".
-    private static func careDay(of date: Date) -> Date {
-        let calendar = Calendar.current
-        let shifted = calendar.date(byAdding: .hour, value: -ReminderDayPart.dayStartHour, to: date) ?? date
-        return calendar.startOfDay(for: shifted)
+    static func careDay(of date: Date, calendar: Calendar = .current) -> Date {
+        let day = calendar.startOfDay(for: date)
+        // By the clock, not by hours elapsed: the night the clock jumps is an hour short or long.
+        guard calendar.component(.hour, from: date) < ReminderDayPart.dayStartHour else { return day }
+        return calendar.date(byAdding: .day, value: -1, to: day) ?? day
+    }
+
+    /// Adds or takes away the line that says `day` is open too, always the last line of the body.
+    private static func setOpenDay(_ day: Date?, in content: UNMutableNotificationContent) {
+        if content.userInfo[coveredDayKey] != nil, let end = content.body.lastIndex(of: "\n") {
+            content.body = String(content.body[..<end])
+        }
+        content.userInfo[coveredDayKey] = day?.timeIntervalSince1970
+        if day != nil {
+            content.body += "\n" + String(localized: .notificationSnoozeTodayOpenToo)
+        }
     }
 
     private static func snoozeFireDate(of request: UNNotificationRequest) -> Date? {
@@ -498,8 +522,11 @@ final class NotificationManager:
         try Task.checkCancellation()
 
         let now = Date()
+        // Before anything is left out: what each snooze stands for may have changed since its tap.
+        let snoozes = remindersOn ? try await refreshedSnoozes(for: infos, now: now) : []
+        try Task.checkCancellation()
         let pass = remindersOn
-            ? selectedReminderCandidates(for: infos, now: now, snoozes: pendingRequests.filter(Self.isSnooze))
+            ? selectedReminderCandidates(for: infos, now: now, snoozes: snoozes)
             : ReminderSelectionPass(selected: [], candidateCount: 0, cutSeriesEnds: [])
         var wantedRequests = pass.selected.map(reminderRequest(for:))
         // The nudge shares the diff: an unchanged one is kept, a moved one replaced in place under
@@ -551,26 +578,16 @@ final class NotificationManager:
     private func selectedReminderCandidates(
         for infos: [NotificationScheduleInfo],
         now: Date,
-        snoozes: [UNNotificationRequest]
+        snoozes: [TimedSnooze]
     ) -> ReminderSelectionPass {
-        let timedSnoozes = snoozes.compactMap { snooze in
-            Self.snoozeFireDate(of: snooze).map { (day: SnoozeDay(snooze), fireDate: $0) }
-        }
         var candidates: [CareTaskReminderCandidate] = []
         var cutSeriesEnds: [Date] = []
-        let eligibleInfos = infos.filter {
-            NotificationSchedulingEligibility.allows(
-                info: $0,
-                settings: settings,
-                authorizationStatus: authorizationStatus
-            )
-        }
-        for info in eligibleInfos {
+        for info in eligible(infos) {
             let series = reminderCandidates(for: info, now: now)
             candidates += series.candidates.filter { candidate in
                 let day = SnoozeDay(taskId: info.taskId.uuidString, occurrence: candidate.occurrenceDate)
-                return timedSnoozes.contains {
-                    Self.snooze(
+                return snoozes.contains {
+                    ($0.day == day || $0.saysFireDayIsOpen) && Self.snooze(
                         of: $0.day,
                         firingAt: $0.fireDate,
                         standsInFor: day,
@@ -589,6 +606,73 @@ final class NotificationManager:
             candidateCount: candidates.count,
             cutSeriesEnds: cutSeriesEnds
         )
+    }
+
+    private func eligible(_ infos: [NotificationScheduleInfo]) -> [NotificationScheduleInfo] {
+        infos.filter {
+            NotificationSchedulingEligibility.allows(
+                info: $0,
+                settings: settings,
+                authorizationStatus: authorizationStatus
+            )
+        }
+    }
+
+    /// The pending snoozes, each with the line about another open day brought in line with the
+    /// schedules of now: an edit or a time-zone change can move that day onto a snooze or off it. A
+    /// snooze that cannot be written again says nothing, so that day keeps its own alert.
+    private func refreshedSnoozes(
+        for infos: [NotificationScheduleInfo],
+        now: Date
+    ) async throws -> [TimedSnooze] {
+        var refreshed: [TimedSnooze] = []
+        // In the queue, so a snooze that is being cancelled is never written back.
+        try await inSnoozeQueue { [notificationCenter] in
+            // An alert that is just past was still the snooze's.
+            let earlier = now.addingTimeInterval(-Self.sameAlertWindow)
+            let alerts = self.eligible(infos).flatMap { self.reminderCandidates(for: $0, now: earlier).candidates }
+            for request in await notificationCenter.pendingNotificationRequests() where Self.isSnooze(request) {
+                guard let fireDate = Self.snoozeFireDate(of: request) else { continue }
+                let day = SnoozeDay(request)
+                let fireDay = Calendar.current.startOfDay(for: fireDate)
+                let standsForFireDay = alerts.contains { alert in
+                    let alertDay = SnoozeDay(taskId: alert.info.taskId.uuidString, occurrence: alert.occurrenceDate)
+                    return alertDay != day && Self.snooze(
+                        of: day,
+                        firingAt: fireDate,
+                        standsInFor: alertDay,
+                        firingAt: alert.fireDate,
+                        isFollowUp: alert.isOverdue
+                    )
+                }
+                var says = request.content.userInfo[Self.coveredDayKey] != nil
+                if says != standsForFireDay {
+                    let openDay = standsForFireDay ? fireDay : nil
+                    says = await self.rewrite(request, firingAt: fireDate, openDay: openDay) && standsForFireDay
+                }
+                refreshed.append(TimedSnooze(day: day, fireDate: fireDate, saysFireDayIsOpen: says))
+            }
+        }
+        return refreshed
+    }
+
+    /// Replaces a pending snooze with the same one under new text. Returns whether it did.
+    private func rewrite(_ snooze: UNNotificationRequest, firingAt fireDate: Date, openDay: Date?) async -> Bool {
+        let interval = fireDate.timeIntervalSinceNow
+        guard interval > 0, let content = snooze.content.mutableCopy() as? UNMutableNotificationContent else {
+            return false
+        }
+        Self.setOpenDay(openDay, in: content)
+        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: interval, repeats: false)
+        do {
+            try await notificationCenter.add(
+                UNNotificationRequest(identifier: snooze.identifier, content: content, trigger: trigger)
+            )
+            return true
+        } catch {
+            debugLog("Could not rewrite snooze \(snooze.identifier): \(error.localizedDescription)")
+            return false
+        }
     }
 
     private func reminderRequest(for candidate: CareTaskReminderCandidate) -> UNNotificationRequest {
@@ -919,8 +1003,8 @@ final class NotificationManager:
             let pendingSnoozes = pending
                 .filter { Self.isSnooze($0) && $0.identifier != identifier }
                 .sorted { Self.snoozeCreationStamp($0) < Self.snoozeCreationStamp($1) }
-            // Re-check after the read and before the cap removes anything: a snooze that is dropped
-            // here must not have cost another task its reminder.
+            // Re-check after the read: a snooze that is dropped here must not have cost another task
+            // its reminder.
             guard isCurrent() else { return }
             guard self.areRemindersOn else { throw NotificationSchedulingError.remindersOff }
             // The snooze this one replaces frees its slot, so it does not count toward the cap.
@@ -928,11 +1012,8 @@ final class NotificationManager:
             let replaced = sameDay.map(\.identifier)
             let others = pendingSnoozes.filter { SnoozeDay($0) != snoozeDay }
             let overflow = others.count - (CareTaskReminderSelection.snoozeSlots - 1)
-            if overflow > 0 {
-                notificationCenter.removePendingNotificationRequests(
-                    withIdentifiers: others.prefix(overflow).map(\.identifier)
-                )
-            }
+            // They go only after the add: a failed one must cost nobody an alert.
+            let evicted = others.prefix(max(0, overflow)).map(\.identifier)
             // A scheduled alert of this task close to the snooze is the same alert. Only the later of
             // the two times stays, so a later resync never brings the other one back.
             let alerts = pending.compactMap { alert -> (request: UNNotificationRequest, date: Date)? in
@@ -943,7 +1024,11 @@ final class NotificationManager:
                 }
                 return (alert, date)
             }
-            let close = alerts.filter { abs($0.date.timeIntervalSince(requestedDate)) <= Self.sameAlertWindow }
+            let close = alerts.filter { alert in
+                let day = SnoozeDay(alert.request).day
+                return abs(alert.date.timeIntervalSince(requestedDate)) <= Self.sameAlertWindow
+                    && (day == snoozeDay.day || day == Calendar.current.startOfDay(for: requestedDate))
+            }
             let fireDate = close.map(\.date).reduce(requestedDate, max)
             let covered = alerts.filter { alert in
                 Self.snooze(
@@ -968,8 +1053,7 @@ final class NotificationManager:
                 $0.content.userInfo[Self.coveredDayKey] as? Double == fireDay.timeIntervalSince1970
             }
             if standsForFireDay {
-                content.body += "\n" + String(localized: .notificationSnoozeTodayOpenToo)
-                content.userInfo[Self.coveredDayKey] = fireDay.timeIntervalSince1970
+                Self.setOpenDay(fireDay, in: content)
             }
             // Without a day nothing can be matched against it.
             if info.occurrenceDate != nil {
@@ -992,7 +1076,7 @@ final class NotificationManager:
             // Only now that the new one is pending do the old ones go.
             self.newestScheduledSnoozeTap[snoozeDay] = tap
             wasScheduled = true
-            let gone = replaced + covered.map(\.request.identifier)
+            let gone = replaced + evicted + covered.map(\.request.identifier)
             if gone.isEmpty == false {
                 notificationCenter.removePendingNotificationRequests(withIdentifiers: gone)
             }

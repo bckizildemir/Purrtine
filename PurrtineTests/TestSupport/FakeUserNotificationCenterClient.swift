@@ -15,6 +15,8 @@ final class FakeUserNotificationCenterClient: UserNotificationCenterClient {
     var categories: [Set<UNNotificationCategory>] = []
     var requestAuthorizationResult = true
     var addError: (any Error)?
+    /// Fails only the adds it returns `true` for.
+    var refusesAdd: ((UNNotificationRequest) -> Bool)?
     /// Runs before each `add`, so a test can hold a schedule pass open.
     var addHandler: (@MainActor () async -> Void)?
     var requestAuthorizationError: Error?
@@ -25,6 +27,9 @@ final class FakeUserNotificationCenterClient: UserNotificationCenterClient {
         await addHandler?()
         if let addError {
             throw addError
+        }
+        if refusesAdd?(request) == true {
+            throw CocoaError(.featureUnsupported)
         }
         addedRequests.append(request)
         // As the system does: an add with a pending identifier replaces that request.
