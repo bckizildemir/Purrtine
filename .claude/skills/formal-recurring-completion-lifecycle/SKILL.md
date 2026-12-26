@@ -120,7 +120,8 @@ refused rather than mapped to the open one, which would break `CompletesTheOccur
 
 `run.sh` lists the exact anchor lines per file.
 
-Sync commit: `924423d` (2026-12-26; re-read since `b0405a9`: the interpreter no longer reads a comma amount ("1,5 ml") as a time of day. Input reading only. No TLA+ transition changes).
+Sync commit: `11b8db1` (2026-12-26; re-read since `924423d`: more question words stop Whiskers from offering a completion. Input reading only. No TLA+ transition changes).
+Earlier sync note, `924423d`: (2026-12-26; re-read since `b0405a9`: the interpreter no longer reads a comma amount ("1,5 ml") as a time of day. Input reading only. No TLA+ transition changes).
 Earlier sync note, `b0405a9`: (2026-12-26; re-read since `f3ac2e4`: Whiskers offers no completion for a question, and no card for a task done today whose open day is later; a card names the open day when it is not today. These only stop or relabel a completion before it starts; what a completion records is as before. No TLA+ transition changes).
 Earlier sync note, `f3ac2e4`: (2026-12-26; re-read since `f9f5dbf`: a Whiskers confirm refused after its card now shows the day's own reason, and the interpreter reads the Turkish passive ending "-ndi". Both change only which text or task match the user gets; what a completion records is as before. No TLA+ transition changes).
 Earlier sync note, `f9f5dbf`: (2026-12-26; re-read since `4da2b8d`: the retry screen only moves when the launch work runs; deleting the last caregiver is now refused; `CareTaskWriter.complete` records the completion as before and only skips the snooze cancel when an older day than the open one is recorded; the coordinator picks another notice text for a missing caregiver. Schedules and completions change as before. Snooze is outside this model. No TLA+ transition changes).
