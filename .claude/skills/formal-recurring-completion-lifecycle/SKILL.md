@@ -120,7 +120,10 @@ refused rather than mapped to the open one, which would break `CompletesTheOccur
 
 `run.sh` lists the exact anchor lines per file.
 
-Sync commit: `581c924` (2026-12-26; re-read where `d703765` and `cb518c4` meet. `NotificationManager` changed only in which alert and snooze stay pending. Whiskers changed only which card shows: more postpone, open and question words, and a card confirmed on a later day is shown again instead of recording. What a completion records is as before. No TLA+ transition changes. The notes below are from the single branches).
+Sync commit: `774fd8d` (2026-12-26; re-read where the empty-state branch meets `release/next`. `NotificationManager`
+and `TaskAssistantViewModel` came in unchanged from `release/next` (note below); this branch adds only the
+picture and sizing of the two empty states in `TaskCalendarView`, which touch no completion. No TLA+ transition
+changes). Earlier sync commit: `581c924` (2026-12-26; re-read where `d703765` and `cb518c4` meet. `NotificationManager` changed only in which alert and snooze stay pending. Whiskers changed only which card shows: more postpone, open and question words, and a card confirmed on a later day is shown again instead of recording. What a completion records is as before. No TLA+ transition changes. The notes below are from the single branches).
 Branch sync commit: `d703765` (2026-12-26; `NotificationManager` changed only in which scheduled alert and snooze it keeps
 pending. No completion, schedule or `occurrenceDate` change. No TLA+ transition changes).
 Branch sync commit: `2a73e9b` (2026-12-26; `TaskCalendarView` changed only how its empty states are sized. No TLA+
