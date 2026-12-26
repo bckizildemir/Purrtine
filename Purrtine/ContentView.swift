@@ -18,13 +18,17 @@ struct ContentView: View {
     let onboardingManager = OnboardingManager.shared
 
     var body: some View {
-        Group {
+        ZStack {
             if onboardingManager.hasCompletedOnboarding {
                 mainTabView
+                    .transition(.opacity)
             } else {
                 OnboardingView()
+                    .transition(.opacity)
             }
         }
+        // Opacity only, so it needs no Reduce Motion gate.
+        .animation(Motion.screen, value: onboardingManager.hasCompletedOnboarding)
         .onAppear {
             #if DEBUG
             // DebugDataService.createSampleData(in: ModelContext(...))
