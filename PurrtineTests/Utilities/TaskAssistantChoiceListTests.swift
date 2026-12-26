@@ -67,10 +67,15 @@ struct TaskAssistantChoiceListTests {
         #expect(fixture.feeding.completions.isEmpty)
 
         _ = await sut.confirmPendingAction(in: fixture.container.mainContext)
-        let saved = try #require(sut.taskCompletionRequest.map { ($0.initialSelectedCats.map(\.id), $0.completedForDate) }
-            ?? fixture.feeding.completions.first.map { ($0.cats.map(\.id), Optional($0.completedForDate)) })
-        #expect(saved.0 == [fixture.luna.id])
-        #expect(Calendar.current.isDateInToday(saved.1 ?? Date()))
+        // Split up: the CI compiler cannot type-check one expression over both.
+        let requestedCats: [UUID]? = sut.taskCompletionRequest?.initialSelectedCats.map(\.id)
+        let recordedCats: [UUID]? = fixture.feeding.completions.first?.cats.map(\.id)
+        let cats: [UUID] = try #require(requestedCats ?? recordedCats)
+        let day: Date? = sut.taskCompletionRequest != nil
+            ? sut.taskCompletionRequest?.completedForDate
+            : fixture.feeding.completions.first?.completedForDate
+        #expect(cats == [fixture.luna.id])
+        #expect(Calendar.current.isDateInToday(day ?? Date()))
     }
 
     @Test
