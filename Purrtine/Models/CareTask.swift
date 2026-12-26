@@ -339,9 +339,15 @@ extension CareTask {
     }
 
     var isOverdue: Bool {
+        isOverdue(at: Date())
+    }
+
+    /// Whether the open occurrence's due time has passed at `referenceDate`. Callers that already work
+    /// from a reference date (the assistant's ranking) pass it, so one answer does not mix two "nows".
+    func isOverdue(at referenceDate: Date) -> Bool {
         guard status == .pending || status == .inProgress || status == .overdue else { return false }
         guard let activeDueDate else { return false }
-        return activeDueDate < Date()
+        return activeDueDate < referenceDate
     }
     
     var isRecurring: Bool {

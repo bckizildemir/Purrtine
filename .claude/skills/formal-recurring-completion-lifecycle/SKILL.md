@@ -120,6 +120,7 @@ refused rather than mapped to the open one, which would break `CompletesTheOccur
 `run.sh` lists the exact anchor lines per file.
 
 Sync commit: `0784d73` (2026-12-24; re-read the stale postpone-card fix against the model: Whiskers now stores `TaskAssistantConfirmation.openOccurrence` for a postpone card as well as a completion card, and `confirmPendingAction` passes that day to `taskWriter.snooze`. The completion path still passes `pendingConfirmation.openOccurrence` as `expectedOccurrence` when the card names no day; those anchors still match. Snooze stays outside this model's bounds. No TLA+ transition or anchor changes. Previous sync `1c32b23`).
+Merged branch sync commit: `3a0e16288ca33e0ffdeb7d22c277d7ed2b842b8e` (2026-12-21; re-read the assistant overdue fix against the model: `CareTask.isOverdue` now delegates to `isOverdue(at:)`, and `TaskAssistantInterpreter` ranks with `isOverdue(at: referenceDate)` instead of the wall clock. Only the ranking bonus for an overdue task moves; which task is completed, `completedForDate`, `detectCompletionDate` and validation are unchanged. No TLA+ changes. Previous sync `71bc232`).
 Any commit listed may have changed what the model describes, even when the anchors still match. Move the
 sync commit forward only after you re-read those changes and confirm the model still describes them.
 

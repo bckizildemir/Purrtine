@@ -426,7 +426,7 @@ struct TaskAssistantInterpreter {
             }
 
             if let dueDate = task.activeDueDate {
-                if task.isOverdue {
+                if task.isOverdue(at: referenceDate) {
                     score += 16
                 } else if Calendar.current.isDate(dueDate, inSameDayAs: referenceDate) {
                     score += 10
