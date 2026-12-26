@@ -120,7 +120,8 @@ refused rather than mapped to the open one, which would break `CompletesTheOccur
 
 `run.sh` lists the exact anchor lines per file.
 
-Sync commit: `755a19f` (2026-12-26; re-read since `27282f5`: Whiskers offers a completion card only when every word of the reporting sentence is known, takes day and time from that sentence only, and asks for two days. The view model changed only in the call that refuses an AI card. Which card shows and which day it names; what a completion records is as before. No TLA+ transition changes).
+Sync commit: `9abcb68` (2026-12-26; re-read since `755a19f`: Whiskers reads more everyday words for a done care, and "the cats" picks the one open task of its kind, not done today. Only which card shows; what a completion records is as before. No TLA+ transition changes).
+Earlier sync commit: `755a19f` (2026-12-26; re-read since `27282f5`: Whiskers offers a completion card only when every word of the reporting sentence is known, takes day and time from that sentence only, and asks for two days. The view model changed only in the call that refuses an AI card. Which card shows and which day it names; what a completion records is as before. No TLA+ transition changes).
 Earlier sync commit: `27282f5` (2026-12-26; re-read since `0c4ac28`: a failed snooze from Whiskers shows the app's text for a system error. Message only, and snooze is outside this model. No TLA+ transition changes).
 Earlier sync commit: `0c4ac28` (2026-12-26; Whiskers asks which task when a report names two kinds of task. Card and task match only; what a completion records is as before. No TLA+ transition changes).
 Earlier sync commit: `1542973` (2026-12-26; re-read since `0440197`, with the merge of main: in a message with a refused part or a note, Whiskers picks the task only from the part that reports the care, or asks. Card and task match only; what a completion records is as before. No TLA+ transition changes).
