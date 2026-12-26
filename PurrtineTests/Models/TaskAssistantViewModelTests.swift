@@ -369,6 +369,31 @@ struct TaskAssistantViewModelTests {
         #expect(message.offersOpenSettings == false)
     }
 
+    /// iOS writes its add error in English whatever the app's language, so the chat never shows it.
+    @Test
+    func postponeWithASystemErrorShowsTheAppsOwnText() async throws {
+        let fixture = try makeFixture()
+        let spy = NotificationSchedulerSpy()
+        spy.snoozeError = NSError(
+            domain: "UNErrorDomain",
+            code: 1,
+            userInfo: [NSLocalizedDescriptionKey: "Source is not authorized."]
+        )
+        let sut = TaskAssistantViewModel(taskWriter: CareTaskWriter(scheduler: spy))
+        sut.pendingConfirmation = TaskAssistantConfirmation(
+            title: fixture.task.title,
+            message: "Postpone?",
+            action: .postpone(task: fixture.task, minutes: 30)
+        )
+
+        _ = await sut.confirmPendingAction(in: fixture.container.mainContext)
+
+        let message = try #require(sut.messages.last)
+        #expect(message.text == String(localized: .errorReminderSchedule))
+        #expect(message.style == .failure)
+        #expect(message.offersOpenSettings == false)
+    }
+
     /// With Reminders switched off in the app's settings no snooze is scheduled (#142), so the chat must
     /// not say "Postponed". Settings cannot fix it from the chat, so no button is offered.
     @Test(.bug("https://github.com/bckizildemir/Purrtine/issues/142", id: 142))

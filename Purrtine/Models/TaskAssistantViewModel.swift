@@ -593,10 +593,13 @@ final class TaskAssistantViewModel {
                     )
                 )
             } catch {
+                // Only the app's own errors speak the app's language; the system's add error is English.
                 let text = if error as? TaskActionError == .occurrenceNotOpen {
                     String(localized: .errorTaskActionSnoozeOccurrenceNotOpen)
-                } else {
+                } else if error is TaskActionError || error is NotificationSchedulingError {
                     error.localizedDescription
+                } else {
+                    String(localized: .errorReminderSchedule)
                 }
                 messages.append(
                     TaskAssistantMessage(
