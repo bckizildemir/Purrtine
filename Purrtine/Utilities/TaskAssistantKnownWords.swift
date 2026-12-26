@@ -17,7 +17,7 @@ struct TaskAssistantKnownWords {
 
     func understands(_ sentence: String) -> Bool {
         var text = " " + Self.words(in: sentence).joined(separator: " ") + " "
-        // "I took my medicine" is the person's own, not the cat's.
+        // "I took my medicine" is the person's own, not the cat's; "the little one" is one unnamed cat.
         if Self.ownIntake.contains(where: { text.contains(" \($0) ") }) { return false }
         // "in an hour" is still to come.
         if text.contains(Self.laterTime) { return false }
@@ -91,7 +91,7 @@ struct TaskAssistantKnownWords {
     }
 
     private static let ownIntake = [
-        "gave myself", "to myself", "took my", "had my", "ate my", "drank my", "i ate", "we ate", "my teeth", "my hair", "sacimi"
+        "little one", "gave myself", "to myself", "took my", "had my", "ate my", "drank my", "i ate", "we ate", "my teeth", "my hair", "sacimi"
     ]
 
     /// Past forms and participles, and the orders to the app ("complete", "tamamla").

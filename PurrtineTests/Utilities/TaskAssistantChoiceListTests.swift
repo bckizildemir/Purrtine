@@ -15,6 +15,12 @@ struct TaskAssistantChoiceListTests {
         #expect(fixture.list(text)?.confirmsOnTap == true)
     }
 
+    @Test
+    func theLittleOneIsOneUnnamedCatSoNoCard() throws {
+        let fixture = try Fixture()
+        #expect(fixture.card("fed the little one") == nil)
+    }
+
     @Test(arguments: ["what is the weather like", "bana bir şiir yaz"])
     func aMessageWithoutCareStaysUnmatched(text: String) throws {
         let fixture = try Fixture()
