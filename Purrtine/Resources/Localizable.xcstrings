@@ -4727,6 +4727,23 @@
         }
       }
     },
+    "error.task_action.snooze_occurrence_not_open" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "No reminder set: the task for that day is already done."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Hatırlatıcı kurulmadı: o günün görevi zaten tamamlandı."
+          }
+        }
+      }
+    },
     "error.task_action.invalid_postpone_minutes" : {
       "extractionState" : "manual",
       "localizations" : {
