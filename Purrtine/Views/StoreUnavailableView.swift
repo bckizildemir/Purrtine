@@ -11,8 +11,9 @@ struct StoreUnavailableView: View {
                 Image(systemName: "externaldrive.badge.exclamationmark")
             }
         } actions: {
-            Button(String(localized: .actionRetry), action: retry)
+            Button(.actionRetry, action: retry)
                 .buttonStyle(.borderedProminent)
+                .controlSize(.large)
                 .accessibilityIdentifier("storeUnavailable.retry")
         }
         .accessibilityElement(children: .contain)
