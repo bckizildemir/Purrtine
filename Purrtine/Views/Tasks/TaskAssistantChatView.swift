@@ -471,45 +471,10 @@ private extension TaskAssistantChatView {
     }
 
     func suggestionRow(_ suggestion: TaskAssistantSuggestion) -> some View {
-        let task = suggestion.task
-
-        return Button {
+        Button {
             viewModel.chooseSuggestion(suggestion)
         } label: {
-            HStack(spacing: 12) {
-                Image(systemName: task.displayIconName)
-                    .foregroundStyle(task.isOverdue ? .red : .blue)
-                    .font(.title3)
-
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(task.title)
-                        .font(.subheadline.weight(.medium))
-                        .foregroundStyle(.primary)
-
-                    HStack(spacing: 6) {
-                        if task.assignedCatNames.isEmpty == false {
-                            Text(task.assignedCatNames)
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                                .lineLimit(1)
-                        }
-
-                        if task.dueDisplayText().isEmpty == false {
-                            Text(verbatim: "•")
-                                .font(.caption)
-                                .foregroundStyle(.tertiary)
-                            Text(task.dueDisplayText())
-                                .font(.caption)
-                                .foregroundStyle(task.isOverdue ? AnyShapeStyle(.red) : AnyShapeStyle(.secondary))
-                        }
-                    }
-                }
-
-                Spacer()
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(12)
-            .taskCardSurface(cornerRadius: 14)
+            TaskAssistantSuggestionLabel(suggestion: suggestion)
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("taskAssistant.suggestion.\(suggestion.title)")

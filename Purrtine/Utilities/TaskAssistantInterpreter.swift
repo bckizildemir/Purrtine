@@ -52,46 +52,362 @@ struct TaskAssistantInterpreter {
         tasks: [CareTask],
         referenceDate: Date = Date()
     ) -> Interpretation {
+        let typed = text.trimmingCharacters(in: .whitespacesAndNewlines)
+        let catNames = tasks.flatMap(\.assignedCats).map(\.name)
+        var result = read(text: text, tasks: tasks, referenceDate: referenceDate)
+        // A message about care never ends without something to tap.
+        if case .assistantMessage(let message) = result, message == String(localized: .taskAssistantNoMatch),
+           TaskAssistantCareReport.isWithinLimits(typed),
+           var list = choiceList(typed: typed, tasks: tasks, referenceDate: referenceDate) {
+            list.replacesNoMatch = true
+            result = .taskDisambiguation(list)
+        }
+        let isDayUnread = isDayUnread(typed: typed, tasks: tasks, referenceDate: referenceDate)
+        let asksWhichCat = isCatUnclear(typed: typed, tasks: tasks)
+        switch result {
+        case .taskDisambiguation(var list):
+            // Only a clear done report goes from a tap to the confirm card.
+            let wording = TaskAssistantPlainWording.apply(to: typed, catNames: catNames)
+            let isReport = reportsCare(wording, catNames: catNames) && asks(typed, catNames: catNames) == false
+            list.confirmsOnTap = isReport
+                && detectExplicitCommand(in: analyze(wording), isReport: isReport) == nil
+                && TaskAssistantCareReport(words: tokenize(wording)).isNotDone == false
+                && tokenize(typed).contains { $0.hasPrefix("forgot") || $0.hasPrefix("unut") } == false
+                && typed.contains("?") == false
+            list.isDayUnread = isDayUnread
+            list.asksWhichCat = asksWhichCat
+            result = .taskDisambiguation(list)
+        case .intentSelection(var selection):
+            selection.isDayUnread = isDayUnread
+            selection.asksWhichCat = asksWhichCat
+            result = .intentSelection(selection)
+        case .confirmation, .clarification, .assistantMessage:
+            break
+        }
+        return namingToday(result, typed: typed, referenceDate: referenceDate)
+    }
+
+    private func asks(_ typed: String, catNames: [String]) -> Bool {
+        isQuestion(String(TaskAssistantCareReport.withoutNote(typed)), catNames: catNames)
+    }
+
+    private func isDayUnread(typed: String, tasks: [CareTask], referenceDate: Date) -> Bool {
+        let known = tasks.flatMap { $0.assignedCats.map(\.name) + [$0.title] }
+        if TaskAssistantCareReport.leavesDayUnread(typed, known: known) { return true }
+        // "At 9" with no day, said before 9, is not today's 9.
+        let body = String(TaskAssistantCareReport.withoutNote(typed))
+        guard detectCompletionDate(in: analyze(body), referenceDate: referenceDate) == nil,
+              let time = detectCompletionTime(in: body)?.date(on: referenceDate) else {
+            return false
+        }
+        return time > referenceDate
+    }
+
+    private func isCatUnclear(typed: String, tasks: [CareTask]) -> Bool {
+        let catNames = tasks.flatMap(\.assignedCats).map(\.name)
+        let body = String(TaskAssistantCareReport.withoutNote(typed))
+        if TaskAssistantCareReport.namesCatsApart(body, catNames: catNames) { return true }
+        return tasks.contains { $0.assignedCats.count > 1 }
+            && mentionedCatIDs(in: typed, tasks: tasks).isEmpty
+            && TaskAssistantCareReport.speaksOfOneUnnamedCat(body)
+    }
+
+    /// "At 9" or "an hour ago" is today. A card for a task whose open day is another one has to
+    /// name today, or Confirm would record that other day.
+    private func namingToday(_ result: Interpretation, typed: String, referenceDate: Date) -> Interpretation {
+        let body = String(TaskAssistantCareReport.withoutNote(typed))
+        guard detectCompletionTime(in: body) != nil || TaskAssistantCareReport.saysTimeOfDay(body),
+              detectCompletionDate(in: analyze(body), referenceDate: referenceDate) == nil else {
+            return result
+        }
+        let isOpenElsewhen = { (task: CareTask) in
+            TaskActionService.openOccurrence(of: task).map {
+                Calendar.current.isDate($0, inSameDayAs: referenceDate) == false
+            } == true
+        }
+        let actionNamingToday = { (action: TaskAssistantAction) -> TaskAssistantAction? in
+            guard case .complete(let task, nil, let time, let notes, let cats) = action,
+                  isOpenElsewhen(task) else { return nil }
+            return .complete(
+                task: task,
+                completedForDate: referenceDate,
+                completedAtTime: time,
+                notes: notes,
+                cats: cats
+            )
+        }
+        switch result {
+        case .confirmation(let card):
+            guard let action = actionNamingToday(card.action) else { return result }
+            return .confirmation(
+                TaskAssistantConfirmation(title: card.title, message: confirmationMessage(for: action), action: action)
+            )
+        case .taskDisambiguation(var list):
+            if list.completedForDate == nil, list.choices.contains(where: { isOpenElsewhen($0.task) }) {
+                list.completedForDate = referenceDate
+            }
+            return .taskDisambiguation(list)
+        case .intentSelection(let selection):
+            guard selection.completedForDate == nil, isOpenElsewhen(selection.task) else { return result }
+            return .intentSelection(
+                TaskAssistantIntentSelection(
+                    task: selection.task,
+                    selectedCats: selection.selectedCats,
+                    completedForDate: referenceDate,
+                    completedAtTime: selection.completedAtTime,
+                    notes: selection.notes,
+                    isDayUnread: selection.isDayUnread,
+                    asksWhichCat: selection.asksWhichCat
+                )
+            )
+        case .clarification(let question):
+            return .clarification(
+                TaskAssistantClarification(
+                    message: question.message,
+                    suggestions: question.suggestions.map { suggestion in
+                        TaskAssistantSuggestion(
+                            title: suggestion.title,
+                            subtitle: suggestion.subtitle,
+                            action: actionNamingToday(suggestion.action) ?? suggestion.action
+                        )
+                    }
+                )
+            )
+        case .assistantMessage:
+            return result
+        }
+    }
+
+    /// The open tasks that fit the care, else the named cat, else today's open ones. Nil for a
+    /// message that names no care and no cat, or with nothing open.
+    private func choiceList(
+        typed: String,
+        tasks: [CareTask],
+        referenceDate: Date
+    ) -> TaskAssistantTaskDisambiguation? {
+        let catNames = tasks.flatMap(\.assignedCats).map(\.name)
+        let wording = TaskAssistantPlainWording.apply(to: typed, catNames: catNames)
+        let analysis = analyze(wording)
+        let cats = mentionedCatIDs(in: typed, tasks: tasks)
+        let table = careTable(for: wording, tasks: tasks)
+        let report = TaskAssistantCareReport(words: tokenize(wording))
+        guard cats.isEmpty == false || table.namesACare || report.pastVerbStems.isEmpty == false
+                || tasks.contains(where: { names($0, in: analysis) }) else {
+            return nil
+        }
+
+        let today = Calendar.current.startOfDay(for: referenceDate)
+        let open = tasks.filter { task in
+            TaskActionService.openOccurrence(of: task) != nil
+                && task.isCompletedToday(referenceDate: referenceDate) == false
+                && (cats.isEmpty || task.assignedCats.contains { cats.contains($0.id) })
+        }
+        var listed = open.filter { names($0, in: analysis) || table.allows($0) }
+        if listed.isEmpty, cats.isEmpty == false { listed = open }
+        if listed.isEmpty {
+            listed = open.filter { TaskActionService.openOccurrence(of: $0).map { $0 <= today } == true }
+        }
+        guard listed.isEmpty == false else { return nil }
+
+        // Cats named apart are not sure to be the ones cared for: the card then names all.
+        let isApart = TaskAssistantCareReport.namesCatsApart(typed, catNames: catNames)
+        let timeBack = TaskAssistantCareReport.timeBack(in: wording)
+        var day = namesTwoDifferentDays(wording)
+            ? nil
+            : detectCompletionDate(in: analysis, referenceDate: referenceDate)
+        if case .seconds(let seconds) = timeBack, timeBack.reachesBeforeToday(of: referenceDate) {
+            day = referenceDate.addingTimeInterval(-seconds)
+        }
+        return TaskAssistantTaskDisambiguation(
+            message: String(localized: .taskAssistantTaskDisambiguation),
+            choices: listed.prefix(6).map { task in
+                TaskAssistantTaskChoice(
+                    task: task,
+                    selectedCats: isApart ? [] : task.assignedCats.filter { cats.contains($0.id) }
+                )
+            },
+            completedForDate: day,
+            completedAtTime: nil,
+            notes: notes(in: typed)
+        )
+    }
+
+    private func isUnsure(clause: String, typed: String, catNames: [String], referenceDate: Date) -> Bool {
+        let note = TaskAssistantCareReport.note(of: typed)
+        let noteTakesBack = note.map { note in
+            TaskAssistantCareReport.namesDayOrDenial(tokenize(note)) || detectCompletionTime(in: note) != nil
+                || TaskAssistantCareReport.timeBack(in: note) != .unsaid
+        } == true
+        return noteTakesBack
+            || TaskAssistantCareReport.timeBack(in: typed).reachesBeforeToday(of: referenceDate)
+            || isQuestion(TaskAssistantCareReport.withoutOpeners(clause), catNames: catNames)
+    }
+
+    private func read(
+        text: String,
+        tasks: [CareTask],
+        referenceDate: Date
+    ) -> Interpretation {
         let trimmedText = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedText.isEmpty else {
             return .assistantMessage(String(localized: .taskAssistantEmptyInput))
         }
 
-        let analysis = analyze(trimmedText)
-        let explicitCommand = detectExplicitCommand(in: analysis)
-        let completedForDate = detectCompletionDate(in: analysis, referenceDate: referenceDate)
+        guard TaskAssistantCareReport.isWithinLimits(trimmedText) else {
+            return .assistantMessage(String(localized: .taskAssistantNoMatch))
+        }
+
+        let catNames = tasks.flatMap(\.assignedCats).map(\.name)
+        let wording = TaskAssistantPlainWording.apply(to: trimmedText, catNames: catNames)
+        let analysis = analyze(wording)
+        let isReport = reportsCare(wording, catNames: catNames) && asks(trimmedText, catNames: catNames) == false
+        // A note after a report ("Note: remind me …") is not an order.
+        let explicitCommand = detectExplicitCommand(
+            in: isReport ? analyze(TaskAssistantCareReport.parts(of: wording).joined(separator: " ")) : analysis,
+            isReport: isReport
+        )
+        // A report names its task, day and time only in the parts that say the care was done, so
+        // another part ("… still have to give the medicine", "Yesterday was noisy") never picks them.
+        var taskAnalysis = analysis
+        var isNarrowed = false
+        // The typed text that day, cat and care are read from.
+        var source = trimmedText
+        var report = wording
+        if explicitCommand == nil, isReport {
+            guard let clause = TaskAssistantCareReport.soleClause(of: trimmedText, catNames: catNames) else {
+                // No choices: a button would carry a cat or a day from a message that was not understood.
+                return namesTwoDifferentDays(wording)
+                    ? .assistantMessage(String(localized: .taskAssistantWhichDay))
+                    : .assistantMessage(String(localized: .taskAssistantNoMatch))
+            }
+            guard isUnsure(clause: clause, typed: trimmedText, catNames: catNames, referenceDate: referenceDate) == false,
+                  isDayUnread(typed: trimmedText, tasks: tasks, referenceDate: referenceDate) == false,
+                  isCatUnclear(typed: trimmedText, tasks: tasks) == false else {
+                return .assistantMessage(String(localized: .taskAssistantNoMatch))
+            }
+            source = clause
+            report = TaskAssistantPlainWording.apply(to: clause, catNames: catNames)
+            isNarrowed = tokenize(report) != tokenize(wording)
+            taskAnalysis = analyze(report)
+        }
+        let namesTwoDays = explicitCommand == nil && isReport && namesTwoDifferentDays(report)
+        let named = mentionedCatIDs(in: source, tasks: tasks)
+        let table = explicitCommand == nil && isReport && isClearOrder(report) == false
+            ? careTable(for: report, tasks: tasks)
+            : nil
+        let mayRecord = { (task: CareTask) in
+            // A question about two cats may still list each one's task.
+            (isReport == false || named.isSubset(of: task.assignedCats.map(\.id))) && table?.allows(task) != false
+        }
+        let completedForDate = namesTwoDays ? nil : detectCompletionDate(in: taskAnalysis, referenceDate: referenceDate)
         // A time of day belongs to a named day: "yesterday at 9" is a completion time, "at 9" alone is not.
-        let completedAtTime = completedForDate == nil ? nil : analysis.completionTime
+        let completedAtTime = completedForDate == nil ? nil : taskAnalysis.completionTime
         let extractedNotes = notes(in: trimmedText)
 
-        // No recognizable action verb anywhere in the text (no open/postpone keyword, no
-        // completion verb for any candidate task's category) — the command itself is
+        // No open/postpone keyword, and no report of care with a verb for a candidate task's
+        // category — the command itself is
         // ambiguous, not just the task. Ask which task, then what to do with it, rather than
         // silently assuming `.complete`.
-        // A question asks about care, it does not report it, so its verb ("was Luna fed?") is no
-        // reason to offer a completion.
+        // Only a report of care that already happened may offer to record it. A question, request,
+        // need or wish is asked back ("what do you want to do?").
         guard explicitCommand != nil
-                || (isQuestion(trimmedText, catNames: tasks.flatMap(\.assignedCats).map(\.name)) == false && hasCompletionVerbEvidence(in: analysis, tasks: tasks)) else {
+                || (isReport && hasCompletionVerbEvidence(in: taskAnalysis, tasks: tasks)) else {
             return interpretWithoutCommand(
-                analysis: analysis,
+                analysis: taskAnalysis,
+                typed: source,
+                isNarrowed: isNarrowed,
                 tasks: tasks,
                 referenceDate: referenceDate,
                 completedForDate: completedForDate,
                 completedAtTime: completedAtTime,
-                notes: extractedNotes
+                notes: extractedNotes,
+                mayRecord: mayRecord,
+                listsTasks: table?.namesACareVerb == true
             )
         }
 
         let command = explicitCommand ?? .complete
-        let candidates = rankedTasks(
-            for: analysis,
+        var candidates = rankedTasks(
+            for: taskAnalysis,
+            typed: source,
             tasks: tasks,
             command: command,
             referenceDate: referenceDate
         )
+        // Two things named ("fed Luna but forgot the medicine"): which was done is not clear.
+        if explicitCommand == nil {
+            let named = candidates.filter { names($0.task, in: taskAnalysis) }
+            if Set(named.map(\.task.category)).count > 1 {
+                return askWhichTask(named, completedForDate: completedForDate, completedAtTime: completedAtTime, notes: extractedNotes)
+            }
+        }
+        // A done card only for a sentence understood to the last word, naming one day.
+        if explicitCommand == nil {
+            if namesTwoDays {
+                return .assistantMessage(String(localized: .taskAssistantWhichDay))
+            }
+            if isUnderstood(report, tasks: tasks) == false {
+                return interpretWithoutCommand(
+                    analysis: taskAnalysis,
+                    typed: source,
+                    isNarrowed: true,
+                    tasks: tasks,
+                    referenceDate: referenceDate,
+                    completedForDate: completedForDate,
+                    completedAtTime: completedAtTime,
+                    notes: extractedNotes,
+                    mayRecord: mayRecord,
+                    listsTasks: table?.namesACareVerb == true
+                )
+            }
+        }
+        let allowed = candidates.filter { mayRecord($0.task) }
+        if allowed.isEmpty, candidates.isEmpty == false {
+            // One button for another care would be a card by another name.
+            return (table?.namesACareVerb == true ? candidates.count : candidates.filter({ isEligibleMatch($0, for: command) }).count) > 1
+                ? askWhichTask(candidates, completedForDate: completedForDate, completedAtTime: completedAtTime, notes: extractedNotes)
+                : .assistantMessage(String(localized: .taskAssistantNoMatch))
+        }
+        let ranked = candidates
+        candidates = allowed
+        // In a narrowed report the thing it names beats the verb ("changed the water" is not the
+        // litter). Naming nothing, the verb must fit exactly one task.
+        var isOnlyNamedTask = false
+        if isNarrowed, case .complete = command {
+            let named = candidates.filter { names($0.task, in: taskAnalysis) }
+            if named.isEmpty == false {
+                candidates = named
+                isOnlyNamedTask = named.count == 1
+            } else if candidates.filter({ hasVerb(for: $0.task.category, in: taskAnalysis) }).count > 1 {
+                return askWhichTask(candidates, completedForDate: completedForDate, completedAtTime: completedAtTime, notes: extractedNotes)
+            }
+        }
+        // "I fed the cats": with one open task of that kind, there is nothing to choose.
+        if case .complete = command, speaksOfTheCats(taskAnalysis) {
+            let open = candidates.filter {
+                names($0.task, in: taskAnalysis) && $0.task.isCompletedToday(referenceDate: referenceDate) == false
+            }
+            if open.count == 1 {
+                candidates = open
+                isOnlyNamedTask = true
+            }
+        }
+        // When the reporting part alone is too thin to name a task, ask which one.
+        let unmatched = { () -> Interpretation in
+            // A report that fits no card still gets the tasks to pick from, the fitting one first.
+            if table?.namesACareVerb == true, ranked.count > 1 {
+                let others = ranked.filter { other in candidates.contains { $0.task.id == other.task.id } == false }
+                return askWhichTask(candidates + others, completedForDate: completedForDate, completedAtTime: completedAtTime, notes: extractedNotes)
+            }
+            guard isNarrowed, candidates.isEmpty == false else {
+                return .assistantMessage(String(localized: .taskAssistantNoMatch))
+            }
+            return askWhichTask(candidates, completedForDate: completedForDate, completedAtTime: completedAtTime, notes: extractedNotes)
+        }
 
-        guard let bestCandidate = candidates.first, isEligibleMatch(bestCandidate, for: command) else {
-            return .assistantMessage(String(localized: .taskAssistantNoMatch))
+        guard let bestCandidate = candidates.first,
+              isOnlyNamedTask || isEligibleMatch(bestCandidate, for: command) else {
+            return unmatched()
         }
 
         let relevantCandidates = candidates.filter { candidate in
@@ -134,7 +450,7 @@ struct TaskAssistantInterpreter {
 
             // Only a generic verb ("complete", "done") with no category verb: the user did not say
             // what to do with a specific task type, so a tie asks which task, like the no-command path.
-            if explicitCommand == nil, hasCategoryVerbEvidence(in: analysis, tasks: tasks) == false {
+            if explicitCommand == nil, hasCategoryVerbEvidence(in: taskAnalysis, tasks: tasks) == false {
                 let choices = topCandidates.map { candidate in
                     TaskAssistantTaskChoice(task: candidate.task, selectedCats: candidate.selectedCats)
                 }
@@ -173,8 +489,8 @@ struct TaskAssistantInterpreter {
             )
         }
 
-        guard isHighConfidenceMatch(bestCandidate, for: command) else {
-            return .assistantMessage(String(localized: .taskAssistantNoMatch))
+        guard isOnlyNamedTask || isHighConfidenceMatch(bestCandidate, for: command) else {
+            return unmatched()
         }
 
         let resolvedAction = action(
@@ -199,23 +515,99 @@ struct TaskAssistantInterpreter {
     /// meant or — once a single task is settled — hands back an `.intentSelection` for the
     /// caller to ask what to do with it. Reuses `.complete`'s clarification/confirmation
     /// thresholds since this is the same name-matching domain.
-    private func interpretWithoutCommand(
-        analysis: QueryAnalysis,
-        tasks: [CareTask],
-        referenceDate: Date,
+    /// The text names the task's thing: its whole title, or a word for its category. A word of a
+    /// title alone does not count ("Feed Luna" holds the cat's name).
+    private func names(_ task: CareTask, in analysis: QueryAnalysis) -> Bool {
+        let words = tokenize(analysis.normalizedText)
+        let title = tokenize(task.title)
+        // A base form counts only as the whole word: "fed" names "feed", "baktım" is not "bakım".
+        let isNamed = { (noun: String) in analysis.expandedTokens.contains(noun) || self.isNamed(noun, in: words) }
+        if title.isEmpty == false, title.allSatisfy(isNamed) { return true }
+        // Containers name no care: "su kabı", "kum kabı", "water bowl" and "litter box" differ by
+        // their other word.
+        return careNouns(for: task.category).contains(where: isNamed)
+    }
+
+    /// The words that name a category's thing. Containers name no care: "su kabı", "kum kabı",
+    /// "water bowl" and "litter box" differ by their other word.
+    private func careNouns(for category: CareTaskCategory) -> [String] {
+        let containers: Set<String> = ["bowl", "box", "kabi", "fresh"]
+        // "yemeg": "yemeğini". Meals name food, and ranking needs no extra weight for them.
+        let meals = category == .feeding ? ["breakfast", "lunch", "dinner", "kibble", "yemeg"] : []
+        return (categoryAliases(for: category).flatMap(tokenize) + meals).filter { containers.contains($0) == false }
+    }
+
+    /// Endings are allowed ("kumu", "meds"). "su" is too short for that: only its own forms.
+    private func isNamed(_ noun: String, in words: [String]) -> Bool {
+        if noun == "su" {
+            return words.contains(where: ["su", "suyu", "suyun", "suyunu"].contains)
+        }
+        return words.contains { $0 == noun || tokensSharePrefix($0, noun) }
+    }
+
+    private func speaksOfTheCats(_ analysis: QueryAnalysis) -> Bool {
+        analysis.normalizedText.contains("the cats")
+            || tokenize(analysis.normalizedText).contains { $0.hasPrefix("kediler") }
+    }
+
+    private func hasVerb(for category: CareTaskCategory, in analysis: QueryAnalysis) -> Bool {
+        let verbs = expand(tokens: taskVerbAliases(for: category).flatMap(tokenize), language: analysis.dominantLanguage)
+        return analysis.expandedTokens.isDisjoint(with: verbs) == false
+    }
+
+    private func askWhichTask(
+        _ candidates: [RankedTask],
         completedForDate: Date?,
         completedAtTime: TimeOfDay?,
         notes: String?
     ) -> Interpretation {
-        let candidates = rankedTasks(
+        .taskDisambiguation(
+            TaskAssistantTaskDisambiguation(
+                message: String(localized: .taskAssistantTaskDisambiguation),
+                choices: candidates.prefix(3).map { TaskAssistantTaskChoice(task: $0.task, selectedCats: $0.selectedCats) },
+                completedForDate: completedForDate,
+                completedAtTime: completedAtTime,
+                notes: notes
+            )
+        )
+    }
+
+    private func interpretWithoutCommand(
+        analysis: QueryAnalysis,
+        typed: String,
+        isNarrowed: Bool,
+        tasks: [CareTask],
+        referenceDate: Date,
+        completedForDate: Date?,
+        completedAtTime: TimeOfDay?,
+        notes: String?,
+        mayRecord: (CareTask) -> Bool,
+        listsTasks: Bool
+    ) -> Interpretation {
+        let ranked = rankedTasks(
             for: analysis,
+            typed: typed,
             tasks: tasks,
             command: nil,
             referenceDate: referenceDate
         )
+        var candidates = ranked.filter { mayRecord($0.task) }
+        if candidates.isEmpty, ranked.count > 1 {
+            candidates = ranked
+        }
+
+        // A report that fits no card still gets the tasks to pick from, the fitting one first.
+        let taskList = { () -> Interpretation? in
+            guard listsTasks, ranked.count > 1 else { return nil }
+            let others = ranked.filter { other in candidates.contains { $0.task.id == other.task.id } == false }
+            return askWhichTask(candidates + others, completedForDate: completedForDate, completedAtTime: completedAtTime, notes: notes)
+        }
 
         guard let bestCandidate = candidates.first, isEligibleMatch(bestCandidate, for: .complete) else {
-            return .assistantMessage(String(localized: .taskAssistantNoMatch))
+            if let list = taskList() { return list }
+            return isNarrowed && candidates.isEmpty == false
+                ? askWhichTask(candidates, completedForDate: completedForDate, completedAtTime: completedAtTime, notes: notes)
+                : .assistantMessage(String(localized: .taskAssistantNoMatch))
         }
 
         let relevantCandidates = candidates.filter { candidate in
@@ -241,7 +633,10 @@ struct TaskAssistantInterpreter {
         }
 
         guard isHighConfidenceMatch(bestCandidate, for: .complete) else {
-            return .assistantMessage(String(localized: .taskAssistantNoMatch))
+            if let list = taskList() { return list }
+            return isNarrowed
+                ? askWhichTask(candidates, completedForDate: completedForDate, completedAtTime: completedAtTime, notes: notes)
+                : .assistantMessage(String(localized: .taskAssistantNoMatch))
         }
 
         return .intentSelection(
@@ -259,22 +654,119 @@ struct TaskAssistantInterpreter {
         postponeWords.contains(word) || postponeStems.contains { word.hasPrefix($0) }
     }
 
+    private func reportsCare(_ text: String, catNames: [String]) -> Bool {
+        isQuestion(text, catNames: catNames) == false && TaskAssistantCareReport.reportsCare(in: careParts(of: text))
+    }
+
+    private func careParts(of text: String) -> [TaskAssistantCareReport] {
+        TaskAssistantCareReport.parts(of: text).map { TaskAssistantCareReport(words: tokenize($0)) }
+    }
+
+    private func reportingParts(of text: String) -> [String] {
+        TaskAssistantCareReport.parts(of: text)
+            .filter { TaskAssistantCareReport(words: tokenize($0)).isPlainReport }
+    }
+
+    private func namesTwoDifferentDays(_ text: String) -> Bool {
+        let words = tokenize(text)
+        let today = words.contains { ["today", "tonight", "bugun"].contains($0) }
+            || containsAny(words.joined(separator: " "), phrases: ["this morning", "this evening", "bu sabah", "bu aksam"])
+        return today && words.contains { ["yesterday", "dun"].contains($0) }
+    }
+
+    /// An order to the app ("complete …", "… tamamla") with no past care verb.
+    private func isClearOrder(_ text: String) -> Bool {
+        let words = tokenize(text).filter { $0 != "please" }
+        let isOrder = ["complete", "mark", "log", "finish"].contains(words.first ?? "")
+            || ["tamamla", "bitir", "isaretle", "kaydet"].contains(words.last ?? "")
+        return isOrder && TaskAssistantCareReport(words: words).pastVerbStems.isEmpty
+            && words.contains(where: ["fed", "gave", "cleaned", "changed", "brushed"].contains) == false
+    }
+
+    /// Every word of the reporting clause is known. A clear order needs no such proof.
+    private func isUnderstood(_ report: String, tasks: [CareTask]) -> Bool {
+        if isClearOrder(report) { return true }
+        let names = tasks.flatMap { $0.assignedCats.map(\.name) + [$0.assignedCaregiver?.name].compactMap(\.self) }
+        let known = TaskAssistantKnownWords(titles: tasks.map { folded($0.title) }, names: names.map(folded))
+        return known.understands(folded(report))
+    }
+
+    private func careTable(for text: String, tasks: [CareTask]) -> TaskAssistantCareTable {
+        TaskAssistantCareTable(
+            words: tokenize(text),
+            tasks: tasks,
+            titleWords: tokenize,
+            catNames: Set(tasks.flatMap(\.assignedCats).flatMap { tokenize($0.name) })
+        )
+    }
+
+    /// A sentence that reports care is never answered with "later".
+    func refusesCloudPostpone(_ answer: Interpretation, typed: String, tasks: [CareTask]) -> Bool {
+        let actions: [TaskAssistantAction] = switch answer {
+        case .confirmation(let confirmation): [confirmation.action]
+        case .clarification(let clarification): clarification.suggestions.map(\.action)
+        case .taskDisambiguation, .intentSelection, .assistantMessage: []
+        }
+        guard actions.contains(where: { if case .postpone = $0 { true } else { false } }),
+              TaskAssistantCareReport.isWithinLimits(typed) else { return false }
+        let catNames = tasks.flatMap(\.assignedCats).map(\.name)
+        return reportsCare(TaskAssistantPlainWording.apply(to: typed, catNames: catNames), catNames: catNames)
+    }
+
+    /// The gate every done card passes, asked here for a card the AI offers.
+    func allowsDoneCard(
+        for task: CareTask,
+        typed: String,
+        tasks: [CareTask],
+        referenceDate: Date = Date()
+    ) -> Bool {
+        guard TaskAssistantCareReport.isWithinLimits(typed) else { return false }
+        let catNames = tasks.flatMap(\.assignedCats).map(\.name)
+        let text = TaskAssistantPlainWording.apply(to: typed, catNames: catNames)
+        // The AI reads the whole text, so a "not" or "need" anywhere in it counts here.
+        guard reportsCare(text, catNames: catNames),
+              TaskAssistantCareReport(words: tokenize(text)).isNotDone == false,
+              let clause = TaskAssistantCareReport.soleClause(of: typed, catNames: catNames),
+              isUnsure(clause: clause, typed: typed, catNames: catNames, referenceDate: referenceDate) == false,
+              asks(typed, catNames: catNames) == false,
+              isDayUnread(typed: typed, tasks: tasks, referenceDate: referenceDate) == false,
+              isCatUnclear(typed: typed, tasks: tasks) == false,
+              TaskAssistantCareReport.saysTimeOfDay(typed) == false
+                || TaskActionService.openOccurrence(of: task).map(Calendar.current.isDateInToday) != false,
+              mentionedCatIDs(in: clause, tasks: tasks).isSubset(of: task.assignedCats.map(\.id)) else {
+            return false
+        }
+        let report = TaskAssistantPlainWording.apply(to: clause, catNames: catNames)
+        if isClearOrder(report) { return true }
+        return namesTwoDifferentDays(report) == false
+            && isUnderstood(report, tasks: tasks)
+            && careTable(for: report, tasks: tasks).allows(task)
+    }
+
     /// Whether the text asks instead of tells: a question mark, a Turkish question word or particle,
     /// or an English question opening (voice input and quick typing drop the mark).
     /// A word that is one of the cats' names (Kim, Mu, Mi) is read as the name, not as a question
     /// word, only where it shows as a name: with its apostrophe ("Mi'yi") or first in the text.
+    /// A bare first "Kim" beside another cat's name asks who ("Kim besledi Luna'yı").
     func isQuestion(_ text: String, catNames: [String] = []) -> Bool {
         if text.hasSuffix("?") { return true }
         var words = tokenize(text)
+        let opening = words.first
         let normalized = normalize(text)
-        for name in Set(catNames.flatMap(tokenize)) {
+        let names = Set(catNames.flatMap(tokenize))
+        let namesAnotherCat = words.contains { $0 != "kim" && names.contains($0) }
+        for name in names {
+            // Read in the typed text: normalizing drops the apostrophe.
             let pattern = "\\b\(NSRegularExpression.escapedPattern(for: name))['’]"
-            let hasApostrophe = normalized.range(of: pattern, options: [.regularExpression, .caseInsensitive]) != nil
-            guard hasApostrophe || words.first == name, let index = words.firstIndex(of: name) else { continue }
+            let hasApostrophe = text.range(of: pattern, options: [.regularExpression, .caseInsensitive]) != nil
+            let startsAsName = words.first == name && (name != "kim" || namesAnotherCat == false)
+            guard hasApostrophe || startsAsName, let index = words.firstIndex(of: name) else { continue }
             words.remove(at: index)
         }
         let openings: Set<String> = ["was", "were", "is", "are", "did", "does", "has", "have", "when", "who", "what"]
-        if let first = words.first, openings.contains(first) { return true }
+        // The sentence's own first word: without the leading name, "Luna was fed" would open with "was".
+        if let first = opening, openings.contains(first) { return true }
+        if TaskAssistantCareReport.asksByWordOrder(words, catNames: names) { return true }
         // Normalized spellings: "kaçta" reads as "kacta", "mıyım" as "miyim".
         let questionWords: Set<String> = [
             "kim", "kacta", "mi", "mu", "miydi", "muydu", "midir", "mudur",
@@ -298,7 +790,9 @@ struct TaskAssistantInterpreter {
             normalizedText: normalizedText,
             dominantLanguage: dominantLanguage,
             significantTokens: significantTokens,
-            expandedTokens: expand(tokens: significantTokens, language: dominantLanguage),
+            // A past form ("verildi", "doyuruldu") counts as its verb.
+            expandedTokens: expand(tokens: significantTokens, language: dominantLanguage)
+                .union(TaskAssistantCareReport(words: tokens).pastVerbStems),
             phrases: phrases(from: significantTokens),
             completionTime: detectCompletionTime(in: text)
         )
@@ -422,15 +916,18 @@ struct TaskAssistantInterpreter {
     /// completion-verb scoring bonus below is skipped (there is no verb to match).
     private func rankedTasks(
         for analysis: QueryAnalysis,
+        typed: String,
         tasks: [CareTask],
         command: Command?,
         referenceDate: Date
     ) -> [RankedTask] {
-        let mentionedCatIDs = mentionedCatIDs(in: analysis, tasks: tasks)
+        let mentionedCatIDs = mentionedCatIDs(in: typed, tasks: tasks)
         let allCatsRequested = requestsAllCats(in: analysis)
 
         return tasks.compactMap { task in
             if let command, supports(command, for: task, referenceDate: referenceDate) == false { return nil }
+            // A task without the named cat is out.
+            guard mentionedCatIDs.isEmpty || task.assignedCats.contains(where: { mentionedCatIDs.contains($0.id) }) else { return nil }
 
             let normalizedTitle = normalize(task.title)
             let titleTokens = tokenize(task.title).filter { isSignificantToken($0, language: analysis.dominantLanguage) }
@@ -506,9 +1003,6 @@ struct TaskAssistantInterpreter {
                 let catMatchScore = selectedCats.count == task.assignedCats.count ? 22 : 16
                 score += catMatchScore
                 explicitMatchScore += catMatchScore
-            } else if !mentionedCatIDs.isEmpty {
-                score -= 18
-                explicitMatchScore -= 10
             }
 
             if let dueDate = task.activeDueDate {
@@ -555,16 +1049,18 @@ struct TaskAssistantInterpreter {
 
     /// Only the postpone/open aliases — returns `nil` (instead of defaulting to `.complete`)
     /// when the text carries no explicit command keyword at all.
-    private func detectExplicitCommand(in analysis: QueryAnalysis) -> Command? {
+    private func detectExplicitCommand(in analysis: QueryAnalysis, isReport: Bool) -> Command? {
         let normalizedText = analysis.normalizedText
         // "later than usual" compares, it does not ask to be reminded later.
         let words = tokenize(normalizedText.replacingOccurrences(of: "later than", with: ""))
 
-        if words.contains(where: asksToPostpone) {
+        // In a report, "reminder" or "ertelemeden" only mentions a reminder; an order still counts.
+        if words.contains(where: { isReport ? postponeOrders.contains($0) : asksToPostpone($0) }) {
             return .postpone(minutes: detectDuration(in: normalizedText) ?? 30)
         }
 
-        if words.contains(where: openWords.contains) {
+        // In a report "aç" means hungry ("Luna aç, mama verdim").
+        if words.contains(where: { openWords.contains($0) && (isReport && $0 == "ac") == false }) {
             return .open
         }
 
@@ -594,7 +1090,9 @@ struct TaskAssistantInterpreter {
         // "done" is a helper word, so it never reaches `significantTokens`; read the raw tokens.
         let genericVerbTokens = taskVerbAliases(for: .general).flatMap(tokenize)
         let expandedGenericTokens = expand(tokens: genericVerbTokens, language: analysis.dominantLanguage)
-        let queryTokens = expand(tokens: tokenize(analysis.normalizedText), language: analysis.dominantLanguage)
+        let words = tokenize(analysis.normalizedText)
+        let queryTokens = expand(tokens: words, language: analysis.dominantLanguage)
+            .union(TaskAssistantCareReport(words: words).pastVerbStems)
         return queryTokens.isDisjoint(with: expandedGenericTokens) == false
     }
 
@@ -610,9 +1108,11 @@ struct TaskAssistantInterpreter {
 
             guard let match = regex.firstMatch(in: normalizedText, range: range),
                   let valueRange = Range(match.range(at: 1), in: normalizedText),
-                  let value = Int(normalizedText[valueRange]) else {
+                  let number = Int(normalizedText[valueRange]) else {
                 continue
             }
+            // Bounded before the multiplication below.
+            let value = min(number, 100_000)
 
             if pattern.contains("hour") || pattern.contains("saat") || pattern.contains("hr") {
                 return value * 60
@@ -643,7 +1143,7 @@ struct TaskAssistantInterpreter {
     }
 
     private func notes(in text: String) -> String? {
-        let separators = ["note:", "notes:", "because", "çünkü", "not:"]
+        let separators = ["note:", "notes:", "because", "çünkü", "cunku", "not:"]
 
         for separator in separators {
             if let range = text.range(of: separator, options: [.caseInsensitive, .diacriticInsensitive]) {
@@ -671,38 +1171,23 @@ struct TaskAssistantInterpreter {
         }
     }
 
-    private func mentionedCatIDs(in analysis: QueryAnalysis, tasks: [CareTask]) -> Set<UUID> {
-        let allCats = tasks
-            .flatMap(\.assignedCats)
-            .reduce(into: [UUID: Cat]()) { result, cat in
-                result[cat.id] = cat
+    /// Cats named in the typed text, as whole words with their endings. Never read in rewritten
+    /// text: "fırçaladım" rewrites to "taradım", which holds no cat called Tara.
+    private func mentionedCatIDs(in typed: String, tasks: [CareTask]) -> Set<UUID> {
+        let words = nameWords(String(TaskAssistantCareReport.withoutNote(typed)))
+        return Set(tasks.flatMap(\.assignedCats).filter { cat in
+            let name = nameWords(cat.name)
+            guard let last = name.last, words.count >= name.count else { return false }
+            return (0...(words.count - name.count)).contains { start in
+                let end = start + name.count - 1
+                return Array(words[start..<end]) == Array(name.dropLast())
+                    && TaskAssistantCareTable.word(words[end], is: last)
             }
-            .values
-
-        return Set(allCats.compactMap { cat in
-            matches(cat: cat, in: analysis) ? cat.id : nil
-        })
+        }.map(\.id))
     }
 
-    private func matches(cat: Cat, in analysis: QueryAnalysis) -> Bool {
-        let normalizedName = normalize(cat.name)
-        if analysis.normalizedText.contains(normalizedName) {
-            return true
-        }
-
-        let nameTokens = tokenize(cat.name).filter { isSignificantToken($0, language: analysis.dominantLanguage) }
-        guard !nameTokens.isEmpty else { return false }
-
-        let nameTokenSet = expand(tokens: nameTokens, language: analysis.dominantLanguage)
-        if !analysis.expandedTokens.intersection(nameTokenSet).isEmpty {
-            return true
-        }
-
-        return nameTokens.allSatisfy { nameToken in
-            analysis.significantTokens.contains { queryToken in
-                tokensSharePrefix(queryToken, nameToken)
-            }
-        }
+    private func nameWords(_ text: String) -> [String] {
+        folded(text).split { $0.isLetter == false && $0.isNumber == false }.map(String.init)
     }
 
     private func requestsAllCats(in analysis: QueryAnalysis) -> Bool {
@@ -838,6 +1323,14 @@ struct TaskAssistantInterpreter {
     }
 
     private func normalize(_ text: String) -> String {
+        folded(text)
+            .replacingOccurrences(of: "[^a-z0-9\\s]", with: " ", options: .regularExpression)
+            .replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// Lowercase with Turkish letters folded; punctuation stays.
+    private func folded(_ text: String) -> String {
         let mappedText = text
             .replacingOccurrences(of: "ı", with: "i")
             .replacingOccurrences(of: "İ", with: "i")
@@ -852,13 +1345,8 @@ struct TaskAssistantInterpreter {
             .replacingOccurrences(of: "ç", with: "c")
             .replacingOccurrences(of: "Ç", with: "c")
 
-        let loweredText = mappedText.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: Locale(identifier: "en_US_POSIX"))
+        return mappedText.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: Locale(identifier: "en_US_POSIX"))
             .lowercased()
-
-        return loweredText
-            .replacingOccurrences(of: "[^a-z0-9\\s]", with: " ", options: .regularExpression)
-            .replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression)
-            .trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     private func isSignificantToken(_ token: String, language: NLLanguage) -> Bool {
@@ -975,7 +1463,7 @@ struct TaskAssistantInterpreter {
         case .water:
             return ["water", "fresh water", "su", "water bowl", "su kabi", "drink"]
         case .medication:
-            return ["medication", "medicine", "med", "pill", "ilac", "hap", "tedavi"]
+            return ["medication", "medicine", "med", "pill", "tablet", "drops", "damla", "ilac", "hap", "tedavi"]
         case .grooming:
             return ["groom", "brush", "comb", "bakim", "tara", "fircala", "fircala"]
         case .health:
@@ -1032,6 +1520,12 @@ struct TaskAssistantInterpreter {
     private let postponeStems = ["remind", "snooze", "postpone", "hatirlat", "ertele"]
     /// These count only as whole words.
     private let postponeWords: Set<String> = ["later", "sonra", "sonraya"]
+    /// The forms that order a reminder or a delay even inside a report ("I fed Luna, remind me later").
+    private let postponeOrders: Set<String> = [
+        "remind", "snooze", "postpone", "later", "sonra", "sonraya",
+        "hatirlat", "hatirlatin", "hatirlatir", "hatirlatsana",
+        "ertele", "erteleyin", "erteler", "ertelesene", "erteleyiver"
+    ]
     /// Whole words only ("aç" is not inside "ilaç"). The Turkish ones are listed with the endings
     /// that still ask for something, in their normalized spelling.
     private let openWords: Set<String> = [
