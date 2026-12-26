@@ -68,8 +68,9 @@ The four paths below broke the rules until #141. The fix is one check every comp
   must not already have a completion (owner decision 2, 2026-11-16: an earlier open, missed day does not
   block a later day up to today). Completing a later day leaves the earlier open days behind as missed
   (no completion) and the open day moves past the completed day. A day before the open day, filled in late,
-  is recorded only: the open day does not move back. A reminder's Complete still names its day and must be
-  the open one (owner decision 1).
+  is recorded only: the open day does not move back. A reminder's Complete follows the same rule for its own
+  day (owner, 2026-12-25, replaces owner decision 1: it had to be the open day). While its day is the open
+  one it still completes it as the open day (`TaskActionService.reminderCompletionInput`, `Asked` in the model).
 
 A named day is never combined with `expectedOccurrence`: the completion sheet, the list row and the Whiskers
 card pass the open day only when they name no day of their own (a day named in the calendar or by Whiskers is
@@ -83,8 +84,8 @@ is already done, hasn't come yet, or is no longer due. Check the task list." (`C
    allowed (the earlier days stay missed on purpose) and only a day after today is refused
    (`NoFutureDayCompleted`).
 2. **`CompletesTheOccurrenceShown`**: a reminder's Complete, or a Whiskers card / sheet confirmed after the
-   task was completed elsewhere, credited a different day. Now they name their day and are refused when it
-   is no longer open.
+   task was completed elsewhere, credited a different day. Now they name their day and never credit another:
+   a card or sheet is refused when its day is no longer open, a reminder when its day is done or not here yet.
 3. **`CompletedNeverReappears`**: Edit Task saved its opened date over a schedule a reminder had moved.
    Now Save writes the date only when the caregiver changed it (`TaskFormPersistence.updateTask`,
    `openedScheduledDate`).
@@ -124,6 +125,7 @@ Merged branch sync commit: `3a0e16288ca33e0ffdeb7d22c277d7ed2b842b8e` (2026-12-2
 Merged branch sync commit: `0b02aec67d0fc52d56ca1babb7e5daeb4d5e478f` (2026-12-22; reviewed the merged calendar and caregiver changes together. Calendar completion still passes the selected day through the environment calendar guard and the shared writer; the month grid and day panel are read-only and delete still requires confirmation. At the completion boundary the service fetches caregivers in the caller's context and credits only a match from that fetch. If unresolved, the action is refused before any completion or schedule mutation. Caregiver identity is outside model bounds. Valid completion dates, monotone schedule advancement, and writer commit/undo stay unchanged. The calendar anchor from main is preserved; no TLA+ transition changes.)
 Merged branch sync commit: `a9a61ad94cebf5c96072aa295be95cb211abcfbb` (2026-12-24; re-read the caregiver-refusal UI change against the model. Reminder Complete still opens a fresh context, fetches the task, and calls the shared writer with the named occurrence. A missing caregiver still refuses before any completion or schedule mutation; the coordinator now posts the existing not-recorded notice for that refusal as well as for a closed occurrence. One-tap Complete still goes through `completeCareTask` and the same writer. Caregiver identity and the alert copy stay outside model bounds. Valid completion dates, monotone schedule advancement, and writer commit/undo stay unchanged. Anchors unchanged; no TLA+ transition changes. Previous sync `0b02aec`.)
 Merged branch sync commit: `1d2095ae46a02a7a62bfca985e66b0285c87e408` (2026-12-23; #193 Turkish completion-time parsing changes the stated clock time for an already named day, not completion intent, the credited day, the occurrence guards or the completion lifecycle. Nonexact daypart phrases no longer supply a false clock time; the existing no-time behavior is unchanged. No TLA+ transition changes. Previous sync `71bc232`).
+Merged branch sync commit: `989febc71a0ae93580cde935334d81b94aec7732` (2026-12-25; #254 changed `Asked(s)`: a reminder's Complete for a day that is not the open one now asks for that day, by the calendar's rule. The gate passes. A one-off is refused instead when its day moved; the model holds repeating tasks only. Before that, sync `71bc232`, 2026-12-20; re-read #229 against the model: the calendar is now `UICalendarView` with the selected day's tasks in one `List`. Tapping or swiping Complete still goes through `TaskCalendarView.handleTaskCompletion`, which skips a day that already has a completion and then calls `TaskManagementViewModel.handleCalendarCompletion` with the selected day, as before; the guard now reads the environment's calendar (with the locale and time zone the grid uses) instead of `Calendar.current`. `TaskCalendarDerivation.tasksByDate` and the per-day completion refusal are unchanged; the new month-grid helpers (`daysInMonth`, `dotStates`, `dayPanelTasks`) only read. Delete still asks first and confirms through `DeleteTask`. The week strip is gone. Anchor updated in `run.sh`; no TLA+ transition changes. Previous sync `805e550`).
 Any commit listed may have changed what the model describes, even when the anchors still match. Move the
 sync commit forward only after you re-read those changes and confirm the model still describes them.
 

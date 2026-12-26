@@ -20,7 +20,7 @@ export const step = (a, f, t) => {
     case "TimeComes": return "the due time comes, a reminder shows";
     case "SnoozeFires": return "the snooze time comes";
     case "BannerGoesAway": return "you ignore it";
-    case "BannerSnooze": return "you hold it and tap Remind in 10/30/60 min";
+    case "BannerSnooze": return "you hold it and tap a Remind button";
     case "BannerComplete": return "you hold it and tap Complete";
     case "BannerTap": return "you tap the reminder";
     case "CloseEdit": return "you tap Cancel";

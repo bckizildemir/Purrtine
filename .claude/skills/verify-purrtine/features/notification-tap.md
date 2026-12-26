@@ -9,8 +9,11 @@ Task sheet for the task in the notification. Tapping the "open the app" nudge on
 - `tap-reminder` the default tap on a task reminder: `NavigationRouter` selects the Tasks tab and
   `TaskManagementView` presents `TaskEditView` ("Edit Task | Görevi Düzenle") for the task id.
 - `tap-nudge` the nudge has no task id: the app comes forward and stays on the screen it was on.
-- `tap-action` the banner actions (Complete, Remind in 10 min, Remind in 30 min, Remind in 1 hour) run
-  the action without opening a screen. Optional; hard to drive.
+- `tap-action` the banner actions run without opening a screen. Complete, then snooze offers that fit the
+  hour the reminder fires at (category suffix): `_DAY` (04-17) 1 hour, this evening (19:00), tomorrow morning
+  (09:00); `_EVENING` (17-22) 30 min, 1 hour, tomorrow morning; `_NIGHT` (22-04) 30 min, 1 hour, in the
+  morning. Urgent medication (`MEDICATION_CRITICAL`) keeps 10 min, 30 min, 1 hour. To see one set, push with
+  that category, such as `TASK_REMINDER_DAY`, and hold the banner.
 
 ## How to get to it (user POV)
 

@@ -6696,6 +6696,57 @@
         }
       }
     },
+    "notification.action.remind_evening" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remind this evening"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bu akşam hatırlat"
+          }
+        }
+      }
+    },
+    "notification.action.remind_morning" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remind in the morning"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sabah hatırlat"
+          }
+        }
+      }
+    },
+    "notification.action.remind_tomorrow" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remind tomorrow morning"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Yarın sabah hatırlat"
+          }
+        }
+      }
+    },
     "notification.daily_summary" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -6777,6 +6828,40 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bildirim Geçmişi"
+          }
+        }
+      }
+    },
+    "notification.completion_already_done.body" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "That day is already recorded. Nothing was added."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O gün zaten kayıtlı. Yeni kayıt eklenmedi."
+          }
+        }
+      }
+    },
+    "notification.completion_already_done.title" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Already done"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Zaten yapılmış"
           }
         }
       }
