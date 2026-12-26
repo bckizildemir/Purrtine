@@ -28,6 +28,14 @@ struct TaskAssistantCareReport {
         })
     }
 
+    /// "vermedim", "verilmemiş": a Turkish past that says the care did not happen.
+    private static func isNegatedPast(_ word: String) -> Bool {
+        turkishStems.contains { stem in
+            word.hasPrefix(stem) && word.dropFirst(stem.count)
+                .range(of: turkishNegatedEnding, options: .regularExpression) != nil
+        }
+    }
+
     /// The past is "-ti" only after a hard consonant ("gitti"), so "altı" (six) is not "al".
     private static func harmonizes(_ word: String, after stem: String) -> Bool {
         let ending = word.dropFirst(stem.count)
@@ -47,6 +55,9 @@ struct TaskAssistantCareReport {
         return body.split(separator: #/[.!?;]+(?:\s+|$)|\n|,\s*(?=[Ii]\s)/#).map(String.init)
     }
 
+    /// Whether this part alone says, plainly, that care was done. The task is chosen from these only.
+    var isPlainReport: Bool { saysDone && isNotDone == false }
+
     /// Every part that says care was done must say it without a "not", "need" or the like.
     static func reportsCare(in parts: [TaskAssistantCareReport]) -> Bool {
         let done = parts.filter(\.saysDone)
@@ -62,6 +73,7 @@ struct TaskAssistantCareReport {
     /// "Not", "need to", "should", "lazım": the sentence itself says the care is still to do.
     var isNotDone: Bool {
         if opensWithOrder || words.contains(where: Self.notDoneWords.contains) { return true }
+        if words.contains(where: Self.isNegatedPast) { return true }
         return words.indices.dropFirst().contains { index in
             let previous = words[index - 1]
             let word = words[index]
@@ -106,6 +118,8 @@ struct TaskAssistantCareReport {
     private static let turkishPastEnding = "^(?:n|in|il|ul|nil|nul)?"
         + "(?:(?:di|du|ti|tu)(?:m|n|k|niz|nuz|ler|lar)?"
         + "|(?:mis|mus)(?:im|um|iz|uz|sin|sun|siniz|sunuz|ler|lar|ti|tim|tik|tir)?)$"
+    private static let turkishNegatedEnding = "^(?:n|in|il|ul|nil|nul)?(?:ma|me)(?:di|mis)"
+        + "(?:m|n|k|niz|nuz|im|um|iz|uz|sin|sun|siniz|sunuz|ler|lar|ti|tim|tik|tir)?$"
     // "had", "got" and "put" are left out: "had to feed", "got to clean", "remember to put".
     private static let englishPastVerbs: Set<String> = [
         "fed", "gave", "given", "filled", "refilled", "freshened", "washed", "rinsed", "cleaned",
