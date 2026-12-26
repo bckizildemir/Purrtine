@@ -4,8 +4,8 @@ Hand-off file: where the work stands. Read it at session start; update it before
 
 ## Focus
 
-- 26.12.2026 `fix/snooze-per-day` (local, not pushed, not reviewed): a completion removes only the snoozes of
-  its day and earlier ones. Open: app check, review by another agent; an older-day completion still clears all
+- 26.12.2026 `fix/snooze-per-day` (local, not pushed; review: no blocker; app check EN+TR pass): a completion removes only the snoozes of
+  its day and earlier ones. Open: an older-day completion still clears all
   delivered reminders of the task (purr-inceleme finding 7).
 
 Robustness first (owner, 2026-11-17): a red CI blocks every merge, and bugs damage user data while polish can wait.
