@@ -92,6 +92,10 @@ CloseNext(S, t, o) == \E s \in S : s.kind = "snooze" /\ s.task = t /\ s.occ + 1 
 
 \* NotificationManager.refreshedSnoozes: the text follows where the snooze lands now.
 Refreshed(S) == {IF r.kind = "snooze" THEN [r EXCEPT !.says = IF r.ver = 3 THEN 1 ELSE 0] ELSE r : r \in S}
+\* A rewrite that fails leaves the old text in place: the pass then counts the line as not there, so
+\* the next day's alert stays, and ends "failed" like any failed add. A later pass tries again.
+Stale(r) == r.kind = "snooze" /\ r.says # (IF r.ver = 3 THEN 1 ELSE 0)
+Silenced(S) == {IF Stale(r) THEN [r EXCEPT !.says = 0] ELSE r : r \in S}
 
 Derived(info, on, S) ==
     IF ~on THEN {}
@@ -219,16 +223,19 @@ PassApply ==
     /\ IF cancelled
        THEN /\ passPc' = "idle" /\ lastPass' = "cancelled"
             /\ UNCHANGED <<pending, passToAdd>>
-       ELSE LET owned  == {r \in passSnap : r.kind \in {"rem", "fu", "nudge"}
+       ELSE \E broken \in {FALSE, passOn /\ RemindersOn /\ \E r \in passSnap : Stale(r)} :
+            LET owned  == {r \in passSnap : r.kind \in {"rem", "fu", "nudge"}
                                        \/ (r.kind = "snooze" /\ (~passOn \/ ~passInfo.alive[r.task]))}
-                fresh  == IF passOn /\ RemindersOn THEN Refreshed(passSnap) ELSE passSnap
+                fresh  == IF passOn /\ RemindersOn
+                          THEN (IF broken THEN Silenced(passSnap) ELSE Refreshed(passSnap))
+                          ELSE passSnap
                 wanted == Derived(passInfo, passOn /\ RemindersOn, fresh)
                 \* only snoozes still pending are written again (the code holds the snooze queue)
             IN /\ pending' = LET kept == pending \ (owned \ wanted)
-                              IN IF passOn /\ RemindersOn THEN Refreshed(kept) ELSE kept
+                              IN IF passOn /\ RemindersOn /\ ~broken THEN Refreshed(kept) ELSE kept
                /\ passToAdd' = wanted \ owned
                /\ passPc' = "add"
-               /\ UNCHANGED lastPass
+               /\ lastPass' = IF broken THEN "rewrite_failed" ELSE lastPass
     /\ UNCHANGED <<StoreVars, settingsOn, perm, sysPerm, launched, snoozeSeq, queued, cancelled,
                    passInfo, passOn, passSnap, remAtPassStart, act, events, fetchFails>>
 
@@ -237,7 +244,7 @@ PassAdd ==
     /\ UNCHANGED wrongDrop
     /\ passPc = "add"
     /\ IF passToAdd = {}
-       THEN /\ passPc' = "idle" /\ lastPass' = "ok"
+       THEN /\ passPc' = "idle" /\ lastPass' = IF lastPass = "rewrite_failed" THEN "failed" ELSE "ok"
             /\ UNCHANGED <<pending, passToAdd>>
        ELSE IF cancelled
        THEN /\ passPc' = "idle" /\ lastPass' = "cancelled"
@@ -421,7 +428,9 @@ SnoozeRead ==
 \* Resume: check the generation and areRemindersOn again FIRST, then
 \* `try await notificationCenter.add(request)`, and only after it remove the oldest snoozes past
 \* SnoozeSlots - 1 (from the read), the replaced one and the alerts stood in for. A dropped or failed
-\* snooze removes nothing (the branch added = FALSE). The queue is free after. Not modeled: the
+\* snooze removes nothing (the branch added = FALSE). At 64 pending the
+\* code takes the old snooze out before the add and puts it back if the add fails: in one step here,
+\* the same thing. The 64 limit during that step is not modeled. The queue is free after. Not modeled: the
 \* take-back after a slow add (the code re-checks after `add` and removes its own request); here the
 \* add is atomic with the check.
 SnoozeCommit ==

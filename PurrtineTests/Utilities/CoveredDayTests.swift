@@ -15,13 +15,20 @@ struct CoveredDayTests {
         let before = identifiers(in: full.center)
         try #require(before.count == 64)
         let newcomer = full.newcomer
-        full.center.refusesAdd = { $0.content.userInfo["taskId"] as? String == newcomer.id.uuidString }
+        let fireDates = snoozeFireDates(in: full.center)
+        var pendingAtAdd: [Int] = []
+        full.center.refusesAdd = {
+            pendingAtAdd += othersPending(than: $0, in: full.center)
+            return $0.content.userInfo["taskId"] as? String == newcomer.id.uuidString
+        }
 
         await #expect(throws: CocoaError.self) {
             try await snooze(full.manager, newcomer, occurrence: full.due, until: try nextDay(full.due))
         }
 
         #expect(identifiers(in: full.center) == before)
+        #expect(snoozeFireDates(in: full.center) == fireDates)
+        #expect(pendingAtAdd.allSatisfy { $0 < 64 })
     }
 
     @Test
@@ -31,8 +38,15 @@ struct CoveredDayTests {
         try #require(reminders(in: full.center, task: full.first, of: tomorrow).isEmpty)
         let newcomer = full.newcomer
 
+        var pendingAtAdd: [Int] = []
+        full.center.refusesAdd = {
+            pendingAtAdd += othersPending(than: $0, in: full.center)
+            return false
+        }
+
         try await snooze(full.manager, newcomer, occurrence: full.due, until: tomorrow.addingTimeInterval(7_200))
 
+        #expect(pendingAtAdd.allSatisfy { $0 < 64 })
         #expect(snoozes(in: full.center).count == 4)
         #expect(snoozes(in: full.center, of: full.first).isEmpty)
         #expect(reminders(in: full.center, task: full.first, of: tomorrow).count == 1)
@@ -87,10 +101,35 @@ struct CoveredDayTests {
         try await snooze(manager, task, occurrence: try time(11), until: nineTomorrow)
         center.refusesAdd = { $0.identifier.hasPrefix("snooze_") }
 
-        try await manager.resyncCareTaskNotifications(with: [info(task, due: try time(9))])
+        await #expect(throws: CocoaError.self) {
+            try await manager.resyncCareTaskNotifications(with: [info(task, due: try time(9))])
+        }
 
         #expect(snoozes(in: center).count == 1)
         #expect(reminders(in: center, task: task, of: nineTomorrow).count == 1)
+    }
+
+    /// The task turns weekly and the old line cannot be taken off: the pass fails, the snooze stays,
+    /// and the next pass takes the line off.
+    @Test
+    func aLineThatCannotBeTakenOffFailsThePassAndTheNextOneTriesAgain() async throws {
+        let (center, manager) = try await makeManager()
+        let due = try time(9)
+        let task = CareTask(title: "Feed Mochi", category: .feeding)
+        try await manager.resyncCareTaskNotifications(with: [info(task, due: due)])
+        try await snooze(manager, task, occurrence: due, until: try nextDay(due))
+        try #require(saysTodayIsOpen(snoozes(in: center)) == [true])
+        let weekly = [info(task, due: due, frequency: .weekly)]
+        center.refusesAdd = { $0.identifier.hasPrefix("snooze_") }
+
+        await #expect(throws: CocoaError.self) {
+            try await manager.resyncCareTaskNotifications(with: weekly)
+        }
+
+        #expect(snoozes(in: center).count == 1)
+        center.refusesAdd = nil
+        try await manager.resyncCareTaskNotifications(with: weekly)
+        #expect(saysTodayIsOpen(snoozes(in: center)) == [false])
     }
 
     /// 04:00 by the clock, also on the nights the clock jumps.
@@ -188,6 +227,20 @@ struct CoveredDayTests {
             customDays: nil,
             reminderMinutes: 0
         )
+    }
+
+    /// How many requests an add joins; none counted for one that only replaces its own identifier.
+    private func othersPending(
+        than request: UNNotificationRequest,
+        in center: FakeUserNotificationCenterClient
+    ) -> [Int] {
+        identifiers(in: center).contains(request.identifier) ? [] : [center.pendingRequests.count]
+    }
+
+    private func snoozeFireDates(in center: FakeUserNotificationCenterClient) -> [String: Double] {
+        Dictionary(uniqueKeysWithValues: snoozes(in: center).compactMap { request in
+            fireDate(of: [request]).map { (request.identifier, $0) }
+        })
     }
 
     private func identifiers(in center: FakeUserNotificationCenterClient) -> Set<String> {
