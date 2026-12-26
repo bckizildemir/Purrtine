@@ -1052,6 +1052,8 @@ struct TaskAssistantViewModelTests {
 
         #expect(fixture.task.completions.count == 1)
         #expect(sut.messages.last?.style == .failure)
+        // The same reason the chat gives when it declines to offer a card for such a day (#193).
+        #expect(sut.messages.last?.text == CompletionDayRefusal.alreadyDone.message)
     }
 
     @Test

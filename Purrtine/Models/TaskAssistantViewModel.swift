@@ -684,7 +684,7 @@ final class TaskAssistantViewModel {
             messages.append(
                 TaskAssistantMessage(
                     role: .assistant,
-                    text: error.localizedDescription,
+                    text: failureText(for: error, completing: task, with: input),
                     style: .failure
                 )
             )
@@ -706,6 +706,21 @@ final class TaskAssistantViewModel {
                 )
             )
         }
+    }
+
+    /// The day can be refused after the card was made. The chat then says why, as it does when it
+    /// declines to offer a card (#193), instead of the catch-all that lists every reason.
+    private func failureText(
+        for error: any Error,
+        completing task: CareTask,
+        with input: CareTaskCompletionInput
+    ) -> String {
+        guard error as? TaskActionError == .occurrenceNotOpen,
+              let namedDay = input.completedForDate,
+              let refusal = TaskActionService.completionRefusal(of: task, on: namedDay, at: input.completedAtTime) else {
+            return error.localizedDescription
+        }
+        return refusal.message
     }
 
     func startDictation() async {
