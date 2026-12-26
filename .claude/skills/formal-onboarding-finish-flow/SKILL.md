@@ -64,7 +64,7 @@ should catch it.
 | `FinishGuard` | `OnboardingTaskSetupModel.finish()`: `guard isFinishing == false else { return .alreadyFinishing }` |
 | `UnstageOnFail` | `OnboardingDataBuilder`: both `unstage(cat, [], …)` (no starter task) and `unstage(cat, tasks, …)` (first commit throws) |
 | `FlagOnlyAfterSave` | `finish()`: `completeOnboarding()` appears only in the `else` after `if outcome == .notSaved { … isShowingSaveFailure = true` |
-| `LaunchRepair` | `PurrtineApp.init` calls `OnboardingManager.shared.completeIfStoreHoldsCat(in: container.mainContext)`, and that method counts cats with `let catCount = try context.fetchCount(FetchDescriptor<Cat>())` and sets the flag inside `if catCount > 0 {` (#140) |
+| `LaunchRepair` | `PurrtineApp.startStoreServices` calls `OnboardingManager.shared.completeIfStoreHoldsCat(in: container.mainContext)`, and that method counts cats with `let catCount = try context.fetchCount(FetchDescriptor<Cat>())` and sets the flag inside `if catCount > 0 {` (#140) |
 
 A refactor that keeps the behaviour but rewords one of these lines prints FALSE and breaks rules:
 that is a modelling miss, not a bug. Read the new code, confirm the guard still holds, and update
@@ -72,7 +72,7 @@ the text `run.sh` greps for.
 
 ## Coverage record
 
-Sync commit: `1e174773da52e289ccd5774cc6c8256b00557120` (2026-12-20; re-read #232 against the model: `OnboardingManager.swift` only gained `OnboardingStep.number`, the step's place counted from 1, which the header's page dots read for VoiceOver. It changes no step order, no finish, flag or launch-recovery path. No TLA+ changes. Previous sync `dda07c5`).
+Sync commit: `5e2bff72a917899d7a8f023d0ba63d2b7abf4403` (2026-12-26; re-read the store-retry change against the model: `PurrtineApp`'s launch work moved into `startStoreServices`, which `StoreLauncher` runs once, after the first successful store open and before any view reads the store. A store that cannot be opened runs none of it and shows no `ContentView`, so the model has no step there. No TLA+ changes. Previous sync `1e17477`: 2026-12-20; re-read #232 against the model: `OnboardingManager.swift` only gained `OnboardingStep.number`, the step's place counted from 1, which the header's page dots read for VoiceOver. It changes no step order, no finish, flag or launch-recovery path. No TLA+ changes. Previous sync `dda07c5`).
 
 - `Purrtine/Models/OnboardingTaskSetupModel.swift`: `finish()`, `retry()`, `continueWithoutSaving()`,
   `saveCatAndTasks()` (catch order), `isFinishing`, `isShowingSaveFailure`, `reminderPrompt`.
@@ -81,7 +81,7 @@ Sync commit: `1e174773da52e289ccd5774cc6c8256b00557120` (2026-12-20; re-read #23
 - `Purrtine/Utilities/OnboardingManager.swift`: `hasCompletedOnboarding` (UserDefaults),
   `currentStep`, `tempCatData`, `selectedTasks`, `completeOnboarding()`, `resetOnboarding()`,
   `completeIfStoreHoldsCat(in:)`; `OnboardingStep`.
-- `Purrtine/PurrtineApp.swift` `init`: `completeIfStoreHoldsCat` runs once per launch, before the UI.
+- `Purrtine/PurrtineApp.swift` `startStoreServices`: `completeIfStoreHoldsCat` runs once per launch, before the UI reads the store.
 - `Purrtine/Views/Onboarding/OnboardingView.swift` (step closures, `goBack`, the model built once in
   `onAppear`), `OnboardingTaskSetupStep.swift` (Start, alert buttons), `TaskSetupView.swift` (`tick`,
   Start not disabled while saving), `NotificationPermissionView.swift` (continue after the prompt,
