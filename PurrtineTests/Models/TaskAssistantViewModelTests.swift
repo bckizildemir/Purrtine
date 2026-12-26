@@ -1327,7 +1327,16 @@ struct TaskAssistantViewModelTests {
         "Luna'yı besledim mi?",
         "was Luna fed?",
         "was Luna fed",
-        "when was Luna fed?"
+        "when was Luna fed?",
+        "Luna'yı kim besledi",
+        "Luna kaçta beslendi",
+        "Luna kaç kez beslendi",
+        "Luna'yı beslemiş miyim",
+        "Luna'yı besledin misin",
+        "Luna'yı beslemiş miyiz",
+        "were the cats fed",
+        "are the cats fed",
+        "does Luna get fed"
     ])
     func aQuestionOffersNoCompletionCard(text: String) async throws {
         let fixture = try makeDailyFixture()
@@ -1336,8 +1345,25 @@ struct TaskAssistantViewModelTests {
 
         await sut.sendCurrentDraft(tasks: [fixture.task])
 
-        #expect(sut.pendingConfirmation == nil)
-        #expect(sut.pendingClarification == nil)
+        // A question may still get an open card ("kaç" holds "aç", open), never a completion one.
+        let offered = [sut.pendingConfirmation?.action].compactMap(\.self)
+            + (sut.pendingClarification?.suggestions.map(\.action) ?? [])
+        let offersCompletion = offered.contains { action in
+            if case .complete = action { true } else { false }
+        }
+        #expect(offersCompletion == false)
+    }
+
+    /// Words that only look like a question's: "bir kaç" (a few), and "are" past the first word.
+    @Test(arguments: ["Luna'yı bir kaç kez besledim", "I fed Luna and we are done"])
+    func aReportThatOnlyLooksLikeAQuestionStillGetsItsCard(text: String) async throws {
+        let fixture = try makeDailyFixture()
+        let sut = TaskAssistantViewModel(taskWriter: fixture.writer)
+        sut.draftText = text
+
+        await sut.sendCurrentDraft(tasks: [fixture.task])
+
+        #expect(sut.pendingConfirmation != nil)
     }
 
     /// The AI fallback must not turn a question into a completion card either.
@@ -1451,6 +1477,62 @@ struct TaskAssistantViewModelTests {
         )))
         _ = await sut.confirmPendingAction(in: fixture.context)
         #expect(fixture.task.completions.map(\.completedForDate) == [yesterday])
+    }
+
+    /// A card made before midnight said "today". Confirmed after it, that would record yesterday
+    /// unsaid, so the card comes back naming the day, and only its Confirm records.
+    @Test
+    func aCardConfirmedOnALaterDayIsShownAgainWithItsDate() async throws {
+        let fixture = try makeDailyFixture()
+        let calendar = Calendar.current
+        let yesterday = try #require(calendar.date(byAdding: .day, value: -1, to: calendar.startOfDay(for: Date())))
+        fixture.schedule.scheduledDate = yesterday
+        try fixture.context.save()
+        let sut = TaskAssistantViewModel(taskWriter: fixture.writer)
+        sut.pendingConfirmation = TaskAssistantConfirmation(
+            title: "Complete",
+            message: "Complete Feed Luna today?",
+            action: .complete(task: fixture.task, completedForDate: nil, notes: nil, cats: []),
+            madeAt: yesterday
+        )
+
+        _ = await sut.confirmPendingAction(in: fixture.context)
+
+        let dated = String(localized: .taskAssistantConfirmCompletionMessage(
+            "Feed Luna", "Luna", yesterday.formatted(date: .abbreviated, time: .omitted)
+        ))
+        #expect(fixture.task.completions.isEmpty)
+        #expect(sut.pendingConfirmation?.message == dated)
+        #expect(sut.messages.last?.text == dated)
+
+        _ = await sut.confirmPendingAction(in: fixture.context)
+
+        #expect(fixture.task.completions.map(\.completedForDate) == [yesterday])
+    }
+
+    /// The card's day was completed elsewhere before the late Confirm: refused as before, not shown
+    /// again for the next day.
+    @Test
+    func aLateConfirmAfterTheDayWasCompletedElsewhereIsRefused() async throws {
+        let fixture = try makeDailyFixture()
+        let calendar = Calendar.current
+        let yesterday = try #require(calendar.date(byAdding: .day, value: -1, to: calendar.startOfDay(for: Date())))
+        fixture.schedule.scheduledDate = yesterday
+        try fixture.context.save()
+        let sut = TaskAssistantViewModel(taskWriter: fixture.writer)
+        sut.pendingConfirmation = TaskAssistantConfirmation(
+            title: "Complete",
+            message: "Complete Feed Luna today?",
+            action: .complete(task: fixture.task, completedForDate: nil, notes: nil, cats: []),
+            madeAt: yesterday
+        )
+        try await fixture.writer.complete(fixture.task, with: CareTaskCompletionInput(), in: fixture.context)
+
+        _ = await sut.confirmPendingAction(in: fixture.context)
+
+        #expect(sut.pendingConfirmation == nil)
+        #expect(sut.messages.last?.text == TaskActionError.occurrenceNotOpen.localizedDescription)
+        #expect(fixture.task.completions.count == 1)
     }
 
     private func makeDailyFixture() throws -> (
