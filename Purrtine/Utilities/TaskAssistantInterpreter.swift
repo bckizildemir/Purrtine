@@ -59,29 +59,26 @@ struct TaskAssistantInterpreter {
 
         let analysis = analyze(trimmedText)
         let catNames = tasks.flatMap(\.assignedCats).map(\.name)
+        let isReport = reportsCare(trimmedText, catNames: catNames)
+        // A note after a report ("Note: remind me …") is not an order.
         let explicitCommand = detectExplicitCommand(
-            in: analysis,
-            isReport: reportsCare(trimmedText, catNames: catNames)
+            in: isReport ? analyze(TaskAssistantCareReport.parts(of: trimmedText).joined(separator: " ")) : analysis,
+            isReport: isReport
         )
-        // A report names its task only in the parts that say the care was done, so a refused part
-        // or a note ("… still have to give the medicine") never picks it. The day and time may
-        // stand in any part that refuses nothing.
+        // A report names its task, day and time only in the parts that say the care was done, so
+        // another part ("… still have to give the medicine", "Yesterday was noisy") never picks them.
         var taskAnalysis = analysis
-        var dayAnalysis = analysis
         var isNarrowed = false
-        if explicitCommand == nil, reportsCare(trimmedText, catNames: catNames) {
-            let parts = TaskAssistantCareReport.parts(of: trimmedText)
-            let reported = parts.filter { TaskAssistantCareReport(words: tokenize($0)).isPlainReport }
-                .joined(separator: " ")
-            let accepted = parts.filter { TaskAssistantCareReport(words: tokenize($0)).isNotDone == false }
-                .joined(separator: " ")
+        var namesTwoDays = false
+        if explicitCommand == nil, isReport {
+            let reported = reportingParts(of: trimmedText).joined(separator: " ")
             isNarrowed = tokenize(reported) != tokenize(trimmedText)
             taskAnalysis = analyze(reported)
-            dayAnalysis = analyze(accepted)
+            namesTwoDays = namesTwoDifferentDays(reported)
         }
-        let completedForDate = detectCompletionDate(in: dayAnalysis, referenceDate: referenceDate)
+        let completedForDate = namesTwoDays ? nil : detectCompletionDate(in: taskAnalysis, referenceDate: referenceDate)
         // A time of day belongs to a named day: "yesterday at 9" is a completion time, "at 9" alone is not.
-        let completedAtTime = completedForDate == nil ? nil : dayAnalysis.completionTime
+        let completedAtTime = completedForDate == nil ? nil : taskAnalysis.completionTime
         let extractedNotes = notes(in: trimmedText)
 
         // No open/postpone keyword, and no report of care with a verb for a candidate task's
@@ -115,6 +112,23 @@ struct TaskAssistantInterpreter {
             let named = candidates.filter { names($0.task, in: taskAnalysis) }
             if Set(named.map(\.task.category)).count > 1 {
                 return askWhichTask(named, completedForDate: completedForDate, completedAtTime: completedAtTime, notes: extractedNotes)
+            }
+        }
+        // A done card only for a sentence understood to the last word, naming one day.
+        if explicitCommand == nil {
+            if namesTwoDays {
+                return .assistantMessage(String(localized: .taskAssistantWhichDay))
+            }
+            if isUnderstood(trimmedText, tasks: tasks) == false {
+                return interpretWithoutCommand(
+                    analysis: taskAnalysis,
+                    isNarrowed: true,
+                    tasks: tasks,
+                    referenceDate: referenceDate,
+                    completedForDate: completedForDate,
+                    completedAtTime: completedAtTime,
+                    notes: extractedNotes
+                )
             }
         }
         // In a narrowed report the thing it names beats the verb ("changed the water" is not the
@@ -365,8 +379,42 @@ struct TaskAssistantInterpreter {
         TaskAssistantCareReport.parts(of: text).map { TaskAssistantCareReport(words: tokenize($0)) }
     }
 
+    private func reportingParts(of text: String) -> [String] {
+        TaskAssistantCareReport.parts(of: text)
+            .filter { TaskAssistantCareReport(words: tokenize($0)).isPlainReport }
+    }
+
+    private func namesTwoDifferentDays(_ text: String) -> Bool {
+        let words = tokenize(text)
+        let today = words.contains { ["today", "tonight", "bugun"].contains($0) }
+            || containsAny(words.joined(separator: " "), phrases: ["this morning", "this evening", "bu sabah", "bu aksam"])
+        return today && words.contains { ["yesterday", "dun"].contains($0) }
+    }
+
+    /// Every word of the reporting sentences is known. A clear order to the app ("complete …",
+    /// "… tamamla") with no past verb needs no such proof.
+    private func isUnderstood(_ text: String, tasks: [CareTask]) -> Bool {
+        let parts = reportingParts(of: text)
+        let words = tokenize(text).filter { $0 != "please" }
+        let isOrder = ["complete", "mark", "log", "finish"].contains(words.first ?? "")
+            || ["tamamla", "bitir", "isaretle", "kaydet"].contains(words.last ?? "")
+        if isOrder, TaskAssistantCareReport(words: words).pastVerbStems.isEmpty,
+           words.contains(where: ["fed", "gave", "cleaned", "changed", "brushed"].contains) == false {
+            return true
+        }
+        let names = tasks.flatMap { $0.assignedCats.map(\.name) + [$0.assignedCaregiver?.name].compactMap(\.self) }
+        let known = TaskAssistantKnownWords(titles: tasks.map { folded($0.title) }, names: names.map(folded))
+        return parts.allSatisfy { known.understands(folded($0)) }
+    }
+
     /// Whether the AI's answer to this text must not offer to record care.
-    func refusesCloudCompletion(_ text: String, catNames: [String]) -> Bool {
+    func refusesCloudCompletion(_ text: String, tasks: [CareTask]) -> Bool {
+        let catNames = tasks.flatMap(\.assignedCats).map(\.name)
+        if reportsCare(text, catNames: catNames),
+           namesTwoDifferentDays(reportingParts(of: text).joined(separator: " "))
+            || isUnderstood(text, tasks: tasks) == false {
+            return true
+        }
         // The AI reads the whole text, so a refusal anywhere in it counts here.
         let whole = TaskAssistantCareReport(words: tokenize(text))
         return isQuestion(text, catNames: catNames) || whole.isNotDone
@@ -386,8 +434,9 @@ struct TaskAssistantInterpreter {
         let names = Set(catNames.flatMap(tokenize))
         let namesAnotherCat = words.contains { $0 != "kim" && names.contains($0) }
         for name in names {
+            // Read in the typed text: normalizing drops the apostrophe.
             let pattern = "\\b\(NSRegularExpression.escapedPattern(for: name))['’]"
-            let hasApostrophe = normalized.range(of: pattern, options: [.regularExpression, .caseInsensitive]) != nil
+            let hasApostrophe = text.range(of: pattern, options: [.regularExpression, .caseInsensitive]) != nil
             let startsAsName = words.first == name && (name != "kim" || namesAnotherCat == false)
             guard hasApostrophe || startsAsName, let index = words.firstIndex(of: name) else { continue }
             words.remove(at: index)
@@ -964,6 +1013,14 @@ struct TaskAssistantInterpreter {
     }
 
     private func normalize(_ text: String) -> String {
+        folded(text)
+            .replacingOccurrences(of: "[^a-z0-9\\s]", with: " ", options: .regularExpression)
+            .replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+    }
+
+    /// Lowercase with Turkish letters folded; punctuation stays.
+    private func folded(_ text: String) -> String {
         let mappedText = text
             .replacingOccurrences(of: "ı", with: "i")
             .replacingOccurrences(of: "İ", with: "i")
@@ -978,13 +1035,8 @@ struct TaskAssistantInterpreter {
             .replacingOccurrences(of: "ç", with: "c")
             .replacingOccurrences(of: "Ç", with: "c")
 
-        let loweredText = mappedText.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: Locale(identifier: "en_US_POSIX"))
+        return mappedText.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: Locale(identifier: "en_US_POSIX"))
             .lowercased()
-
-        return loweredText
-            .replacingOccurrences(of: "[^a-z0-9\\s]", with: " ", options: .regularExpression)
-            .replacingOccurrences(of: "\\s+", with: " ", options: .regularExpression)
-            .trimmingCharacters(in: .whitespacesAndNewlines)
     }
 
     private func isSignificantToken(_ token: String, language: NLLanguage) -> Bool {

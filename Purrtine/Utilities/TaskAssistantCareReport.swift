@@ -20,12 +20,20 @@ struct TaskAssistantCareReport {
             let word = words[index]
             // "saat yedi", "akşam yedi" is seven o'clock, not "ate".
             if word == "yedi", index > 0, Self.clockWords.contains(words[index - 1]) { return nil }
-            return Self.turkishStems.first { stem in
-                word.hasPrefix(stem) && word.dropFirst(stem.count)
-                    .range(of: Self.turkishPastEnding, options: .regularExpression) != nil
-                    && Self.harmonizes(word, after: stem)
-            }
+            return Self.pastStem(of: word)
         })
+    }
+
+    static func isTurkishPast(_ word: String) -> Bool {
+        pastStem(of: word) != nil
+    }
+
+    private static func pastStem(of word: String) -> String? {
+        turkishStems.first { stem in
+            word.hasPrefix(stem) && word.dropFirst(stem.count)
+                .range(of: turkishPastEnding, options: .regularExpression) != nil
+                && harmonizes(word, after: stem)
+        }
     }
 
     /// "vermedim", "verilmemiş": a Turkish past that says the care did not happen.

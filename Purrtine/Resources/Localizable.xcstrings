@@ -4699,13 +4699,13 @@
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "The task is saved, but its reminder is not set. In Settings, check that notifications are on for Purrtine, then open Purrtine again."
+            "value" : "The task is saved, but some reminders may be out of sync. In Settings, check that notifications are on for Purrtine, then open Purrtine again."
           }
         },
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Görev kaydedildi ama hatırlatıcısı kurulamadı. Ayarlar'dan Purrtine bildirimlerinin açık olduğuna bak, sonra Purrtine'ı yeniden aç."
+            "value" : "Görev kaydedildi ama bazı hatırlatıcılar güncel olmayabilir. Ayarlar'dan Purrtine bildirimlerinin açık olduğuna bak, sonra Purrtine'ı yeniden aç."
           }
         }
       }
@@ -12251,6 +12251,23 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Bunu bir görevle güvenle eşleştiremedim. Görev adını, kedi adını veya bakım türünü dene."
+          }
+        }
+      }
+    },
+    "task.assistant.which_day" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I read two different days. Which one was it? Write it again with one day."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "İki farklı gün okudum. Hangisiydi? Tek günle tekrar yaz."
           }
         }
       }

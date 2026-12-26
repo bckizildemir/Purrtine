@@ -84,10 +84,17 @@ struct TaskAssistantReportedTaskTests {
     @Test(arguments: [
         (text: "I fed Luna. She needs her medicine", refused: true),
         (text: "mama verdim. ilaç vermem lazım", refused: true),
-        (text: "I fed Luna", refused: false)
+        (text: "I fed Luna", refused: false),
+        (text: "I almost fed Luna", refused: true)
     ])
-    func theAIFallbackIsRefusedForAMixedMessage(text: String, refused: Bool) {
-        #expect(TaskAssistantInterpreter().refusesCloudCompletion(text, catNames: ["Luna"]) == refused)
+    func theAIFallbackIsRefusedForAMixedMessage(text: String, refused: Bool) throws {
+        let container = try TestModelContainerFactory.makeInMemoryContainer()
+        let cat = Cat(name: "Luna")
+        let task = CareTask(title: "Mama", category: .feeding)
+        task.assignedCats = [cat]
+        container.mainContext.insert(cat)
+        container.mainContext.insert(task)
+        #expect(TaskAssistantInterpreter().refusesCloudCompletion(text, tasks: [task]) == refused)
     }
 
     private func recordedCare(for text: String) throws -> CareTaskCategory? {
