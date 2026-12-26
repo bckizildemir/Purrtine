@@ -71,6 +71,14 @@ struct TaskCalendarDerivationTests {
         #expect(TaskCalendarDerivation.tasksForDate(today, in: tasksByDate).pending.map(\.id) == [fixture.task.id])
     }
 
+    @Test(arguments: zip([1, 2], ["1 task", "2 tasks"]))
+    func dayTaskCountUsesTheEnglishPlural(count: Int32, expected: String) {
+        var resource = LocalizedStringResource.taskCalendarDayTaskCount(count)
+        resource.locale = Locale(identifier: "en_US")
+
+        #expect(String(localized: resource) == expected)
+    }
+
     @Test
     func centurySpanningScheduleOnlyDerivesRequestedSparseDates() throws {
         let calendar = Self.gregorianCalendar()
