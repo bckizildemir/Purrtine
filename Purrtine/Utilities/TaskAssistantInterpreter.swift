@@ -255,16 +255,23 @@ struct TaskAssistantInterpreter {
         )
     }
 
+    private func asksToPostpone(_ word: String) -> Bool {
+        postponeWords.contains(word) || postponeStems.contains { word.hasPrefix($0) }
+    }
+
     /// Whether the text asks instead of tells: a question mark, a Turkish question word or particle,
     /// or an English question opening (voice input and quick typing drop the mark).
-    /// A word that is one of the cats' names (Kim, Mu, Mi) counts only when the text holds it twice.
+    /// A word that is one of the cats' names (Kim, Mu, Mi) is read as the name, not as a question
+    /// word, only where it shows as a name: with its apostrophe ("Mi'yi") or first in the text.
     func isQuestion(_ text: String, catNames: [String] = []) -> Bool {
         if text.hasSuffix("?") { return true }
         var words = tokenize(text)
+        let normalized = normalize(text)
         for name in Set(catNames.flatMap(tokenize)) {
-            if let index = words.firstIndex(of: name) {
-                words.remove(at: index)
-            }
+            let pattern = "\\b\(NSRegularExpression.escapedPattern(for: name))['’]"
+            let hasApostrophe = normalized.range(of: pattern, options: [.regularExpression, .caseInsensitive]) != nil
+            guard hasApostrophe || words.first == name, let index = words.firstIndex(of: name) else { continue }
+            words.remove(at: index)
         }
         let openings: Set<String> = ["was", "were", "is", "are", "did", "does", "has", "have", "when", "who", "what"]
         if let first = words.first, openings.contains(first) { return true }
@@ -553,7 +560,7 @@ struct TaskAssistantInterpreter {
         // "later than usual" compares, it does not ask to be reminded later.
         let words = tokenize(normalizedText.replacingOccurrences(of: "later than", with: ""))
 
-        if words.contains(where: postponeWords.contains) {
+        if words.contains(where: asksToPostpone) {
             return .postpone(minutes: detectDuration(in: normalizedText) ?? 30)
         }
 
@@ -1020,17 +1027,15 @@ struct TaskAssistantInterpreter {
         "drank": "drink",
         "took": "take"
     ]
-    /// Command words count only as whole words ("aç" is not inside "ilaç"). The Turkish ones are
-    /// listed with the endings that still ask for something, in their normalized spelling.
-    private let postponeWords: Set<String> = [
-        "remind", "snooze", "postpone", "later", "sonra", "sonraya",
-        "ertele", "erteleyin", "erteleyiniz", "ertelesene", "erteler", "ertelersin",
-        "erteleyebilir", "erteleyebilirsin", "erteleyelim",
-        "hatirlat", "hatirlatin", "hatirlatiniz", "hatirlatsana", "hatirlatir", "hatirlatirsin",
-        "hatirlatabilir", "hatirlatabilirsin", "hatirlatalim"
-    ]
+    /// A word that starts with one of these asks to postpone or to be reminded, whatever its ending
+    /// ("reminder", "hatırlatıcı", "erteleyiver"), so it is never read as a report of care.
+    private let postponeStems = ["remind", "snooze", "postpone", "hatirlat", "ertele"]
+    /// These count only as whole words.
+    private let postponeWords: Set<String> = ["later", "sonra", "sonraya"]
+    /// Whole words only ("aç" is not inside "ilaç"). The Turkish ones are listed with the endings
+    /// that still ask for something, in their normalized spelling.
     private let openWords: Set<String> = [
-        "open", "show", "view", "details", "detail",
+        "open", "opens", "opening", "show", "shows", "view", "details", "detail", "aciver", "gosteriver",
         "ac", "acin", "aciniz", "acsana", "acar", "acarsin", "acabilir", "acabilirsin", "acalim", "acayim",
         "goster", "gosterin", "gosteriniz", "gostersene", "gosterir", "gosterirsin",
         "gosterebilir", "gosterebilirsin", "gosterelim",

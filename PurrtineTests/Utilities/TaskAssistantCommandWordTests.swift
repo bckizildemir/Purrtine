@@ -23,10 +23,29 @@ struct TaskAssistantCommandWordTests {
         #expect(try command(for: text, category: category) == .complete)
     }
 
+    /// Asking for a reminder is not a report: a Complete card would record care nobody gave.
+    @Test(arguments: [
+        "set a reminder to give Luna her medicine",
+        "Luna ilaç için hatırlatıcı ekle",
+        "Luna'ya ilaç ver diye hatırlatma kur",
+        "Luna ilaç hatırlatmayı kur"
+    ])
+    func askingForAReminderIsNotAReport(text: String) throws {
+        #expect(try command(for: text, category: .medication) == .postpone)
+    }
+
+    @Test(arguments: [
+        "Luna beslendi mi", "Luna mama yedi mu", "Luna'yı kim besledi"
+    ])
+    func aCatNamedLikeAQuestionWordDoesNotHideAQuestionAboutAnotherCat(text: String) {
+        #expect(TaskAssistantInterpreter().isQuestion(text, catNames: ["Luna", "Mi", "Mu", "Kim"]))
+    }
+
     @Test(arguments: [
         "Luna mama aç", "Luna mamayı açar mısın", "Luna mama açsana", "Luna mama açabilir misin",
         "Luna mama göster", "Luna mama gösterir misin", "Luna mama incele",
-        "open Luna feeding", "show Luna feeding", "view Luna feeding", "Luna feeding details"
+        "open Luna feeding", "show Luna feeding", "view Luna feeding", "Luna feeding details",
+        "Luna mama açıver", "Luna mama gösteriver", "opens Luna feeding", "opening Luna feeding", "shows Luna feeding"
     ])
     func openCommandsStillOpen(text: String) throws {
         #expect(try command(for: text, category: .feeding) == .open)
@@ -35,7 +54,8 @@ struct TaskAssistantCommandWordTests {
     @Test(arguments: [
         "Luna mama ertele", "Luna mamayı erteler misin", "Luna mama ertelesene", "Luna mama erteleyin",
         "Luna mamayı hatırlat", "Luna mamayı hatırlatır mısın", "Luna mamayı sonra ver", "Luna mama sonraya",
-        "remind me about Luna feeding", "snooze Luna feeding", "postpone Luna feeding", "feed Luna later"
+        "remind me about Luna feeding", "snooze Luna feeding", "postpone Luna feeding", "feed Luna later",
+        "Luna feeding snoozed", "Luna mama erteleyiver", "Luna mamayı ertelemek istiyorum"
     ])
     func postponeCommandsStillPostpone(text: String) throws {
         #expect(try command(for: text, category: .feeding) == .postpone)

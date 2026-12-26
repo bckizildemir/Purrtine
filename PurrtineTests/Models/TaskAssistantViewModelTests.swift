@@ -1510,6 +1510,31 @@ struct TaskAssistantViewModelTests {
         #expect(fixture.task.completions.map(\.completedForDate) == [yesterday])
     }
 
+    /// The card's day was completed elsewhere before the late Confirm: refused as before, not shown
+    /// again for the next day.
+    @Test
+    func aLateConfirmAfterTheDayWasCompletedElsewhereIsRefused() async throws {
+        let fixture = try makeDailyFixture()
+        let calendar = Calendar.current
+        let yesterday = try #require(calendar.date(byAdding: .day, value: -1, to: calendar.startOfDay(for: Date())))
+        fixture.schedule.scheduledDate = yesterday
+        try fixture.context.save()
+        let sut = TaskAssistantViewModel(taskWriter: fixture.writer)
+        sut.pendingConfirmation = TaskAssistantConfirmation(
+            title: "Complete",
+            message: "Complete Feed Luna today?",
+            action: .complete(task: fixture.task, completedForDate: nil, notes: nil, cats: []),
+            madeAt: yesterday
+        )
+        try await fixture.writer.complete(fixture.task, with: CareTaskCompletionInput(), in: fixture.context)
+
+        _ = await sut.confirmPendingAction(in: fixture.context)
+
+        #expect(sut.pendingConfirmation == nil)
+        #expect(sut.messages.last?.text == TaskActionError.occurrenceNotOpen.localizedDescription)
+        #expect(fixture.task.completions.count == 1)
+    }
+
     private func makeDailyFixture() throws -> (
         container: ModelContainer,
         context: ModelContext,
