@@ -237,9 +237,7 @@ struct HomePageView: View {
   }
 
   private var formattedDate: String {
-    Date().formatted(
-      .verbatim("\(weekday: .wide), \(month: .wide) \(day: .defaultDigits)", locale: .current, timeZone: .current, calendar: .current)
-    )
+    Date().formatted(.homeHeader)
   }
 
   // MARK: - Debug Helper
