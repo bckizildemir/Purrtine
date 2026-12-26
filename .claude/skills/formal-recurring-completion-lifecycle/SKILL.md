@@ -119,7 +119,7 @@ refused rather than mapped to the open one, which would break `CompletesTheOccur
 
 `run.sh` lists the exact anchor lines per file.
 
-Sync commit: `1c32b23af72462b84a0deef8249f26afe78f1491` (2026-12-22; re-read #204: Whiskers only changes how it displays a snooze refusal after the writer rejects a finished occurrence. Its completion path, expected occurrence, and the writer's guards and scheduling are unchanged. No model or anchor changes. Previous sync `71bc232`).
+Sync commit: `0784d73` (2026-12-24; re-read the stale postpone-card fix against the model: Whiskers now stores `TaskAssistantConfirmation.openOccurrence` for a postpone card as well as a completion card, and `confirmPendingAction` passes that day to `taskWriter.snooze`. The completion path still passes `pendingConfirmation.openOccurrence` as `expectedOccurrence` when the card names no day; those anchors still match. Snooze stays outside this model's bounds. No TLA+ transition or anchor changes. Previous sync `1c32b23`).
 Any commit listed may have changed what the model describes, even when the anchors still match. Move the
 sync commit forward only after you re-read those changes and confirm the model still describes them.
 

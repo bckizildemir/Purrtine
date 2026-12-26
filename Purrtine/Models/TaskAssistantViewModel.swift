@@ -568,7 +568,11 @@ final class TaskAssistantViewModel {
 
         case .postpone(let task, let minutes):
             do {
-                try await taskWriter.snooze(task, minutes: minutes)
+                try await taskWriter.snooze(
+                    task,
+                    minutes: minutes,
+                    occurrence: pendingConfirmation.openOccurrence
+                )
                 messages.append(
                     TaskAssistantMessage(
                         role: .assistant,

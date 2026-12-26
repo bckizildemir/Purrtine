@@ -322,6 +322,33 @@ struct TaskAssistantViewModelTests {
         #expect(scheduler.snoozedRequests.isEmpty)
     }
 
+    /// A daily task completed after the postpone card opened is due again tomorrow. Confirming
+    /// the old card must refuse that finished day, not snooze tomorrow (#204).
+    @Test(.bug("https://github.com/bckizildemir/Purrtine/issues/204", id: 204))
+    func postponingARecurringTaskCompletedAfterTheCardOpenedReportsNoReminderWasSet() async throws {
+        let fixture = try makeDailyFixture()
+        let today = Calendar.current.startOfDay(for: fixture.schedule.scheduledDate)
+        let scheduler = NotificationSchedulerSpy()
+        let writer = CareTaskWriter(scheduler: scheduler)
+        let sut = TaskAssistantViewModel(taskWriter: writer)
+        sut.pendingConfirmation = TaskAssistantConfirmation(
+            title: fixture.task.title,
+            message: "Postpone?",
+            action: .postpone(task: fixture.task, minutes: 30)
+        )
+        try await writer.complete(fixture.task, with: CareTaskCompletionInput(), in: fixture.context)
+        try #require(fixture.task.status != .completed)
+        try #require(TaskActionService.openOccurrence(of: fixture.task) != today)
+
+        _ = await sut.confirmPendingAction(in: fixture.context)
+
+        let message = try #require(sut.messages.last)
+        #expect(message.style == .failure)
+        #expect(message.text == String(localized: .errorTaskActionSnoozeOccurrenceNotOpen))
+        #expect(message.offersOpenSettings == false)
+        #expect(scheduler.snoozedRequests.isEmpty)
+    }
+
     /// Settings cannot fix any other snooze failure, so its bubble offers no button.
     @Test
     func postponeWithOtherFailureDoesNotOfferSettings() async throws {
