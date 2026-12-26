@@ -36,7 +36,11 @@ Files: `Purrtine/Utilities/NotificationResyncCoordinator.swift`, `NotificationMa
 `CareTaskReminderSelection.swift`, `CareTaskWriter.swift`, `NotificationActionCoordinator.swift`,
 `CatDeletionService.swift`, `StagedDeleteWatch.swift`, `SnoozeCancellation.swift`, `Purrtine/PurrtineApp.swift`.
 
-Sync commit: `d703765` (2026-12-26; a snooze and a follow-up within five minutes are one alert. The model changed
+Sync commit: `3db8c8c` (2026-12-26; owner decisions on questions 10 and 13. The model changed first: a snooze's `ver`
+says where it lands (apart, near its follow-up, a later day, a later day on the next day's reminder), the `day`
+config derives the next day's reminder too, new rules `PutOffSilencesFollowUp` and `NextDayAlertKept`. Both
+`PutOffSilencesFollowUp` and `OneAlertPerMinute` break with the old transitions put back. TLC: every rule holds).
+Earlier sync commit: `d703765` (2026-12-26; a snooze and a follow-up within five minutes are one alert. The model changed
 with it: a snooze carries whether it lands near the follow-up, its add may fail, it ends with a resync, and a
 snooze cancel that removes a near one asks for a resync).
 Earlier sync commit: `57de55e` (2026-12-26; the resync looks back by the follow-up delay, so a due day keeps its
@@ -72,8 +76,9 @@ Three configs, to keep each run short:
   `OffMeansSilent`, `FailedReadKeepsSet`, `WithinIOSCap`.
 - `ReminderResync-day.cfg`: one task whose occurrence comes due (`TimePasses`: the reminder fires,
   later its follow-up) between the other events. Rules: `ConvergesToStore`, `OverdueFollowUpKept`,
-  `OffMeansSilent`, `OneSnoozePerDay`, `OneAlertPerMinute`, `SnoozesWithinSlots` (2 snooze slots, up to 2
-  snoozes; a snooze may land within five minutes of the follow-up, and its add may fail).
+  `OffMeansSilent`, `OneSnoozePerDay`, `OneAlertPerMinute`, `PutOffSilencesFollowUp`, `NextDayAlertKept`,
+  `SnoozesWithinSlots` (2 snooze slots, up to 2 snoozes; a snooze may land near the follow-up, on a later day or
+  near the next day's reminder, and its add may fail).
 - `ReminderResync-snooze.cfg`: the same events plus up to 2 snoozes, 3 events, no failed read.
   A completion may name the day before, of, or after the open one. Rules: `NoSnoozeAfterCompletion`,
   `NoLaterSnoozeLost`, `NoSnoozeForDeletedTask`, `OffMeansSilent`,
@@ -142,8 +147,9 @@ What holds: every rule of both configs (resync: about 2.6 million states; snooze
   and the lower task number is "sooner". The nudge is wanted exactly when the limit cut the set; its
   date and the cut-by-horizon case are not modeled. The overdue follow-up is one per open occurrence and
   only in the `day` config; the delay and a change of it are not modeled.
-- The exact times: "within five minutes" is one bit, and only against the follow-up. A reminder close
-  to a snooze follows the same code path.
+- The exact times: where a snooze lands is one of four cases. The hour that splits "tonight" from "tomorrow"
+  and a follow-up of another day near a snooze are unit tests only. Complete while the store did not open has no
+  model step: nothing is scheduled or cancelled.
 - The order of two taps on one day (the handler model runs one snooze at a time) and a failed add:
   unit tests cover both.
 - Delivered notifications, the badge, and debug test notifications.
