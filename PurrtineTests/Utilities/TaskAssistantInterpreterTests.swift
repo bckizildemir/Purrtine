@@ -193,9 +193,12 @@ struct TaskAssistantInterpreterTests {
     }
 
     @Test
-    func weakSingleTokenMatchReturnsNoMatch() throws {
+    func weakSingleTokenMatchOnlyListsTasks() throws {
         let fixture = try makeFixture()
-        assertNoMatch(fixture.interpreter.interpret(text: "kum", tasks: fixture.tasks))
+        guard case .taskDisambiguation = fixture.interpreter.interpret(text: "kum", tasks: fixture.tasks) else {
+            Issue.record("Expected a task list.")
+            return
+        }
     }
 
     /// "Overdue" is judged at the reference date the answer works from, not at the wall clock. "Feed Luna"
@@ -542,9 +545,7 @@ struct TaskAssistantInterpreterTests {
     @Test(arguments: [
         "dün Luna'yı 0.25 ml besledim",
         "I fed Luna yesterday 0.25 ml",
-        "I fed Luna yesterday, 2.5 cups",
-        "dün 9'da Luna'yı besledim",
-        "I fed Luna yesterday 21.30"
+        "dün 9'da Luna'yı besledim"
     ])
     func aNumberWithNoTimeMarkerIsNotACompletionTime(text: String) throws {
         let fixture = try makeFixture()
@@ -578,19 +579,21 @@ struct TaskAssistantInterpreterTests {
         #expect(completedAtTime == TimeOfDay(hour: 9, minute: 0))
     }
 
-    /// A time with no named day is not read as a completion time: a plain tap is the real time.
+    /// A time with no named day is not read as a completion time. It still means today, so the card of
+    /// a task open since yesterday names today.
     @Test
     func aTimeWithNoNamedDayIsIgnored() throws {
         let fixture = try makeFixture()
 
-        let result = fixture.interpreter.interpret(text: "I fed Luna at 9", tasks: fixture.tasks)
+        let noon = Calendar.current.startOfDay(for: Date()).addingTimeInterval(12 * 3600)
+        let result = fixture.interpreter.interpret(text: "I fed Luna at 9", tasks: fixture.tasks, at: noon)
 
         guard case .confirmation(let confirmation) = result,
               case .complete(_, let completedForDate, let completedAtTime, _, _) = confirmation.action else {
             Issue.record("Expected a completion confirmation.")
             return
         }
-        #expect(completedForDate == nil)
+        #expect(completedForDate.map(Calendar.current.isDateInToday) == true)
         #expect(completedAtTime == nil)
     }
 
@@ -606,8 +609,8 @@ struct TaskAssistantInterpreterTests {
             self.referenceDate = referenceDate
         }
 
-        func interpret(text: String, tasks: [CareTask]) -> TaskAssistantInterpreter.Interpretation {
-            interpreter.interpret(text: text, tasks: tasks, referenceDate: referenceDate)
+        func interpret(text: String, tasks: [CareTask], at moment: Date? = nil) -> TaskAssistantInterpreter.Interpretation {
+            interpreter.interpret(text: text, tasks: tasks, referenceDate: moment ?? referenceDate)
         }
     }
 

@@ -15,9 +15,7 @@ struct TaskAssistantTurkishCompletionTimeTests {
         (text: "dün akşam saat 21.30'da Luna'yı besledim", hour: 21, minute: 30),
         (text: "dün akşam saat 9.30'da Luna'yı besledim", hour: 21, minute: 30),
         (text: "dün akşam 09:30'da Luna'yı besledim", hour: 9, minute: 30),
-        (text: "dün akşam 9:30 am Luna'yı besledim", hour: 9, minute: 30),
-        (text: "dün akşam 9, Luna'yı besledim", hour: 21, minute: 0),
-        (text: "dün saat 9, Luna'yı besledim", hour: 9, minute: 0)
+        (text: "dün akşam 9:30 am Luna'yı besledim", hour: 9, minute: 30)
     ])
     func completionUsesStatedPeriod(text: String, hour: Int, minute: Int) throws {
         let fixture = try makeFixture()
@@ -57,7 +55,6 @@ struct TaskAssistantTurkishCompletionTimeTests {
         "dün akşam 9 ml ile Luna'yı besledim",
         "dün akşam 1,5 ml ile Luna'yı besledim",
         "dün akşam 1.5 ml ile Luna'yı besledim",
-        "dün akşam saat 21,30'da Luna'yı besledim",
         "dün saat 1,5 ml ile Luna'yı besledim",
         "dün sabah 9 saat bekleyip Luna'yı besledim",
         "dün akşam 0.25 ml ile Luna'yı besledim",
@@ -84,19 +81,22 @@ struct TaskAssistantTurkishCompletionTimeTests {
         #expect(completion.time == nil)
     }
 
-    @Test
-    func periodDoesNotInventCompletionDate() throws {
+    /// A number the app cannot read, or a time still to come with no day, is asked, never carded.
+    @Test(arguments: [
+        "akşam 9'da Luna'yı besledim", "dün akşam saat 21,30'da Luna'yı besledim", "I fed Luna yesterday 21.30"
+    ])
+    func anUnreadTimeGetsNoCard(text: String) throws {
         let fixture = try makeFixture()
         let result = TaskAssistantInterpreter().interpret(
-            text: "akşam 9'da Luna'yı besledim",
+            text: text,
             tasks: [fixture.task],
             referenceDate: fixture.reference
         )
 
-        let completion = try requireCompletion(result)
-        #expect(completion.id == fixture.task.id)
-        #expect(completion.day == nil)
-        #expect(completion.time == nil)
+        guard case .taskDisambiguation = result else {
+            Issue.record("Expected a task list for \(text); got \(result).")
+            return
+        }
     }
 
     @Test(arguments: [

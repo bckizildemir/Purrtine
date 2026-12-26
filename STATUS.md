@@ -4,6 +4,9 @@ Hand-off file: where the work stands. Read it at session start; update it before
 
 ## Focus
 
+- 26.12.2026 `fix/whiskers-intent` (draft PR to main, with `fix/reminder-alert-text` and finding 36 in it; no merge without the owner): Whiskers offers "done" only for care
+  that already happened; words naming two kinds of task are asked (findings 32, 34, 35 repaired). App check EN+TR pass. Open: purr-inceleme finding 33 (some real reports only get a
+  question), a two-verb sentence ("mamayı aldım, Luna'ya ver") can still offer "done", question 12 ("sonra").
 - 26.12.2026 `fix/snooze-per-day` (local, not pushed; review: no blocker; app check EN+TR pass): a completion removes only the snoozes of
   its day and earlier ones. Open: an older-day completion still clears all
   delivered reminders of the task (purr-inceleme finding 7).
