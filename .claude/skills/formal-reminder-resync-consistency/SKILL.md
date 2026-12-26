@@ -36,7 +36,10 @@ Files: `Purrtine/Utilities/NotificationResyncCoordinator.swift`, `NotificationMa
 `CareTaskReminderSelection.swift`, `CareTaskWriter.swift`, `NotificationActionCoordinator.swift`,
 `CatDeletionService.swift`, `StagedDeleteWatch.swift`, `SnoozeCancellation.swift`, `Purrtine/PurrtineApp.swift`.
 
-Sync commit: `3db8c8c` (2026-12-26; owner decisions on questions 10 and 13. The model changed first: a snooze's `ver`
+Sync commit: `4d5e59a` (2026-12-26; re-read the "not saved" and "today is open too" change: a snooze's text and its
+`userInfo` gained a line, the coordinator posts a notice when a write fails, and the notice takes the tapped title.
+No pending-set, completion or schedule transition changed, so no TLA+ change).
+Earlier sync commit: `3db8c8c` (2026-12-26; owner decisions on questions 10 and 13. The model changed first: a snooze's `ver`
 says where it lands (apart, near its follow-up, a later day, a later day on the next day's reminder), the `day`
 config derives the next day's reminder too, new rules `PutOffSilencesFollowUp` and `NextDayAlertKept`. Both
 `PutOffSilencesFollowUp` and `OneAlertPerMinute` break with the old transitions put back. TLC: every rule holds).

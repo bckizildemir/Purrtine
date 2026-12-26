@@ -120,7 +120,10 @@ refused rather than mapped to the open one, which would break `CompletesTheOccur
 
 `run.sh` lists the exact anchor lines per file.
 
-Sync commit: `3db8c8c` (2026-12-26; re-read the one-alert change: `NotificationManager` changed only which alert
+Sync commit: `4d5e59a` (2026-12-26; re-read the "not saved" and "today is open too" change: a snooze's text and its
+`userInfo` gained a line, the coordinator posts a notice when a write fails, and the notice takes the tapped title.
+No pending-set, completion or schedule transition changed, so no TLA+ change).
+Earlier sync commit: `3db8c8c` (2026-12-26; re-read the one-alert change: `NotificationManager` changed only which alert
 and snooze stay pending, and posts a "not saved" notice when a Complete arrives while the store did not open, where
 nothing is recorded; `NotificationActionCoordinator` gained that notice reason. No completion, schedule or status
 transition changed, so no TLA+ change).
