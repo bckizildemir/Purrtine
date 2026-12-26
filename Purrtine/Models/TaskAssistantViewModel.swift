@@ -536,6 +536,7 @@ final class TaskAssistantViewModel {
 
         self.pendingConfirmation = nil
         pendingClarification = nil
+        if showsAgainOnANewDay(pendingConfirmation) { return .none }
         isProcessing = true
         defer { isProcessing = false }
 
@@ -618,6 +619,23 @@ final class TaskAssistantViewModel {
             )
             return .openTask(task.id)
         }
+    }
+
+    /// A completion card with no named day, confirmed on a later day than it was made: its "today"
+    /// is over. Nothing is recorded; the card comes back and names the day (the formatting does that
+    /// for any open day but today). Returns whether it did.
+    private func showsAgainOnANewDay(_ card: TaskAssistantConfirmation) -> Bool {
+        guard case .complete(_, completedForDate: nil, _, _, _) = card.action,
+              Calendar.current.isDateInToday(card.madeAt) == false else {
+            return false
+        }
+        if declinesRefusedCompletion(card.action) == false {
+            let message = confirmationMessage(for: card.action)
+            pendingConfirmation = TaskAssistantConfirmation(title: card.title, message: message, action: card.action)
+            messages.append(TaskAssistantMessage(role: .assistant, text: message))
+        }
+        scrollToBottomToken += 1
+        return true
     }
 
     func completeDetailedTask(
