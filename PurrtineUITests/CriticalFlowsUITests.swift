@@ -1119,6 +1119,179 @@ final class CriticalFlowsUITests: XCTestCase {
     /// #39: a caregiver whose photo did not save still saves, the sheet closes, and the caregiver
     /// list shows the note once the sheet has left. Animations stay on, so the note has to wait for
     /// the closing sheet.
+    // MARK: - Photos (#94)
+
+    func testCatPhotoIsStillThereAndUprightAfterSaveAndReopen() {
+        let photoMenu = addCatWithInjectedPhotoAndReopenIt(photo: "rotated")
+
+        assertShowsTestPhotoUpright(photoMenu)
+    }
+
+    /// Wider than the size cap (#59).
+    func testLargeCatPhotoIsStillThereAfterSaveAndReopen() {
+        let photoMenu = addCatWithInjectedPhotoAndReopenIt(photo: "large")
+
+        assertShowsTestGradient(photoMenu)
+    }
+
+    func testHEICCatPhotoIsStillThereAfterSaveAndReopen() {
+        let photoMenu = addCatWithInjectedPhotoAndReopenIt(photo: "heic")
+
+        assertShowsTestGradient(photoMenu)
+    }
+
+    func testCaregiverPhotoIsUprightInTheListAfterSave() {
+        let app = makeApp(
+            additionalArguments: ["-complete-onboarding", "-launch-route", "settings", "-inject-test-photo=rotated"]
+        )
+        app.launch()
+
+        let appSettingsRow = app.buttons["settings.appSettings.row"]
+        XCTAssertTrue(appSettingsRow.waitForExistence(timeout: uiTimeout))
+        tap(appSettingsRow, opening: app.buttons["settings.notifications.row"])
+        let caregiversRow = app.buttons["settings.caregivers.row"]
+        scrollUntilHittable(caregiversRow, in: app)
+        tap(caregiversRow, opening: app.buttons["caregiverList.addButton"])
+        let nameField = app.textFields["Caregiver name"]
+        tap(app.buttons["caregiverList.addButton"], opening: nameField)
+
+        app.buttons["Add Photo"].tap()
+        XCTAssertTrue(app.buttons["Change Photo"].waitForExistence(timeout: uiTimeout))
+        typeText("UI Photo Caregiver", into: nameField)
+        dismissKeyboardIfPresent(in: app)
+        let saveButton = app.buttons["addCaregiver.saveButton"]
+        scrollUntilHittable(saveButton, in: app)
+        saveButton.tap()
+
+        let row = app.cells.containing(.staticText, identifier: "UI Photo Caregiver").firstMatch
+        XCTAssertTrue(row.waitForExistence(timeout: uiTimeout))
+        XCTAssertTrue(nameField.waitForNonExistence(timeout: uiTimeout))
+        assertShowsTestPhotoUpright(row)
+    }
+
+    /// No screen shows a saved completion photo, so this ends at the saved completion.
+    func testCompletionPhotoIsUprightAfterTheCropAndTheCompletionSaves() {
+        let app = makeApp(
+            additionalArguments: [
+                "-complete-onboarding",
+                "-launch-route", "tasks",
+                "-seed-scenario", "shared_task_cat_deletion",
+                "-inject-test-photo=rotated"
+            ]
+        )
+        app.launch()
+
+        let completeButton = app.buttons["taskRow.complete.UI Shared Task"]
+        let selectAllButton = app.buttons["taskCompletionSelectAllButton"]
+        XCTAssertTrue(completeButton.waitForExistence(timeout: uiTimeout))
+        tap(completeButton, opening: selectAllButton)
+        selectAllButton.tap()
+
+        let addPhotoButton = app.buttons["taskCompletionAddPhotoButton"]
+        scrollUntilHittable(addPhotoButton, in: app)
+        let libraryButton = app.buttons["Photo Library"]
+        tap(addPhotoButton, opening: libraryButton)
+        let usePhotoButton = app.buttons["photoCrop.useButton"]
+        tap(libraryButton, opening: usePhotoButton)
+        usePhotoButton.tap()
+
+        let photo = app.images["taskCompletion.photo.0"]
+        XCTAssertTrue(photo.waitForExistence(timeout: uiTimeout))
+        assertShowsTestPhotoUpright(photo)
+
+        let confirmButton = app.buttons["taskCompletion.confirmButton"]
+        scrollUntilHittable(confirmButton, in: app)
+        confirmButton.tap()
+        XCTAssertTrue(confirmButton.waitForNonExistence(timeout: uiTimeout))
+    }
+
+    /// Adds a cat with the generated photo, saves, and opens Edit Cat again.
+    /// - Returns: the photo menu, whose label shows the stored photo.
+    private func addCatWithInjectedPhotoAndReopenIt(photo: String) -> XCUIElement {
+        let catName = "Nimbus"
+        let app = makeApp(
+            additionalArguments: [
+                "-complete-onboarding",
+                "-launch-route", "cats",
+                "-seed-scenario", "single_cat",
+                "-inject-test-photo=\(photo)"
+            ]
+        )
+        app.launch()
+
+        let addButton = app.buttons["cats.addButton"]
+        XCTAssertTrue(addButton.waitForExistence(timeout: uiTimeout))
+        let nameField = app.textFields["catForm.nameField"]
+        tap(addButton, opening: nameField)
+
+        let photoMenu = app.buttons["catForm.photoMenu"]
+        let libraryButton = app.buttons["Photo Library"]
+        tap(photoMenu, opening: libraryButton)
+        libraryButton.tap()
+        XCTAssertTrue(
+            waitUntil(timeout: uiTimeout) { photoMenu.exists && photoMenu.label == "Edit Photo" },
+            "The form never showed the picked photo"
+        )
+        if photo == "rotated" {
+            assertShowsTestPhotoUpright(photoMenu)
+        } else {
+            assertShowsTestGradient(photoMenu)
+        }
+        typeText(catName, into: nameField)
+        app.buttons["catForm.saveButton"].tap()
+
+        let card = app.buttons["cats.card.\(catName)"]
+        XCTAssertTrue(card.waitForExistence(timeout: uiTimeout))
+        let editButton = app.buttons["catDetail.editButton"]
+        tap(card, opening: editButton)
+        tap(editButton, opening: photoMenu)
+        XCTAssertEqual(photoMenu.label, "Edit Photo")
+        return photoMenu
+    }
+
+    /// The `rotated` photo is stored on its side. Upright it has a red band along the top and a yellow
+    /// one along the bottom (`InjectedTestPhoto.rotated`).
+    private func assertShowsTestPhotoUpright(
+        _ element: XCUIElement,
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) {
+        var red: Band?
+        var yellow: Band?
+        let isUpright = waitUntil(timeout: uiTimeout) {
+            let pixels = Pixels(of: element)
+            red = pixels.band { $0.red > 180 && $0.green < 90 && $0.blue < 90 }
+            yellow = pixels.band { $0.red > 200 && $0.green > 180 && $0.blue < 90 }
+            guard let red, let yellow else { return false }
+            return red.middleY < yellow.middleY && abs(red.middleX - yellow.middleX) < 5
+        }
+        XCTAssertTrue(
+            isUpright,
+            "Not red on top and yellow below: red \(String(describing: red)), yellow \(String(describing: yellow))",
+            file: file,
+            line: line
+        )
+    }
+
+    /// The other photos are a gradient from orange to blue. It is grey in between, and the element
+    /// includes the label below the circle, so each colour covers only a part.
+    private func assertShowsTestGradient(
+        _ element: XCUIElement,
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) {
+        let leastShare = 0.03
+        var orange = 0.0
+        var blue = 0.0
+        let showsBoth = waitUntil(timeout: uiTimeout) {
+            let pixels = Pixels(of: element)
+            orange = pixels.share { $0.red > $0.blue + 60 }
+            blue = pixels.share { $0.blue > $0.red + 60 }
+            return orange > leastShare && blue > leastShare
+        }
+        XCTAssertTrue(showsBoth, "Not the test photo: orange \(orange), blue \(blue)", file: file, line: line)
+    }
+
     func testAddCaregiverAvatarFailureShowsNoteOnTheListAfterTheSheetCloses() {
         let app = makeApp(
             additionalArguments: [
