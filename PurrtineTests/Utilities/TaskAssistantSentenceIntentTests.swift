@@ -59,6 +59,21 @@ struct TaskAssistantSentenceIntentTests {
         feed("Mu'yu besledim", .done, cat: "Mu"), feed("Luna mama yedi", .ask), feed("Kim mama yedi, besledim", .done, cat: "Kim")
     ]
 
+    /// A "not" in a note or a second sentence says nothing about the care (finding 32).
+    nonisolated static let reportsWithNotes: [Sentence] = [
+        feed("I fed Luna. She was not happy", .done), feed("I didnt forget, I fed Luna", .done),
+        feed("I didn't forget, I fed Luna", .done), med("Luna'ya ilacı verdim not al", .done),
+        med("Luna'ya ilacı verdim not: iştahsızdı", .done),
+        med("gave Luna her medicine note: she was not hungry", .done),
+        feed("fed Luna because she would not stop meowing", .done),
+        feed("Luna'yı besledim çünkü yemek lazım", .done), feed("I fed Luna! No problems", .done),
+        // The part that reports still decides.
+        feed("I did not feed Luna. She was fed yesterday?", .ask), med("Luna'ya ilaç ver, not al", .ask),
+        med("not al: Luna'ya ilaç vermem lazım", .ask), feed("Luna is not fed. I checked", .ask),
+        med("I need to give Luna her medicine. Don't forget", .ask),
+        med("not al: Luna'ya ilacı verdim", .done), feed("I haven't, actually, fed Luna", .ask)
+    ]
+
     nonisolated static let requests: [Sentence] = [
         med("don't let me forget to give Luna her medicine", .ask), med("I need to give Luna her medicine", .ask),
         med("I have to give Luna her medicine", .ask), med("set an alarm to give Luna her medicine", .ask),
@@ -99,6 +114,11 @@ struct TaskAssistantSentenceIntentTests {
 
     @Test(arguments: reports)
     func aReportOfCare(sentence: Sentence) throws {
+        #expect(try offer(for: sentence) == sentence.offer)
+    }
+
+    @Test(arguments: reportsWithNotes)
+    func aNoteOrSecondSentenceDoesNotRefuseAReport(sentence: Sentence) throws {
         #expect(try offer(for: sentence) == sentence.offer)
     }
 

@@ -264,13 +264,19 @@ struct TaskAssistantInterpreter {
     }
 
     private func reportsCare(_ text: String, catNames: [String]) -> Bool {
-        isQuestion(text, catNames: catNames) == false && TaskAssistantCareReport(words: tokenize(text)).reportsCare
+        isQuestion(text, catNames: catNames) == false && TaskAssistantCareReport.reportsCare(in: careParts(of: text))
+    }
+
+    private func careParts(of text: String) -> [TaskAssistantCareReport] {
+        TaskAssistantCareReport.parts(of: text).map { TaskAssistantCareReport(words: tokenize($0)) }
     }
 
     /// Whether the AI's answer to this text must not offer to record care.
     func refusesCloudCompletion(_ text: String, catNames: [String]) -> Bool {
-        let report = TaskAssistantCareReport(words: tokenize(text))
-        return isQuestion(text, catNames: catNames) || report.isNotDone || report.namesCareStillToDo
+        if isQuestion(text, catNames: catNames) { return true }
+        let parts = careParts(of: text)
+        return TaskAssistantCareReport.reportsCare(in: parts) == false
+            && parts.contains { $0.isNotDone || $0.namesCareStillToDo }
     }
 
     /// Whether the text asks instead of tells: a question mark, a Turkish question word or particle,

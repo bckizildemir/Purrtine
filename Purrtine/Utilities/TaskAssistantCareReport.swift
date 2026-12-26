@@ -2,6 +2,9 @@
 /// record care. The shape of the verb decides (a past form or participle), so a request, need,
 /// wish or alarm needs no word of its own: it has no past care verb, and the app asks instead.
 ///
+/// One value reads one part of the text (see `parts(of:)`), so a "not" in a note or in another
+/// sentence says nothing about the care.
+///
 /// Works on the interpreter's normalized words ("ı" reads "i", "ş" reads "s"; "haven't" is
 /// "haven", "t"), so voice text and typing without Turkish letters read the same.
 struct TaskAssistantCareReport {
@@ -32,9 +35,26 @@ struct TaskAssistantCareReport {
         return "cfhkpst".contains(last)
     }
 
-    var reportsCare: Bool {
-        guard isNotDone == false else { return false }
-        return pastVerbStems.isEmpty == false
+    /// The sentences of a text without its note ("not al", "because …"). A comma parts two only
+    /// before "I" ("I didn't forget, I fed Luna"), never inside "I haven't, actually, fed Luna".
+    static func parts(of text: String) -> [String] {
+        let unmarked = text.replacing(#/^\s*(?i:not al|notes?:|not:)[\s:,]*/#, with: "")
+        let noteStarts = [#"\bnot al\b"#, #"\bnotes?:"#, #"\bnot:"#, #"\bbecause\b"#, #"\bçünkü\b"#]
+            .compactMap { unmarked.range(of: $0, options: [.regularExpression, .caseInsensitive])?.lowerBound }
+        let head = unmarked[..<(noteStarts.min() ?? unmarked.endIndex)]
+        // "Because she cried, I fed Luna" opens with the reason: nothing comes before it.
+        let body = head.allSatisfy(\.isWhitespace) ? unmarked[...] : head
+        return body.split(separator: #/[.!?;]+(?:\s+|$)|\n|,\s*(?=[Ii]\s)/#).map(String.init)
+    }
+
+    /// Every part that says care was done must say it without a "not", "need" or the like.
+    static func reportsCare(in parts: [TaskAssistantCareReport]) -> Bool {
+        let done = parts.filter(\.saysDone)
+        return done.isEmpty == false && done.allSatisfy { $0.isNotDone == false }
+    }
+
+    private var saysDone: Bool {
+        pastVerbStems.isEmpty == false
             || words.contains(where: Self.englishPastVerbs.contains)
             || isAppCommand
     }
@@ -61,8 +81,7 @@ struct TaskAssistantCareReport {
     /// A care verb that is not said as done ("give", "vermeyi"). Guards the AI fallback, whose
     /// sentences the local rules could not match.
     var namesCareStillToDo: Bool {
-        guard reportsCare == false else { return false }
-        return words.contains { word in
+        words.contains { word in
             Self.englishBaseVerbs.contains(word)
                 || Self.turkishStems.contains { $0.count >= 3 && word.hasPrefix($0) }
         }
