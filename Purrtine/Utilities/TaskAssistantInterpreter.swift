@@ -58,20 +58,24 @@ struct TaskAssistantInterpreter {
         }
 
         let analysis = analyze(trimmedText)
-        let explicitCommand = detectExplicitCommand(in: analysis)
+        let catNames = tasks.flatMap(\.assignedCats).map(\.name)
+        let explicitCommand = detectExplicitCommand(
+            in: analysis,
+            isReport: reportsCare(trimmedText, catNames: catNames)
+        )
         let completedForDate = detectCompletionDate(in: analysis, referenceDate: referenceDate)
         // A time of day belongs to a named day: "yesterday at 9" is a completion time, "at 9" alone is not.
         let completedAtTime = completedForDate == nil ? nil : analysis.completionTime
         let extractedNotes = notes(in: trimmedText)
 
-        // No recognizable action verb anywhere in the text (no open/postpone keyword, no
-        // completion verb for any candidate task's category) — the command itself is
+        // No open/postpone keyword, and no report of care with a verb for a candidate task's
+        // category — the command itself is
         // ambiguous, not just the task. Ask which task, then what to do with it, rather than
         // silently assuming `.complete`.
-        // A question asks about care, it does not report it, so its verb ("was Luna fed?") is no
-        // reason to offer a completion.
+        // Only a report of care that already happened may offer to record it. A question, request,
+        // need or wish is asked back ("what do you want to do?").
         guard explicitCommand != nil
-                || (isQuestion(trimmedText, catNames: tasks.flatMap(\.assignedCats).map(\.name)) == false && hasCompletionVerbEvidence(in: analysis, tasks: tasks)) else {
+                || (reportsCare(trimmedText, catNames: catNames) && hasCompletionVerbEvidence(in: analysis, tasks: tasks)) else {
             return interpretWithoutCommand(
                 analysis: analysis,
                 tasks: tasks,
@@ -259,22 +263,38 @@ struct TaskAssistantInterpreter {
         postponeWords.contains(word) || postponeStems.contains { word.hasPrefix($0) }
     }
 
+    private func reportsCare(_ text: String, catNames: [String]) -> Bool {
+        isQuestion(text, catNames: catNames) == false && TaskAssistantCareReport(words: tokenize(text)).reportsCare
+    }
+
+    /// Whether the AI's answer to this text must not offer to record care.
+    func refusesCloudCompletion(_ text: String, catNames: [String]) -> Bool {
+        let report = TaskAssistantCareReport(words: tokenize(text))
+        return isQuestion(text, catNames: catNames) || report.isNotDone || report.namesCareStillToDo
+    }
+
     /// Whether the text asks instead of tells: a question mark, a Turkish question word or particle,
     /// or an English question opening (voice input and quick typing drop the mark).
     /// A word that is one of the cats' names (Kim, Mu, Mi) is read as the name, not as a question
     /// word, only where it shows as a name: with its apostrophe ("Mi'yi") or first in the text.
+    /// A bare first "Kim" beside another cat's name asks who ("Kim besledi Luna'yı").
     func isQuestion(_ text: String, catNames: [String] = []) -> Bool {
         if text.hasSuffix("?") { return true }
         var words = tokenize(text)
+        let opening = words.first
         let normalized = normalize(text)
-        for name in Set(catNames.flatMap(tokenize)) {
+        let names = Set(catNames.flatMap(tokenize))
+        let namesAnotherCat = words.contains { $0 != "kim" && names.contains($0) }
+        for name in names {
             let pattern = "\\b\(NSRegularExpression.escapedPattern(for: name))['’]"
             let hasApostrophe = normalized.range(of: pattern, options: [.regularExpression, .caseInsensitive]) != nil
-            guard hasApostrophe || words.first == name, let index = words.firstIndex(of: name) else { continue }
+            let startsAsName = words.first == name && (name != "kim" || namesAnotherCat == false)
+            guard hasApostrophe || startsAsName, let index = words.firstIndex(of: name) else { continue }
             words.remove(at: index)
         }
         let openings: Set<String> = ["was", "were", "is", "are", "did", "does", "has", "have", "when", "who", "what"]
-        if let first = words.first, openings.contains(first) { return true }
+        // The sentence's own first word: without the leading name, "Luna was fed" would open with "was".
+        if let first = opening, openings.contains(first) { return true }
         // Normalized spellings: "kaçta" reads as "kacta", "mıyım" as "miyim".
         let questionWords: Set<String> = [
             "kim", "kacta", "mi", "mu", "miydi", "muydu", "midir", "mudur",
@@ -298,7 +318,9 @@ struct TaskAssistantInterpreter {
             normalizedText: normalizedText,
             dominantLanguage: dominantLanguage,
             significantTokens: significantTokens,
-            expandedTokens: expand(tokens: significantTokens, language: dominantLanguage),
+            // A past form ("verildi", "doyuruldu") counts as its verb.
+            expandedTokens: expand(tokens: significantTokens, language: dominantLanguage)
+                .union(TaskAssistantCareReport(words: tokens).pastVerbStems),
             phrases: phrases(from: significantTokens),
             completionTime: detectCompletionTime(in: text)
         )
@@ -555,16 +577,18 @@ struct TaskAssistantInterpreter {
 
     /// Only the postpone/open aliases — returns `nil` (instead of defaulting to `.complete`)
     /// when the text carries no explicit command keyword at all.
-    private func detectExplicitCommand(in analysis: QueryAnalysis) -> Command? {
+    private func detectExplicitCommand(in analysis: QueryAnalysis, isReport: Bool) -> Command? {
         let normalizedText = analysis.normalizedText
         // "later than usual" compares, it does not ask to be reminded later.
         let words = tokenize(normalizedText.replacingOccurrences(of: "later than", with: ""))
 
-        if words.contains(where: asksToPostpone) {
+        // In a report, "reminder" or "ertelemeden" only mentions a reminder; an order still counts.
+        if words.contains(where: { isReport ? postponeOrders.contains($0) : asksToPostpone($0) }) {
             return .postpone(minutes: detectDuration(in: normalizedText) ?? 30)
         }
 
-        if words.contains(where: openWords.contains) {
+        // In a report "aç" means hungry ("Luna aç, mama verdim").
+        if words.contains(where: { openWords.contains($0) && (isReport && $0 == "ac") == false }) {
             return .open
         }
 
@@ -594,7 +618,9 @@ struct TaskAssistantInterpreter {
         // "done" is a helper word, so it never reaches `significantTokens`; read the raw tokens.
         let genericVerbTokens = taskVerbAliases(for: .general).flatMap(tokenize)
         let expandedGenericTokens = expand(tokens: genericVerbTokens, language: analysis.dominantLanguage)
-        let queryTokens = expand(tokens: tokenize(analysis.normalizedText), language: analysis.dominantLanguage)
+        let words = tokenize(analysis.normalizedText)
+        let queryTokens = expand(tokens: words, language: analysis.dominantLanguage)
+            .union(TaskAssistantCareReport(words: words).pastVerbStems)
         return queryTokens.isDisjoint(with: expandedGenericTokens) == false
     }
 
@@ -1032,6 +1058,12 @@ struct TaskAssistantInterpreter {
     private let postponeStems = ["remind", "snooze", "postpone", "hatirlat", "ertele"]
     /// These count only as whole words.
     private let postponeWords: Set<String> = ["later", "sonra", "sonraya"]
+    /// The forms that order a reminder or a delay even inside a report ("I fed Luna, remind me later").
+    private let postponeOrders: Set<String> = [
+        "remind", "snooze", "postpone", "later", "sonra", "sonraya",
+        "hatirlat", "hatirlatin", "hatirlatir", "hatirlatsana",
+        "ertele", "erteleyin", "erteler", "ertelesene", "erteleyiver"
+    ]
     /// Whole words only ("aç" is not inside "ilaç"). The Turkish ones are listed with the endings
     /// that still ask for something, in their normalized spelling.
     private let openWords: Set<String> = [

@@ -99,7 +99,7 @@ final class TaskAssistantViewModel {
         defer { isProcessing = false }
 
         if let cloudResult = try? await cloudInterpreter.interpret(text: text, tasks: tasks, referenceDate: Date()),
-           interpreter.isQuestion(text, catNames: tasks.flatMap(\.assignedCats).map(\.name)) == false || offersCompletion(cloudResult) == false {
+           interpreter.refusesCloudCompletion(text, catNames: tasks.flatMap(\.assignedCats).map(\.name)) == false || offersCompletion(cloudResult) == false {
             return (cloudResult, true)
         }
 
