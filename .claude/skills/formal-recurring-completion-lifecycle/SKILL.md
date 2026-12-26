@@ -120,7 +120,8 @@ refused rather than mapped to the open one, which would break `CompletesTheOccur
 
 `run.sh` lists the exact anchor lines per file.
 
-Sync commit: `49d3ab6` (2026-12-26; re-read since `4fd21a7`: an unsure Whiskers message lists tasks and a tap opens the confirm card at once; "N hours ago" that reaches an earlier day names that day on the card. A list records nothing; the confirm and what a completion records are as before. No TLA+ transition changes).
+Sync commit: `556b365` (2026-12-26; re-read since `49d3ab6`: Whiskers asks for an unread day, an unclear cat or a question; a time of today names today on the card; Confirm writes nothing when the task or its cats changed since the card, and shows the card again. One more refusal before the service call; what a completion records is as before. No TLA+ transition changes).
+Earlier sync commit: `49d3ab6` (2026-12-26; re-read since `4fd21a7`: an unsure Whiskers message lists tasks and a tap opens the confirm card at once; "N hours ago" that reaches an earlier day names that day on the card. A list records nothing; the confirm and what a completion records are as before. No TLA+ transition changes).
 Earlier sync commit: `4fd21a7` (2026-12-26; re-read since `4c4281b`, with the merge of main: Whiskers offers a completion card
 only when the whole message is one report, lists the tasks where it offered nothing, reads "after food" as a time of the
 care, and drops an AI postpone for a report. `TaskCalendarView` changed only its empty state (#128). Only which card
