@@ -1,18 +1,12 @@
 import SwiftUI
 import SwiftData
 import UserNotifications
-import OSLog
 
 @main
 struct PurrtineApp: App {
-    private static let logger = Logger(subsystem: "com.berkecankizildemir.CatCareCalendar", category: "Launch")
-
-    let modelContainer: ModelContainer?
     @AppStorage(SettingsPreferences.appearanceModeKey) private var appearanceModeRawValue = AppearanceMode.system.rawValue
-    private let notificationActionCoordinator: NotificationActionCoordinator?
-    private let notificationResyncCoordinator: NotificationResyncCoordinator?
+    @State private var storeLauncher: StoreLauncher
     private let careTaskWriter: any CareTaskWriting
-    private let didFailToOpenStore: Bool
 
     init() {
         let configuration = AppLaunchConfiguration.current
@@ -22,108 +16,90 @@ struct PurrtineApp: App {
         let taskWriter = CareTaskWriter(scheduler: notificationManager)
         careTaskWriter = taskWriter
 
-        var openedContainer: ModelContainer?
-        var actionCoordinator: NotificationActionCoordinator?
-        var resyncCoordinator: NotificationResyncCoordinator?
-        var didFailToOpenStore = false
-
-        // Initialize model container
-        do {
-            let container = try AppLaunchBootstrapper.makeModelContainer(using: configuration)
-
-            // Create default caregiver synchronously on first launch
-            // This prevents race conditions when creating tasks
-            CaregiverBootstrapper.ensureDefaultCaregiverExists(in: container.mainContext)
-
-            // A kill after onboarding's first commit left a cat but no flag (#140): the store wins.
-            // Must run after `prepareProcessState` (which applies `-reset-onboarding`) and before
-            // `seedInitialDataIfNeeded`. Safe for `-reset-onboarding` only because UI tests use an
-            // in-memory store, so no cat is there to undo the reset.
-            OnboardingManager.shared.completeIfStoreHoldsCat(in: container.mainContext)
-
-            // First launch of a build with schema V2: History's old-row cat fallback ends here.
-            HistoryCatFallbackCutoff().recordIfNeeded()
-            AppLaunchBootstrapper.seedInitialDataIfNeeded(in: container.mainContext, using: configuration)
-
-            #if DEBUG
-            Self.sanitizeInvalidCatAges(in: container.mainContext)
-            #endif
-
-            let refusalNotice: CompletionRefusalNoticePosting =
-                configuration.disablesRealNotifications || configuration.isUnitTesting
-                ? SilentCompletionRefusalNotice()
-                : notificationManager
-            let coordinator = NotificationActionCoordinator(
-                modelContainer: container,
-                taskWriter: taskWriter,
-                refusalNotice: refusalNotice
-            )
-
-            openedContainer = container
-            actionCoordinator = coordinator
-            notificationManager.actionCoordinator = coordinator
-            let coordinatorForResync = NotificationResyncCoordinator(
-                modelContainer: container,
-                notificationManager: notificationManager
-            )
-            resyncCoordinator = coordinatorForResync
-            notificationManager.onFullResyncRequested = { coordinatorForResync.scheduleResync() }
-            notificationManager.onFullResyncAwaited = { try await coordinatorForResync.resync() }
-
-            if configuration.isUnitTesting == false {
-                Task { @MainActor in
-                    await notificationManager.checkAuthorizationStatus()
-                }
+        let launcher = StoreLauncher(
+            openStore: { try AppLaunchBootstrapper.makeModelContainer(using: configuration) },
+            onOpen: { container in
+                Self.startStoreServices(
+                    container: container,
+                    configuration: configuration,
+                    notificationManager: notificationManager,
+                    taskWriter: taskWriter
+                )
             }
-
-            if configuration.simulatedNotificationAction != nil {
-                Task { @MainActor in
-                    await AppLaunchBootstrapper.performSimulatedNotificationActionIfNeeded(
-                        using: configuration,
-                        modelContainer: container,
-                        coordinator: coordinator
-                    )
-                }
-            }
-        } catch {
-            didFailToOpenStore = true
-            Self.logger.error("Failed to initialize model container: \(String(describing: error), privacy: .public)")
-        }
-
-        modelContainer = openedContainer
-        notificationActionCoordinator = actionCoordinator
-        notificationResyncCoordinator = resyncCoordinator
-        self.didFailToOpenStore = didFailToOpenStore
+        )
+        launcher.open()
+        _storeLauncher = State(initialValue: launcher)
     }
 
     var body: some Scene {
         WindowGroup {
-            if let modelContainer, didFailToOpenStore == false {
-                ContentView()
-                    .preferredColorScheme(
-                        SettingsPreferences.resolvedAppearanceMode(from: appearanceModeRawValue).preferredColorScheme
-                    )
-                    .onReceive(NotificationCenter.default.publisher(for: UIApplication.didBecomeActiveNotification)) { _ in
-                        // The unit-test host skips this, as it skips the launch-time permission check,
-                        // so a test run never schedules real reminders from the host app's store.
-                        guard AppLaunchConfiguration.current.isUnitTesting == false else { return }
-                        Task {
-                            await NotificationManager.shared.handleAppActivation()
-                        }
-                    }
-                    .modelContainer(modelContainer)
-            } else {
-                ContentUnavailableView(
-                    String(localized: .errorDataLoad),
-                    systemImage: "externaldrive.badge.exclamationmark",
-                    description: Text(String(localized: .errorGeneric))
+            AppRootView(storeLauncher: storeLauncher)
+                .preferredColorScheme(
+                    SettingsPreferences.resolvedAppearanceMode(from: appearanceModeRawValue).preferredColorScheme
                 )
-                .accessibilityIdentifier("store-recovery-view")
-            }
         }
         .environment(\.navigationRouter, NavigationRouter.shared)
         .environment(\.haptics, DefaultHapticsService())
         .environment(\.careTaskWriter, careTaskWriter)
+    }
+
+    private static func startStoreServices(
+        container: ModelContainer,
+        configuration: AppLaunchConfiguration,
+        notificationManager: NotificationManager,
+        taskWriter: any CareTaskWriting
+    ) {
+        // Create default caregiver synchronously on first launch
+        // This prevents race conditions when creating tasks
+        CaregiverBootstrapper.ensureDefaultCaregiverExists(in: container.mainContext)
+
+        // A kill after onboarding's first commit left a cat but no flag (#140): the store wins.
+        // Must run after `prepareProcessState` (which applies `-reset-onboarding`) and before
+        // `seedInitialDataIfNeeded`. Safe for `-reset-onboarding` only because UI tests use an
+        // in-memory store, so no cat is there to undo the reset.
+        OnboardingManager.shared.completeIfStoreHoldsCat(in: container.mainContext)
+
+        // First launch of a build with schema V2: History's old-row cat fallback ends here.
+        HistoryCatFallbackCutoff().recordIfNeeded()
+        AppLaunchBootstrapper.seedInitialDataIfNeeded(in: container.mainContext, using: configuration)
+
+        #if DEBUG
+        Self.sanitizeInvalidCatAges(in: container.mainContext)
+        #endif
+
+        let refusalNotice: CompletionRefusalNoticePosting =
+            configuration.disablesRealNotifications || configuration.isUnitTesting
+            ? SilentCompletionRefusalNotice()
+            : notificationManager
+        let coordinator = NotificationActionCoordinator(
+            modelContainer: container,
+            taskWriter: taskWriter,
+            refusalNotice: refusalNotice
+        )
+
+        notificationManager.actionCoordinator = coordinator
+        let resyncCoordinator = NotificationResyncCoordinator(
+            modelContainer: container,
+            notificationManager: notificationManager
+        )
+        notificationManager.onFullResyncRequested = { resyncCoordinator.scheduleResync() }
+        notificationManager.onFullResyncAwaited = { try await resyncCoordinator.resync() }
+
+        if configuration.isUnitTesting == false {
+            Task { @MainActor in
+                await notificationManager.checkAuthorizationStatus()
+            }
+        }
+
+        if configuration.simulatedNotificationAction != nil {
+            Task { @MainActor in
+                await AppLaunchBootstrapper.performSimulatedNotificationActionIfNeeded(
+                    using: configuration,
+                    modelContainer: container,
+                    coordinator: coordinator
+                )
+            }
+        }
     }
 
     #if DEBUG
