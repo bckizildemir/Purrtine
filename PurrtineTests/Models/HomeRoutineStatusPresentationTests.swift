@@ -238,6 +238,85 @@ struct HomeRoutineStatusPresentationTests {
         return task
     }
 
+    // MARK: - Time-zone travel (#193)
+
+    /// Done at 09:30 in Istanbul (UTC+3), then read in London (UTC): the same moment, on the clock there.
+    @Test
+    func aRealCompletionReadsOnTheClockOfTheZoneTheUserTravelledTo() throws {
+        let task = makeTask(
+            title: "Brush Coat",
+            dueDate: makeDate(year: 2026, month: 11, day: 17, hour: 9),
+            completionDates: []
+        )
+        let istanbul = try istanbulCalendar()
+        let doneAt = try #require(istanbul.date(
+            from: DateComponents(year: 2026, month: 11, day: 16, hour: 9, minute: 30)
+        ))
+        addCompletion(to: task, recordedAt: doneAt, careDay: doneAt)
+
+        let row = try #require(row(of: task))
+
+        #expect(row.secondaryTimestampText.contains("6:30"))
+        #expect(row.secondaryTimestampText.contains("AM"))
+    }
+
+    /// A day filled in with no time is stored as midnight in Istanbul. Read in London it is still a day
+    /// with no time.
+    @Test
+    func aFillInShowsNoTimeAfterTravel() throws {
+        let task = try taskFilledInInIstanbul()
+
+        let row = try #require(row(of: task))
+
+        #expect(row.secondaryTimestampText.contains(":") == false)
+    }
+
+    /// Istanbul's midnight is 21:00 of the day before in London, so the row names the wrong day.
+    /// Fixing it needs the care day stored without a zone, which changes the saved data.
+    @Test(.bug("https://github.com/bckizildemir/Purrtine/issues/193", id: 193))
+    func aFillInKeepsItsDayAfterTravelWest() throws {
+        let task = try taskFilledInInIstanbul()
+
+        let row = try #require(row(of: task))
+
+        withKnownIssue("A filled-in day shows as the day before after travel west") {
+            #expect(row.secondaryTimestampText.contains("15"))
+        }
+    }
+
+    private func istanbulCalendar() throws -> Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = try #require(TimeZone(identifier: "Europe/Istanbul"))
+        return calendar
+    }
+
+    private func taskFilledInInIstanbul() throws -> CareTask {
+        let task = makeTask(
+            title: "Brush Coat",
+            dueDate: makeDate(year: 2026, month: 11, day: 17, hour: 9),
+            completionDates: []
+        )
+        let midnight = try #require(try istanbulCalendar().date(
+            from: DateComponents(year: 2026, month: 11, day: 15)
+        ))
+        let completion = CareTaskCompletion(completedForDate: midnight)
+        completion.completedForDate = midnight
+        completion.completedAt = midnight
+        completion.task = task
+        task.completions.append(completion)
+        return task
+    }
+
+    /// The row as London shows it: the suite's calendar is UTC.
+    private func row(of task: CareTask) -> HomeRoutineStatusPresentation.Row? {
+        HomeRoutineStatusPresentation.rows(
+            from: [task],
+            referenceDate: makeDate(year: 2026, month: 11, day: 16, hour: 12),
+            locale: locale,
+            calendar: makeCalendar()
+        ).first
+    }
+
     /// A completion done at `recordedAt` that counts for the earlier or same day `careDay`: a plain
     /// late tap, with its real time.
     private func addCompletion(to task: CareTask, recordedAt: Date, careDay: Date) {
