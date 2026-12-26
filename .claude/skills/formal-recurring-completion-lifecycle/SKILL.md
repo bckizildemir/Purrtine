@@ -120,7 +120,11 @@ refused rather than mapped to the open one, which would break `CompletesTheOccur
 
 `run.sh` lists the exact anchor lines per file.
 
-Sync commit: `4c4281b` (2026-12-26; re-read since `0bfe0d6`: Whiskers offers a completion card only when verb and thing name the same care, the named cat belongs to the task and no other sentence doubts it; the view model changed only in the gate for an AI card, and the interpreter bounds its input. Only which card shows; what a completion records is as before. No TLA+ transition changes).
+Sync commit: `4fd21a7` (2026-12-26; re-read since `4c4281b`, with the merge of main: Whiskers offers a completion card
+only when the whole message is one report, lists the tasks where it offered nothing, reads "after food" as a time of the
+care, and drops an AI postpone for a report. `TaskCalendarView` changed only its empty state (#128). Only which card
+shows; what a completion records is as before. No TLA+ transition changes).
+Earlier sync commit: `4c4281b` (2026-12-26; re-read since `0bfe0d6`: Whiskers offers a completion card only when verb and thing name the same care, the named cat belongs to the task and no other sentence doubts it; the view model changed only in the gate for an AI card, and the interpreter bounds its input. Only which card shows; what a completion records is as before. No TLA+ transition changes).
 Earlier sync commit: `0bfe0d6` (2026-12-26; re-read since `9abcb68`: a done card now keeps only the tasks of the care the sentence names. Card and task match only; what a completion records is as before. No TLA+ transition changes).
 Earlier sync commit: `9abcb68` (2026-12-26; re-read since `755a19f`: Whiskers reads more everyday words for a done care, and "the cats" picks the one open task of its kind, not done today. Only which card shows; what a completion records is as before. No TLA+ transition changes).
 Earlier sync commit: `755a19f` (2026-12-26; re-read since `27282f5`: Whiskers offers a completion card only when every word of the reporting sentence is known, takes day and time from that sentence only, and asks for two days. The view model changed only in the call that refuses an AI card. Which card shows and which day it names; what a completion records is as before. No TLA+ transition changes).
