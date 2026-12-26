@@ -24,6 +24,11 @@ struct TaskAssistantInterpreter {
         }
     }
 
+    private enum TurkishPeriodTime {
+        case exact(TimeOfDay)
+        case nonExact
+    }
+
     private struct QueryAnalysis {
         let normalizedText: String
         let dominantLanguage: NLLanguage
@@ -266,10 +271,10 @@ struct TaskAssistantInterpreter {
     }
 
     /// A clock time the user stated, in the raw `text`, and only with a time marker: a colon ("9:30"),
-    /// "at"/"saat" ("at 9", "saat 9", "saat 21.30"), or am/pm ("9 pm"). A bare dotted number ("21.30",
-    /// "0.25 ml") is a time only right after "at"/"saat", so a dose in the notes is not 00:25. It is a
-    /// time the care was done, not a duration: "saat 9" is nine o'clock here, while the postpone reader
-    /// takes "9 saat" as nine hours. Turkish "akşam 9" (no am/pm) is not read as 21:00.
+    /// "at"/"saat" ("at 9", "saat 9", "saat 21.30"), am/pm ("9 pm"), or Turkish "sabah"/"akşam".
+    /// A bare dotted number ("21.30", "0.25 ml") is a time only right after "at"/"saat".
+    /// This is when the care was done, not a duration: "saat 9" is nine o'clock, while the
+    /// postpone reader takes "9 saat" as nine hours.
     private func detectCompletionTime(in text: String) -> TimeOfDay? {
         // Hour, minute (optional) and am/pm (optional) capture groups, by pattern.
         let patterns: [(pattern: String, hasMinute: Bool)] = [
@@ -279,6 +284,13 @@ struct TaskAssistantInterpreter {
             ("(?<![\\d:.])(\\d{1,2})\\s*(am|pm)\\b", false)
         ]
         let lowered = text.lowercased()
+        if let periodTime = detectTurkishPeriodTime(in: lowered) {
+            switch periodTime {
+            case .exact(let time): return time
+            // The generic clock parser would otherwise accept the number without its qualifier.
+            case .nonExact: return nil
+            }
+        }
         let range = NSRange(lowered.startIndex..<lowered.endIndex, in: lowered)
 
         for (pattern, hasMinute) in patterns {
@@ -302,6 +314,45 @@ struct TaskAssistantInterpreter {
             }
             if let time = TimeOfDay(hour: hour, minute: minute) {
                 return time
+            }
+        }
+        return nil
+    }
+
+    /// Treat an adjoining period as 12-hour notation for hours 1–11, unless an initial zero or
+    /// am/pm explicitly makes it a different clock notation. A dotted time still needs "saat".
+    /// Without "saat" or minutes, require a time suffix ("9'da") or a phrase boundary ("… akşam 9").
+    /// An adjoining before/after/approximate qualifier is not an exact time.
+    private func detectTurkishPeriodTime(in text: String) -> TurkishPeriodTime? {
+        let pattern = #"\b(ak[şs]am|sabah)\s+(?:(saat)\s+)?([0-9]{1,2})(?:([.:])([0-9]{2}))?"#
+            + #"(?![\w:]|\.[0-9]|\s*(?:am|pm)\b)"#
+            + #"(?:\s*(['’](?:[dt][ae]n|[ae])\b|(?:[öo]nce|sonra|civar[ıi](?:nda)?|sular[ıi]nda|gibi)\b)"#
+            + #"|(['’](?:[dt][ae])\b|(?=\s*[,.;!?]|\s*$)))?"#
+        guard let regex = try? NSRegularExpression(pattern: pattern) else { return nil }
+
+        let range = NSRange(text.startIndex..<text.endIndex, in: text)
+        for match in regex.matches(in: text, range: range) {
+            func capture(_ index: Int) -> Substring? {
+                Range(match.range(at: index), in: text).map { text[$0] }
+            }
+
+            let hasSaat = capture(2) != nil
+            let separator = capture(4)
+            guard separator != "." || hasSaat else { continue }
+            if capture(6) != nil { return .nonExact }
+
+            guard hasSaat || separator == ":" || capture(7) != nil,
+                  let period = capture(1),
+                  let statedHour = capture(3),
+                  statedHour.first != "0",
+                  let hour = Int(statedHour),
+                  (1...11).contains(hour) else { continue }
+
+            if let time = TimeOfDay(
+                hour: period == "sabah" ? hour : hour + 12,
+                minute: capture(5).flatMap { Int($0) } ?? 0
+            ) {
+                return .exact(time)
             }
         }
         return nil
