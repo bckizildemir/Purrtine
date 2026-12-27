@@ -251,10 +251,8 @@ final class CriticalFlowsUITests: XCTestCase {
 
         let catsButton = app.buttons["taskAdd.catsButton"]
         XCTAssertTrue(catsButton.waitForExistence(timeout: uiTimeout))
-        catsButton.tap()
-
         let catOption = app.buttons["taskCatsSelection.cat.UI Test Cat"]
-        XCTAssertTrue(catOption.waitForExistence(timeout: uiTimeout))
+        tap(catsButton, opening: catOption)
         catOption.tap()
 
         let doneButton = app.buttons["taskCatsSelection.doneButton"]
@@ -2176,13 +2174,29 @@ final class CriticalFlowsUITests: XCTestCase {
         waitUntilHittable(element)
     }
 
-    /// A screenshot of an element holds only what is on screen.
+    /// A screenshot of an element holds only what is on screen, and a bar over it is in the picture too.
     private func scrollUntilFullyVisible(_ element: XCUIElement, in app: XCUIApplication, maxSwipes: Int = 6) {
-        let window = app.windows.firstMatch.frame
-        for _ in 0..<maxSwipes where window.contains(element.frame) == false || isTappableNow(element) == false {
-            app.swipeUp(velocity: .slow)
+        let free = frameBetweenBars(of: app)
+        for _ in 0..<maxSwipes where free.contains(element.frame) == false || isTappableNow(element) == false {
+            if element.exists, element.frame.minY < free.minY {
+                app.swipeDown(velocity: .slow)
+            } else {
+                app.swipeUp(velocity: .slow)
+            }
         }
-        XCTAssertTrue(window.contains(element.frame), "Not fully on screen: \(element.frame) in \(window)")
+        XCTAssertTrue(free.contains(element.frame), "Not fully on screen: \(element.frame) in \(free)")
+    }
+
+    /// The bars of a screen behind a sheet still exist but cover nothing, so only tappable bars count.
+    private func frameBetweenBars(of app: XCUIApplication) -> CGRect {
+        var free = app.windows.firstMatch.frame
+        let navigationBars = app.navigationBars.allElementsBoundByIndex.filter(isTappableNow)
+        let barBottom = navigationBars.map(\.frame.maxY).max() ?? free.minY
+        let tabBar = app.tabBars.firstMatch
+        let tabBarTop = isTappableNow(tabBar) ? tabBar.frame.minY : free.maxY
+        free.origin.y = barBottom
+        free.size.height = tabBarTop - barBottom
+        return free
     }
 
     /// Dismisses the keyboard and returns only when it is really gone (#152).
