@@ -12,6 +12,7 @@ struct CatFormView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     @Environment(\.haptics) private var haptics
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.careTaskWriter) private var careTaskWriter
     @Environment(\.reportCatDeletionFailure) private var reportCatDeletionFailure
 
@@ -68,9 +69,11 @@ struct CatFormView: View {
         case .onboarding:
             return formData.isNameValid && !formData.isLoadingPhoto
         case .add:
-            return formData.isNameValid && !formData.isAgeRejected && !formData.isLoading && !formData.isLoadingPhoto
+            return formData.isNameValid && formData.rejectedField == nil
+                && !formData.isLoading && !formData.isLoadingPhoto
         case .edit(let cat):
-            return formData.isNameValid && !formData.isAgeRejected && !formData.isLoading && !formData.isLoadingPhoto
+            return formData.isNameValid && formData.rejectedField == nil
+                && !formData.isLoading && !formData.isLoadingPhoto
                 && (formData.hasChanges(comparedTo: cat) || hasChangedPhoto)
         }
     }
@@ -215,50 +218,59 @@ struct CatFormView: View {
 
     @ViewBuilder
     private var mainContent: some View {
-        ScrollView {
-            VStack(spacing: 24) {
-                // Header (only for onboarding)
-                if case .onboarding = mode {
-                    onboardingHeader
+        ScrollViewReader { scrollView in
+            ScrollView {
+                VStack(spacing: 24) {
+                    // Header (only for onboarding)
+                    if case .onboarding = mode {
+                        onboardingHeader
+                    }
+
+                    // Photo Section
+                    PhotoPickerSection(
+                        formData: $formData,
+                        hasChangedPhoto: $hasChangedPhoto,
+                        existingCat: existingCat,
+                        onRetryPhotoLoad: retryPhotoLoad,
+                        onChooseFromLibrary: openPhotoLibrary,
+                        onTakePhoto: openCamera,
+                        onRemovePhoto: removePhoto
+                    )
+
+                    // Essential Fields
+                    if case .onboarding = mode {
+                        EssentialFieldsSection(formData: $formData, focusedField: $focusedField, showsAgeAndGender: false)
+                    } else {
+                        EssentialFieldsSection(formData: $formData, focusedField: $focusedField)
+                    }
+
+                    // Advanced Section (not shown in onboarding)
+                    if case .onboarding = mode {
+                        // Skip advanced section for onboarding
+                    } else {
+                        AdvancedFieldsSection(formData: $formData, focusedField: $focusedField)
+                    }
+
+                    // Delete Section (only for edit mode)
+                    if case .edit = mode {
+                        deleteSection
+                    }
+
+                    // Bottom spacing for onboarding buttons
+                    if case .onboarding = mode {
+                        Spacer().frame(height: 120)
+                    }
                 }
-
-                // Photo Section
-                PhotoPickerSection(
-                    formData: $formData,
-                    hasChangedPhoto: $hasChangedPhoto,
-                    existingCat: existingCat,
-                    onRetryPhotoLoad: retryPhotoLoad,
-                    onChooseFromLibrary: openPhotoLibrary,
-                    onTakePhoto: openCamera,
-                    onRemovePhoto: removePhoto
-                )
-
-                // Essential Fields
-                if case .onboarding = mode {
-                    EssentialFieldsSection(formData: $formData, focusedField: $focusedField, showsAgeAndGender: false)
-                } else {
-                    EssentialFieldsSection(formData: $formData, focusedField: $focusedField)
-                }
-
-                // Advanced Section (not shown in onboarding)
-                if case .onboarding = mode {
-                    // Skip advanced section for onboarding
-                } else {
-                    AdvancedFieldsSection(formData: $formData, focusedField: $focusedField)
-                }
-
-                // Delete Section (only for edit mode)
-                if case .edit = mode {
-                    deleteSection
-                }
-
-                // Bottom spacing for onboarding buttons
-                if case .onboarding = mode {
-                    Spacer().frame(height: 120)
+                .padding(.horizontal, 20)
+                .padding(.vertical, 16)
+            }
+            .onChange(of: formData.rejectedField) { _, field in
+                // The reason comes in under its field, where the keyboard would hide it.
+                guard let field else { return }
+                withAnimation(reduceMotion ? nil : Motion.standard) {
+                    scrollView.scrollTo(field)
                 }
             }
-            .padding(.horizontal, 20)
-            .padding(.vertical, 16)
         }
         .scrollDismissesKeyboard(.immediately)
         .dismissKeyboardOnTap()

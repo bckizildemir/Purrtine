@@ -59,7 +59,9 @@ struct EssentialFieldsSection: View {
                 ageInputField
             }
             if formData.isAgeRejected {
-                CatAgeProblemMessage()
+                CatFieldProblemMessage(message: .catAddAgeOutOfRange)
+                    .accessibilityIdentifier("catForm.ageProblem")
+                    .id(CatFormData.Field.age)
             }
         }
         .padding(.horizontal, 16)

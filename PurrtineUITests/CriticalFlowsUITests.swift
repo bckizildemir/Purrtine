@@ -252,6 +252,51 @@ final class CriticalFlowsUITests: XCTestCase {
         XCTAssertTrue(app.buttons["cats.card.Slow Photo"].waitForExistence(timeout: uiTimeout))
     }
 
+    /// A second separator in the weight: the weight was deleted without a word (#271).
+    func testEditCatDoesNotDeleteAWeightItCannotSave() {
+        let app = makeApp(additionalArguments: [
+            "-complete-onboarding", "-launch-route", "cats", "-seed-scenario", "single_cat"
+        ])
+        app.launch()
+
+        let card = app.buttons["cats.card.UI Test Cat"]
+        let editButton = app.buttons["catDetail.editButton"]
+        XCTAssertTrue(card.waitForExistence(timeout: uiTimeout))
+        tap(card, opening: editButton)
+
+        let details = app.buttons["Additional Info"]
+        let weightField = app.textFields["catForm.weightField"]
+        let saveButton = app.buttons["catForm.saveButton"]
+        let problem = app.descendants(matching: .any)["catForm.weightProblem"].firstMatch
+        tap(editButton, opening: details)
+        tap(details, opening: weightField)
+        typeText("4.2", into: weightField)
+        XCTAssertFalse(problem.exists)
+        XCTAssertTrue(saveButton.isEnabled)
+
+        weightField.typeText(".5")
+        XCTAssertTrue(problem.waitForExistence(timeout: uiTimeout), "No reason is shown")
+        XCTAssertFalse(saveButton.isEnabled, "The cat can be saved without the weight the form shows")
+        XCTAssertEqual(weightField.value as? String, "4.2.5")
+
+        // The decimal pad has no key that closes it, and the details row stands above it.
+        waitUntilHittable(details)
+        details.tap()
+        XCTAssertTrue(weightField.waitForNonExistence(timeout: uiTimeout))
+        XCTAssertTrue(problem.exists, "Closing the details hides why Save is off")
+
+        tap(details, opening: weightField)
+        weightField.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+        XCTAssertTrue(waitUntil(timeout: uiTimeout) { hasTypingFocus(weightField) })
+        weightField.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 2))
+        XCTAssertTrue(problem.waitForNonExistence(timeout: uiTimeout))
+        saveButton.tap()
+
+        XCTAssertTrue(saveButton.waitForNonExistence(timeout: uiTimeout))
+        tap(editButton, opening: weightField)
+        XCTAssertEqual(weightField.value as? String, "4.2")
+    }
+
     /// Turkish, because its words are the longer ones: "Yaş", "Cinsiyet" and "Bilinmiyor" broke in the middle.
     func testCatFormRowsAtTheLargestTextSize() {
         let app = makeApp(

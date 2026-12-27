@@ -81,6 +81,49 @@ struct CatFormDataTests {
         #expect(sut.weightValue == expected)
     }
 
+    @Test(arguments: ["0", "0,0", "-4", "4,,2", "4.2,5", ",", "abc", "nan", "inf"])
+    func aWeightThatCannotBeSavedIsRejectedAndStaysInTheField(text: String) {
+        let cat = Cat(name: "Mochi", weight: 4.2)
+        var sut = CatFormData(from: cat)
+        sut.weight = text
+
+        #expect(sut.isWeightRejected)
+        #expect(sut.detailsForNewCat == nil)
+        #expect(sut.detailsForEditedCat == nil)
+        #expect(sut.weight == text)
+        #expect(sut.hasChanges(comparedTo: cat))
+    }
+
+    @Test(arguments: [("4,2", 4.2), ("4.2", 4.2), ("0,5", 0.5), ("4,", 4), (" 4 ", 4)])
+    func anAcceptedWeightIsSavedAsShown(text: String, weight: Double) throws {
+        var sut = CatFormData()
+        sut.weight = text
+
+        #expect(sut.isWeightRejected == false)
+        #expect(try #require(sut.detailsForNewCat).weight == weight)
+        #expect(try #require(sut.detailsForEditedCat).weight == weight)
+    }
+
+    @Test
+    func aBlankWeightFieldIsAnEmptyOne() throws {
+        var sut = CatFormData()
+        sut.weight = " "
+
+        #expect(sut.isWeightRejected == false)
+        #expect(try #require(sut.detailsForNewCat).weight == nil)
+    }
+
+    @Test
+    func anEmptiedWeightFieldSavesNoWeight() throws {
+        let cat = Cat(name: "Mochi", weight: 4.2)
+        var sut = CatFormData(from: cat)
+        sut.weight = ""
+
+        #expect(sut.isWeightRejected == false)
+        #expect(try #require(sut.detailsForEditedCat).weight == nil)
+        #expect(sut.hasChanges(comparedTo: cat))
+    }
+
     @Test
     func formReportsAChangedField() {
         let cat = Cat(name: "Mochi", weight: 4.2)

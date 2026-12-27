@@ -76,7 +76,7 @@ extension CatFormData {
 
     /// Parsed weight value from string
     var weightValue: Double? {
-        guard let value = Double(weight.replacing(",", with: ".")),
+        guard let value = Double(weight.trimmingCharacters(in: .whitespaces).replacing(",", with: ".")),
               value.isFinite,
               value > 0 else {
             return nil
@@ -85,10 +85,21 @@ extension CatFormData {
         return value
     }
 
+    /// Whether the weight field shows something that cannot be saved. Handled like `isAgeRejected` (#271).
+    var isWeightRejected: Bool {
+        !weight.trimmingCharacters(in: .whitespaces).isEmpty && weightValue == nil
+    }
+
     /// Whether the age field shows something that cannot be saved. The form cannot be saved until it
     /// changes, because saving would delete the age without a word (#270).
     var isAgeRejected: Bool {
         !ageText.trimmingCharacters(in: .whitespaces).isEmpty && AgeUtils.validateAndConvert(ageValue, unit: ageUnit) == nil
+    }
+
+    /// The first field that shows something the form cannot save.
+    var rejectedField: Field? {
+        if isAgeRejected { return .age }
+        return isWeightRejected ? .weight : nil
     }
 
     /// Age placeholder text based on current unit
@@ -123,9 +134,9 @@ extension CatFormData {
     }
 
     /// The fields of a new cat, as Add Cat has always saved them. Nothing while the form shows an age
-    /// that cannot be saved, so no button can store the cat without it.
+    /// or a weight that cannot be saved, so no button can store the cat without it.
     var detailsForNewCat: CatDetails? {
-        guard isAgeRejected == false else { return nil }
+        guard rejectedField == nil else { return nil }
 
         let trimmedBreed = breed.trimmingCharacters(in: .whitespacesAndNewlines)
         let trimmedNotes = medicalNotes.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -145,9 +156,9 @@ extension CatFormData {
     }
 
     /// The fields of an edited cat, as Edit Cat has always saved them. Nothing while the form shows an
-    /// age that cannot be saved, like `detailsForNewCat`.
+    /// age or a weight that cannot be saved, like `detailsForNewCat`.
     var detailsForEditedCat: CatDetails? {
-        guard isAgeRejected == false else { return nil }
+        guard rejectedField == nil else { return nil }
 
         return CatDetails(
             name: name.trimmingCharacters(in: .whitespacesAndNewlines),
@@ -171,9 +182,9 @@ extension CatFormData {
         return name != cat.name ||
                gender != cat.gender ||
                ageInMonths != cat.age ||
-               isAgeRejected ||
                breed != (cat.breed ?? "") ||
                weightValue != cat.weight ||
+               rejectedField != nil ||
                weightUnit != cat.weightUnit ||
                medicalNotes != (cat.medicalNotes ?? "") ||
                medicalConditions != cat.medicalConditions.joined(separator: ", ")

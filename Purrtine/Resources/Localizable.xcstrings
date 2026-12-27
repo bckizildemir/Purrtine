@@ -1922,6 +1922,23 @@
         }
       }
     },
+    "cat.add.weight_not_a_number" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter a weight above 0, for example 4.2, or leave it empty."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "0'dan büyük bir kilo gir, örneğin 4,2, ya da boş bırak."
+          }
+        }
+      }
+    },
     "cat.add.weight_placeholder" : {
       "extractionState" : "manual",
       "localizations" : {

@@ -33,6 +33,13 @@ struct AdvancedFieldsSection: View {
             }
             .buttonStyle(.plain)
 
+            // Save is off then, so the reason stays visible while the details are closed.
+            if formData.isWeightRejected, formData.showingAdvancedSection == false {
+                weightProblem
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 12)
+            }
+
             if formData.showingAdvancedSection {
                 Divider()
                     .padding(.leading, 16)
@@ -81,29 +88,43 @@ struct AdvancedFieldsSection: View {
     // MARK: - Weight Row
     @ViewBuilder
     private var weightRow: some View {
-        HStack {
-            Text(.catAddWeightLabel)
-                .foregroundColor(.primary)
-            Spacer()
-            HStack(spacing: 8) {
-                TextField(String(localized: .catAddWeightPlaceholder), text: $formData.weight)
-                    .multilineTextAlignment(.trailing)
-                    .keyboardType(.decimalPad)
-                    .foregroundColor(.secondary)
-                    .frame(width: 50)
-                    .focused(focusedField, equals: .weight)
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text(.catAddWeightLabel)
+                    .foregroundStyle(.primary)
+                Spacer()
+                HStack(spacing: 8) {
+                    TextField(String(localized: .catAddWeightPlaceholder), text: $formData.weight)
+                        .multilineTextAlignment(.trailing)
+                        .keyboardType(.decimalPad)
+                        .foregroundStyle(.secondary)
+                        .frame(width: 50)
+                        .focused(focusedField, equals: .weight)
+                        .accessibilityLabel(String(localized: .catAddWeightLabel))
+                        .accessibilityIdentifier("catForm.weightField")
 
-                Picker("", selection: $formData.weightUnit) {
-                    ForEach(WeightUnit.allCases, id: \.self) { unit in
-                        Text(unit.displayName).tag(unit)
+                    Picker("", selection: $formData.weightUnit) {
+                        ForEach(WeightUnit.allCases, id: \.self) { unit in
+                            Text(unit.displayName).tag(unit)
+                        }
                     }
+                    .pickerStyle(.segmented)
+                    .frame(width: 80)
                 }
-                .pickerStyle(.segmented)
-                .frame(width: 80)
+            }
+            if formData.isWeightRejected {
+                weightProblem
             }
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
+    }
+
+    private var weightProblem: some View {
+        CatFieldProblemMessage(message: .catAddWeightNotANumber)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityIdentifier("catForm.weightProblem")
+            .id(CatFormData.Field.weight)
     }
 
     // MARK: - Medical Notes Row
