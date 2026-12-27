@@ -1,4 +1,5 @@
 import Foundation
+import SwiftData
 import Testing
 @testable import Purrtine
 
@@ -236,6 +237,81 @@ struct HomeRoutineStatusPresentationTests {
 
         task.completions = completions
         return task
+    }
+
+    // MARK: - Time-zone travel (#193)
+
+    // Recorded at home, in the machine's own time zone as `TaskActionService` does it, then read three
+    // hours further west (Istanbul to London).
+
+    @Test
+    func aRealCompletionReadsOnTheClockOfTheZoneTheUserTravelledTo() throws {
+        let doneAt = try homeDate(day: 16, hour: 9, minute: 30)
+        let fixture = try makeRecordedTask(with: CareTaskCompletionInput(), now: doneAt)
+
+        let row = try #require(try rowAfterTravelWest(of: fixture.task))
+
+        #expect(row.secondaryTimestampText == "Nov 16, 2026 6:30\u{202F}AM")
+    }
+
+    /// Home's midnight is 21:00 of the day before in the west, so the row names the wrong day.
+    /// Fixing it needs the care day stored without a zone, which changes the saved data.
+    @Test(.bug("https://github.com/bckizildemir/Purrtine/issues/193", id: 193))
+    func aFillInKeepsItsDayAndShowsNoTimeAfterTravelWest() throws {
+        let fixture = try makeRecordedTask(
+            with: CareTaskCompletionInput(completedForDate: homeDate(day: 15)),
+            now: homeDate(day: 16, hour: 12)
+        )
+
+        let shown = try #require(try rowAfterTravelWest(of: fixture.task)).secondaryTimestampText
+
+        withKnownIssue("A filled-in day shows as the day before after travel west") {
+            #expect(shown == "Nov 15, 2026")
+        } matching: { _ in
+            shown == "Nov 14, 2026"
+        }
+    }
+
+    private func homeDate(day: Int, hour: Int = 0, minute: Int = 0) throws -> Date {
+        try #require(homeCalendar.date(
+            from: DateComponents(year: 2026, month: 11, day: day, hour: hour, minute: minute)
+        ))
+    }
+
+    private var homeCalendar: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = Calendar.current.timeZone
+        return calendar
+    }
+
+    /// The caller keeps the container: without it the task's store is gone.
+    private func makeRecordedTask(
+        with input: CareTaskCompletionInput,
+        now: Date
+    ) throws -> (container: ModelContainer, task: CareTask) {
+        let container = try TestModelContainerFactory.makeInMemoryContainer()
+        let context = container.mainContext
+        let task = CareTask(title: "Brush Coat")
+        task.createdAt = try homeDate(day: 1)
+        let schedule = CareTaskSchedule(scheduledDate: try homeDate(day: 16), frequency: .daily)
+        schedule.task = task
+        task.schedules = [schedule]
+        context.insert(Caregiver(name: "Primary Caregiver", role: .primary))
+        context.insert(task)
+        context.insert(schedule)
+        try context.save()
+        try TaskActionService.recordCompletion(of: task, with: input, in: context, now: now)
+        return (container, task)
+    }
+
+    private func rowAfterTravelWest(of task: CareTask) throws -> HomeRoutineStatusPresentation.Row? {
+        let now = try homeDate(day: 16, hour: 12)
+        var calendar = homeCalendar
+        let homeOffset = homeCalendar.timeZone.secondsFromGMT(for: now)
+        calendar.timeZone = try #require(TimeZone(secondsFromGMT: homeOffset - 3 * 3_600))
+        return HomeRoutineStatusPresentation.rows(
+            from: [task], referenceDate: now, locale: locale, calendar: calendar
+        ).first
     }
 
     /// A completion done at `recordedAt` that counts for the earlier or same day `careDay`: a plain
