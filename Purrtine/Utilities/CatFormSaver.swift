@@ -20,7 +20,14 @@ struct CatFormSaver {
     }
 
     var savePhoto: (PendingCatPhoto, UUID) async throws -> String = { photo, catId in
-        try await PhotoManager.shared.save(photo, for: catId)
+        #if DEBUG
+        if await AppLaunchConfiguration.current.slowsCatPhotoSave {
+            // The wait is the point: it stands for a slow disk in one UI test.
+            // swiftlint:disable:next no_sleep_in_app
+            try await Task.sleep(for: .seconds(4))
+        }
+        #endif
+        return try await PhotoManager.shared.save(photo, for: catId)
     }
     var deletePhoto: (String) -> Void = { PhotoManager.shared.deletePhoto(at: $0) }
     var saveContext: (ModelContext) throws -> Void = { try $0.save() }

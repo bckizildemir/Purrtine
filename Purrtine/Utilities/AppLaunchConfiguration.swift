@@ -79,6 +79,9 @@ struct AppLaunchConfiguration {
     /// throws, so a UI test can reach the "photo did not save" note without the system photo
     /// picker, which runs out of process (#39). Debug builds only, gated like the ones above.
     var failsCaregiverAvatarSave: Bool { isUITesting && hasArgument("-fail-caregiver-avatar-save") }
+    /// UI-test-only: a cat photo takes four seconds to write, so a UI test can act on the form while it
+    /// saves (#272). Debug builds only, gated like the ones above.
+    var slowsCatPhotoSave: Bool { isUITesting && hasArgument("-slow-cat-photo-save") }
     /// UI-test-only: keeps UIKit animations on, which `-ui-testing` otherwise turns off, so a UI test
     /// can reach a race between a closing presentation and the next one (#31). Debug builds only.
     var keepsAnimations: Bool { isUITesting && hasArgument("-keep-animations") }

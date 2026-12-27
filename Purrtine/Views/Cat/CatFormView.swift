@@ -109,16 +109,21 @@ struct CatFormView: View {
                         .toolbar {
                             ToolbarItem(placement: .cancellationAction) {
                                 SheetDismissButton(hasUnsavedChanges: hasUnsavedChanges, onDismiss: dismiss.callAsFunction)
+                                .disabled(formData.isLoading)
                                 .accessibilityIdentifier("catForm.cancelButton")
                             }
 
                             ToolbarItem(placement: .confirmationAction) {
-                                SheetConfirmButton {
-                                    focusedField = nil // Commit any active text field edits
-                                    saveCat()
+                                if formData.isLoading {
+                                    SheetSavingIndicator()
+                                } else {
+                                    SheetConfirmButton {
+                                        focusedField = nil // Commit any active text field edits
+                                        saveCat()
+                                    }
+                                    .disabled(!isSaveEnabled)
+                                    .accessibilityIdentifier("catForm.saveButton")
                                 }
-                                .disabled(!isSaveEnabled)
-                                .accessibilityIdentifier("catForm.saveButton")
                             }
                         }
                 }
@@ -152,7 +157,7 @@ struct CatFormView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Theme.background)
-        .interactiveDismissDisabled(hasUnsavedChanges)
+        .interactiveDismissDisabled(hasUnsavedChanges || formData.isLoading)
         .photosPicker(isPresented: $formData.isShowingPhotoLibrary, selection: $formData.selectedPhoto, matching: .images)
         .alert(String(localized: .catEditDeleteConfirmationTitle), isPresented: $showingDeleteConfirmation) {
             Button(String(localized: .actionCancel), role: .cancel) { }
@@ -395,8 +400,6 @@ struct CatFormView: View {
     /// `includingPhoto: false` is the "Save without photo" choice: Add Cat saves no photo, and Edit
     /// Cat saves the other edits and keeps the cat's current photo.
     private func saveCat(includingPhoto: Bool = true) {
-        formData.isLoading = true
-
         switch mode {
         case .onboarding(let onContinue, _):
             // Save to onboarding manager
@@ -406,11 +409,18 @@ struct CatFormView: View {
             onContinue()
 
         case .add:
-            Task { await saveNewCat(includingPhoto: includingPhoto) }
+            startSaving { await saveNewCat(includingPhoto: includingPhoto) }
 
         case .edit(let cat):
-            Task { await saveExistingCat(cat, includingPhoto: includingPhoto) }
+            startSaving { await saveExistingCat(cat, includingPhoto: includingPhoto) }
         }
+    }
+
+    /// One save at a time: a second tap on Save must not add the cat twice.
+    private func startSaving(_ save: @escaping () async -> Void) {
+        guard formData.isLoading == false else { return }
+        formData.isLoading = true
+        Task { await save() }
     }
 
     private func saveNewCat(includingPhoto: Bool) async {

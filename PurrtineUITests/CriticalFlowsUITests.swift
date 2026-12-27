@@ -220,6 +220,38 @@ final class CriticalFlowsUITests: XCTestCase {
         XCTAssertTrue(app.buttons["Years"].isSelected)
     }
 
+    /// Cancel and "Discard Changes" while the photo was being written closed the form, and the cat was
+    /// saved all the same (#272).
+    func testCancelIsOffWhileACatIsSaved() {
+        let app = makeApp(additionalArguments: [
+            "-complete-onboarding", "-launch-route", "cats", "-seed-scenario", "single_cat",
+            "-inject-test-photo", "-slow-cat-photo-save"
+        ])
+        app.launch()
+
+        let addButton = app.buttons["cats.addButton"]
+        let nameField = app.textFields["catForm.nameField"]
+        XCTAssertTrue(addButton.waitForExistence(timeout: uiTimeout))
+        tap(addButton, opening: nameField)
+        let photoMenu = app.buttons["catForm.photoMenu"]
+        let libraryButton = app.buttons["Photo Library"]
+        tap(photoMenu, opening: libraryButton)
+        libraryButton.tap()
+        XCTAssertTrue(waitUntil(timeout: uiTimeout) { photoMenu.exists && photoMenu.label == "Edit Photo" })
+        typeText("Slow Photo", into: nameField)
+
+        let cancelButton = app.buttons["catForm.cancelButton"]
+        XCTAssertTrue(cancelButton.isEnabled)
+        app.buttons["catForm.saveButton"].tap()
+        XCTAssertTrue(
+            waitUntil(timeout: 3) { cancelButton.exists && cancelButton.isEnabled == false },
+            "Cancel can be tapped, but the save goes on"
+        )
+        XCTAssertTrue(app.activityIndicators["Saving…"].exists, "Nothing says that the cat is being saved")
+
+        XCTAssertTrue(app.buttons["cats.card.Slow Photo"].waitForExistence(timeout: uiTimeout))
+    }
+
     /// Turkish, because its words are the longer ones: "Yaş", "Cinsiyet" and "Bilinmiyor" broke in the middle.
     func testCatFormRowsAtTheLargestTextSize() {
         let app = makeApp(
