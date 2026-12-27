@@ -96,6 +96,7 @@ final class CriticalFlowsUITests: XCTestCase {
         XCTAssertTrue(notificationContinue.waitForExistence(timeout: uiTimeout))
         XCTAssertTrue(notificationSkip.exists)
         XCTAssertEqual(notificationContinue.frame.minY, primaryActionY, accuracy: 1)
+        XCTAssertGreaterThanOrEqual(notificationSkip.frame.height, 44)
         let secondaryActionY = notificationSkip.frame.minY
         notificationSkip.tap()
 
@@ -111,6 +112,49 @@ final class CriticalFlowsUITests: XCTestCase {
         let taskContinue = app.buttons["onboarding.taskSetup.continueButton"]
         XCTAssertTrue(taskContinue.waitForExistence(timeout: uiTimeout))
         XCTAssertEqual(taskContinue.frame.minY, primaryActionY, accuracy: 1)
+    }
+
+    /// The buttons of every step grow with the text, stay on screen and never overlap.
+    func testOnboardingButtonsAtTheLargestTextSize() {
+        let app = makeApp(additionalArguments: [
+            "-reset-onboarding",
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"
+        ])
+        app.launch()
+        let window = app.windows.firstMatch.frame
+
+        let steps: [(primary: String, secondary: String?)] = [
+            ("onboarding.welcome.continueButton", nil),
+            ("onboarding.notification.enableButton", "onboarding.notification.skipButton"),
+            ("onboarding.firstCat.continueButton", "onboarding.firstCat.skipButton"),
+            ("onboarding.taskSetup.continueButton", nil)
+        ]
+        for step in steps {
+            let primary = app.buttons[step.primary]
+            XCTAssertTrue(primary.waitForExistence(timeout: uiTimeout))
+            XCTAssertGreaterThan(primary.frame.height, 60, "\(step.primary) did not grow")
+            XCTAssertTrue(window.contains(primary.frame), "\(step.primary) is off screen: \(primary.frame)")
+            guard let secondaryID = step.secondary else {
+                if step.primary != steps.last?.primary { primary.tap() }
+                continue
+            }
+            let secondary = app.buttons[secondaryID]
+            XCTAssertTrue(window.contains(secondary.frame), "\(secondaryID) is off screen: \(secondary.frame)")
+            XCTAssertFalse(primary.frame.intersects(secondary.frame), "\(secondaryID) overlaps \(step.primary)")
+            secondary.tap()
+        }
+
+        // A ticked task brings the reminder row. Pinned above the button it would leave no room for the
+        // tasks on a small phone, so it scrolls with them.
+        let feedingRow = app.buttons["onboarding.taskDemo.feeding"]
+        scrollUntilHittable(feedingRow, in: app)
+        feedingRow.tap()
+        // UI tests run with notifications denied.
+        let settingsButton = app.buttons["Open Settings"]
+        XCTAssertTrue(settingsButton.waitForExistence(timeout: uiTimeout))
+        let positionBeforeScroll = settingsButton.frame.minY
+        app.swipeUp()
+        XCTAssertLessThan(settingsButton.frame.minY, positionBeforeScroll)
     }
 
     func testTaskCreateAndCompleteFlow() async {

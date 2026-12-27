@@ -8,6 +8,7 @@ struct TaskSetupView: View {
 
     let onboardingManager = OnboardingManager.shared
     @Environment(\.haptics) private var haptics
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var pendingTasks: [TaskType]
     @State private var tickedTasks: Set<TaskType> = []
@@ -42,12 +43,12 @@ struct TaskSetupView: View {
                     // Header
                     VStack(spacing: 12) {
                         Text(.onboardingTaskSetupTitle(catName))
-                            .font(.system(size: 22, weight: .semibold, design: .rounded))
+                            .font(.system(.title2, design: .rounded, weight: .semibold))
                             .foregroundStyle(.primary)
                             .multilineTextAlignment(.center)
 
                         Text(.onboardingTaskSetupSubtitle)
-                            .font(.system(size: 15, weight: .regular))
+                            .font(.subheadline)
                             .foregroundStyle(.secondary)
                             .multilineTextAlignment(.center)
                     }
@@ -68,28 +69,28 @@ struct TaskSetupView: View {
                     }
                     .padding(.horizontal, 20)
 
+                    // Pinned below, a row this large would leave no room for the tasks.
+                    if dynamicTypeSize.isAccessibilitySize {
+                        reminderRow
+                    }
+
                     // Bottom padding to ensure content doesn't hide behind buttons
                     Spacer().frame(height: 140)
                 }
             }
 
-            if reminderPrompt != .none {
-                ReminderPermissionRow(
-                    prompt: reminderPrompt,
-                    onAllowNotifications: onAllowNotifications,
-                    onOpenNotificationSettings: onOpenNotificationSettings
-                )
-                .padding(.horizontal, 20)
-                .padding(.top, 12)
+            if dynamicTypeSize.isAccessibilitySize == false {
+                reminderRow
             }
 
             OnboardingActionFooter {
                 Button(action: onContinue) {
                     Text(.onboardingTaskSetupStart)
-                        .font(.system(size: 17, weight: .semibold))
+                        .font(.headline)
                         .foregroundColor(.white)
                         .frame(maxWidth: .infinity)
-                        .frame(height: 50)
+                        .padding(.vertical, 8)
+                        .frame(minHeight: 50)
                         .background(
                             RoundedRectangle(cornerRadius: 25)
                                 .fill(Color.blue)
@@ -100,6 +101,19 @@ struct TaskSetupView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Theme.background)
+    }
+
+    @ViewBuilder
+    private var reminderRow: some View {
+        if reminderPrompt != .none {
+            ReminderPermissionRow(
+                prompt: reminderPrompt,
+                onAllowNotifications: onAllowNotifications,
+                onOpenNotificationSettings: onOpenNotificationSettings
+            )
+            .padding(.horizontal, 20)
+            .padding(.top, 12)
+        }
     }
 
     // MARK: - Tick Interaction
@@ -127,33 +141,42 @@ private struct TaskDemoRow: View {
     let isTicked: Bool
     let onTap: () -> Void
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @ScaledMetric(relativeTo: .title) private var iconSize = 26
+
+    /// Beside the icons, text this large would break inside its words.
+    private var layout: AnyLayout {
+        dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 14))
+            : AnyLayout(HStackLayout(spacing: 14))
+    }
+
     var body: some View {
         Button(action: onTap) {
-            HStack(spacing: 14) {
-                Image(systemName: isTicked ? "checkmark.circle.fill" : "circle")
-                    .font(.system(size: 22))
-                    .foregroundStyle(isTicked ? Color.blue : Color.gray.opacity(0.5))
-                    .contentTransition(.symbolEffect(.replace))
+            layout {
+                HStack(spacing: 14) {
+                    Image(systemName: isTicked ? "checkmark.circle.fill" : "circle")
+                        .font(.title2)
+                        .foregroundStyle(isTicked ? Color.blue : Color.gray.opacity(0.5))
+                        .contentTransition(.symbolEffect(.replace))
 
-                // Icon
-                Text(taskType.icon)
-                    .font(.system(size: 26))
+                    Text(taskType.icon)
+                        .font(.system(size: iconSize))
+                }
 
                 // Content
                 VStack(alignment: .leading, spacing: 3) {
                     Text(taskType.title)
-                        .font(.system(size: 15, weight: .semibold))
+                        .font(.subheadline.weight(.semibold))
                         .foregroundStyle(.primary)
                         .multilineTextAlignment(.leading)
 
                     Text(taskType.description)
-                        .font(.system(size: 13, weight: .regular))
+                        .font(.footnote)
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.leading)
-                        .lineLimit(2)
                 }
-
-                Spacer()
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 14)
@@ -181,9 +204,15 @@ private struct ReminderPermissionRow: View {
     let onAllowNotifications: () -> Void
     let onOpenNotificationSettings: () -> Void
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
     var body: some View {
+        let messageLayout = dynamicTypeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
+
         VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .top, spacing: 12) {
+            messageLayout {
                 Image(systemName: "bell.slash.fill")
                     .foregroundStyle(Theme.iconReminder)
                     .accessibilityHidden(true)

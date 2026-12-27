@@ -7,6 +7,8 @@ struct EssentialFieldsSection: View {
     var focusedField: FocusState<CatFormData.Field?>.Binding
     var showsAgeAndGender: Bool = true
 
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
     var body: some View {
         VStack(spacing: 0) {
             nameRow
@@ -25,14 +27,17 @@ struct EssentialFieldsSection: View {
     // MARK: - Name Row
     @ViewBuilder
     private var nameRow: some View {
-        HStack {
+        let isStacked = dynamicTypeSize.isAccessibilitySize
+        let layout = isStacked ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())
+
+        layout {
             Text(.catAddNameLabel)
                 .foregroundColor(.primary)
-            Spacer()
+                .frame(maxWidth: .infinity, alignment: .leading)
             TextField(String(localized: .catAddNamePlaceholder), text: $formData.name)
-                .multilineTextAlignment(.trailing)
+                .multilineTextAlignment(isStacked ? .leading : .trailing)
                 .foregroundColor(.secondary)
-                .frame(width: 140)
+                .frame(width: isStacked ? nil : 140)
                 .focused(focusedField, equals: .name)
                 .accessibilityIdentifier("catForm.nameField")
         }

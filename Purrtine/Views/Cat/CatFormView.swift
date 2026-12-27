@@ -130,10 +130,11 @@ struct CatFormView: View {
                         saveCat()
                     }) {
                         Text(.onboardingFirstCatContinue)
-                            .font(.system(size: 17, weight: .semibold))
+                            .font(.headline)
                             .foregroundStyle(isSaveEnabled ? .white : .gray)
                             .frame(maxWidth: .infinity)
-                            .frame(height: 50)
+                            .padding(.vertical, 8)
+                            .frame(minHeight: 50)
                             .background(
                                 RoundedRectangle(cornerRadius: 25)
                                     .fill(isSaveEnabled ? Color.blue : Color.gray.opacity(0.3))
@@ -142,11 +143,7 @@ struct CatFormView: View {
                     .accessibilityIdentifier("onboarding.firstCat.continueButton")
                     .disabled(!isSaveEnabled)
                 } secondaryAction: {
-                    Button(action: onSkip) {
-                        Text(.onboardingFirstCatSkip)
-                            .font(.system(size: 15, weight: .medium))
-                            .foregroundStyle(.secondary)
-                    }
+                    OnboardingSkipButton(title: .onboardingFirstCatSkip, action: onSkip)
                     .accessibilityIdentifier("onboarding.firstCat.skipButton")
                 }
             }
@@ -276,12 +273,12 @@ struct CatFormView: View {
     private var onboardingHeader: some View {
         VStack(spacing: 16) {
             Text(.onboardingFirstCatTitle)
-                .font(.system(size: 28, weight: .semibold, design: .rounded))
+                .font(.system(.title, design: .rounded, weight: .semibold))
                 .foregroundStyle(.primary)
                 .multilineTextAlignment(.center)
 
             Text(.onboardingFirstCatSubtitle)
-                .font(.system(size: 17, weight: .regular))
+                .font(.body)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
         }
