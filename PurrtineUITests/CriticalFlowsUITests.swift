@@ -140,10 +140,8 @@ final class CriticalFlowsUITests: XCTestCase {
 
         let catsButton = app.buttons["taskAdd.catsButton"]
         XCTAssertTrue(catsButton.waitForExistence(timeout: uiTimeout))
-        catsButton.tap()
-
         let catOption = app.buttons["taskCatsSelection.cat.UI Test Cat"]
-        XCTAssertTrue(catOption.waitForExistence(timeout: uiTimeout))
+        tap(catsButton, opening: catOption)
         catOption.tap()
 
         let doneButton = app.buttons["taskCatsSelection.doneButton"]
