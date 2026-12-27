@@ -17,10 +17,10 @@ struct NotificationPermissionView: View {
                         .fill(Theme.label.opacity(0.1))
                         .frame(width: 120, height: 120)
                     
-                    Image(systemName: "bell.fill")
+                    Image(systemName: permissionGranted && reduceMotion ? "checkmark" : "bell.fill")
                         .font(.system(size: 50))
                         .foregroundColor(.blue)
-                        .scaleEffect(permissionGranted ? 1.2 : 1.0)
+                        .scaleEffect(permissionGranted && reduceMotion == false ? 1.2 : 1.0)
                         .animation(Motion.resolve(Motion.standard, reduceMotion: reduceMotion), value: permissionGranted)
                 }
                 
@@ -64,11 +64,7 @@ struct NotificationPermissionView: View {
                 .accessibilityIdentifier("onboarding.notification.enableButton")
                 .disabled(isLoading)
             } secondaryAction: {
-                Button(action: onSkip) {
-                    Text(.onboardingNotificationSkip)
-                        .font(.subheadline.weight(.medium))
-                        .foregroundStyle(.secondary)
-                }
+                OnboardingSkipButton(title: .onboardingNotificationSkip, action: onSkip)
                 .accessibilityIdentifier("onboarding.notification.skipButton")
                 .disabled(isLoading)
             }
