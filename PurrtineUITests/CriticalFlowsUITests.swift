@@ -1116,9 +1116,6 @@ final class CriticalFlowsUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["UI Test Task"].waitForExistence(timeout: uiTimeout))
     }
 
-    /// #39: a caregiver whose photo did not save still saves, the sheet closes, and the caregiver
-    /// list shows the note once the sheet has left. Animations stay on, so the note has to wait for
-    /// the closing sheet.
     // MARK: - Photos (#94)
 
     func testCatPhotoIsStillThereAndUprightAfterSaveAndReopen() {
@@ -1166,6 +1163,7 @@ final class CriticalFlowsUITests: XCTestCase {
         let row = app.cells.containing(.staticText, identifier: "UI Photo Caregiver").firstMatch
         XCTAssertTrue(row.waitForExistence(timeout: uiTimeout))
         XCTAssertTrue(nameField.waitForNonExistence(timeout: uiTimeout))
+        scrollUntilFullyVisible(row, in: app)
         assertShowsTestPhotoUpright(row)
     }
 
@@ -1197,12 +1195,17 @@ final class CriticalFlowsUITests: XCTestCase {
 
         let photo = app.images["taskCompletion.photo.0"]
         XCTAssertTrue(photo.waitForExistence(timeout: uiTimeout))
+        scrollUntilFullyVisible(photo, in: app)
         assertShowsTestPhotoUpright(photo)
 
         let confirmButton = app.buttons["taskCompletion.confirmButton"]
         scrollUntilHittable(confirmButton, in: app)
         confirmButton.tap()
         XCTAssertTrue(confirmButton.waitForNonExistence(timeout: uiTimeout))
+        XCTAssertTrue(
+            waitUntil(timeout: uiTimeout) { (completeButton.value as? String)?.contains("Completed") == true },
+            "The task is not done after Confirm"
+        )
     }
 
     /// Adds a cat with the generated photo, saves, and opens Edit Cat again.
@@ -1292,6 +1295,9 @@ final class CriticalFlowsUITests: XCTestCase {
         XCTAssertTrue(showsBoth, "Not the test photo: orange \(orange), blue \(blue)", file: file, line: line)
     }
 
+    /// #39: a caregiver whose photo did not save still saves, the sheet closes, and the caregiver
+    /// list shows the note once the sheet has left. Animations stay on, so the note has to wait for
+    /// the closing sheet.
     func testAddCaregiverAvatarFailureShowsNoteOnTheListAfterTheSheetCloses() {
         let app = makeApp(
             additionalArguments: [
@@ -2045,6 +2051,15 @@ final class CriticalFlowsUITests: XCTestCase {
             app.swipeUp()
         }
         waitUntilHittable(element)
+    }
+
+    /// A screenshot of an element holds only what is on screen.
+    private func scrollUntilFullyVisible(_ element: XCUIElement, in app: XCUIApplication, maxSwipes: Int = 6) {
+        let window = app.windows.firstMatch.frame
+        for _ in 0..<maxSwipes where window.contains(element.frame) == false || isTappableNow(element) == false {
+            app.swipeUp(velocity: .slow)
+        }
+        XCTAssertTrue(window.contains(element.frame), "Not fully on screen: \(element.frame) in \(window)")
     }
 
     /// Dismisses the keyboard and returns only when it is really gone (#152).
