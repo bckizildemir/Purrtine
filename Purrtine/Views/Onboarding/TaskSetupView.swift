@@ -126,7 +126,7 @@ struct TaskSetupView: View {
 
     /// The row can come in above what is on screen, so the list moves to it.
     private func bringReminderRowIntoView(_ scrollView: ScrollViewProxy) {
-        withAnimation(Motion.resolve(Motion.standard, reduceMotion: reduceMotion)) {
+        withAnimation(reduceMotion ? nil : Motion.standard) {
             scrollView.scrollTo(Self.reminderRowID, anchor: .top)
         }
         AccessibilityNotification.Announcement(String(localized: .onboardingTaskSetupReminderRowMessage)).post()
@@ -223,15 +223,14 @@ private struct ReminderPermissionRow: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
 
     var body: some View {
-        let messageLayout = dynamicTypeSize.isAccessibilitySize
-            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 12))
-            : AnyLayout(HStackLayout(alignment: .top, spacing: 12))
-
         VStack(alignment: .leading, spacing: 12) {
-            messageLayout {
-                Image(systemName: "bell.slash.fill")
-                    .foregroundStyle(Theme.iconReminder)
-                    .accessibilityHidden(true)
+            HStack(alignment: .top, spacing: 12) {
+                // At the largest sizes the picture would push the button out of view.
+                if dynamicTypeSize.isAccessibilitySize == false {
+                    Image(systemName: "bell.slash.fill")
+                        .foregroundStyle(Theme.iconReminder)
+                        .accessibilityHidden(true)
+                }
 
                 Text(.onboardingTaskSetupReminderRowMessage)
                     .font(.footnote)

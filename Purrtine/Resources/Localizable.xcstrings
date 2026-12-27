@@ -9020,7 +9020,7 @@
         "tr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bu görevler seni henüz hatırlatamaz."
+            "value" : "Bu görevler için henüz hatırlatma alamazsın."
           }
         }
       }

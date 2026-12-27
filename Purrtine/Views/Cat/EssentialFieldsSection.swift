@@ -25,12 +25,15 @@ struct EssentialFieldsSection: View {
     }
 
     // MARK: - Name Row
+    private var isStacked: Bool { dynamicTypeSize.isAccessibilitySize }
+
+    private var rowLayout: AnyLayout {
+        isStacked ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())
+    }
+
     @ViewBuilder
     private var nameRow: some View {
-        let isStacked = dynamicTypeSize.isAccessibilitySize
-        let layout = isStacked ? AnyLayout(VStackLayout(alignment: .leading)) : AnyLayout(HStackLayout())
-
-        layout {
+        rowLayout {
             Text(.catAddNameLabel)
                 .foregroundColor(.primary)
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -48,10 +51,10 @@ struct EssentialFieldsSection: View {
     // MARK: - Age Row
     @ViewBuilder
     private var ageRow: some View {
-        HStack {
+        rowLayout {
             Text(.catAddAgeLabel)
                 .foregroundColor(.primary)
-            Spacer()
+                .frame(maxWidth: .infinity, alignment: .leading)
             ageInputField
         }
         .padding(.horizontal, 16)
@@ -60,12 +63,12 @@ struct EssentialFieldsSection: View {
 
     @ViewBuilder
     private var ageInputField: some View {
-        HStack(spacing: 8) {
+        rowLayout {
             TextField(formData.agePlaceholder, text: $formData.ageText)
-                .multilineTextAlignment(.trailing)
+                .multilineTextAlignment(isStacked ? .leading : .trailing)
                 .keyboardType(.numberPad)
                 .foregroundColor(.secondary)
-                .frame(width: 76)
+                .frame(width: isStacked ? nil : 76)
                 .focused(focusedField, equals: .age)
                 .accessibilityLabel(String(localized: .catAddAgeLabel))
                 .accessibilityHint(String(localized: .catAddAgeHint))
@@ -82,33 +85,58 @@ struct EssentialFieldsSection: View {
 
     @ViewBuilder
     private var ageUnitPicker: some View {
-        Picker("", selection: $formData.ageUnit) {
+        let picker = Picker("", selection: $formData.ageUnit) {
             ForEach(AgeUnit.allCases, id: \.self) { unit in
                 Text(unit.displayName).tag(unit)
             }
         }
-        .pickerStyle(.segmented)
-        .frame(width: 150)
-        .accessibilityLabel(String(localized: .catAddAgeUnitLabel))
+
+        if isStacked {
+            LargeTextMenu(
+                title: String(localized: .catAddAgeUnitLabel),
+                value: formData.ageUnit.displayName
+            ) { picker }
+                .accessibilityIdentifier("catForm.ageUnitMenu")
+        } else {
+            picker
+                .pickerStyle(.segmented)
+                .frame(width: 150)
+                .accessibilityLabel(String(localized: .catAddAgeUnitLabel))
+        }
     }
 
     // MARK: - Gender Row
     @ViewBuilder
     private var genderRow: some View {
-        HStack {
+        rowLayout {
             Text(.catAddGenderLabel)
                 .foregroundColor(.primary)
-            Spacer()
-            Picker("", selection: $formData.gender) {
-                ForEach(Gender.allCases, id: \.self) { gender in
-                    Text(gender.displayName).tag(gender)
-                }
-            }
-            .pickerStyle(.menu)
-            .tint(.secondary)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            genderPicker
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
+    }
+
+    @ViewBuilder
+    private var genderPicker: some View {
+        let picker = Picker("", selection: $formData.gender) {
+            ForEach(Gender.allCases, id: \.self) { gender in
+                Text(gender.displayName).tag(gender)
+            }
+        }
+
+        if isStacked {
+            LargeTextMenu(
+                title: String(localized: .catAddGenderLabel),
+                value: formData.gender.displayName
+            ) { picker }
+                .accessibilityIdentifier("catForm.genderMenu")
+        } else {
+            picker
+                .pickerStyle(.menu)
+                .tint(.secondary)
+        }
     }
 
     // MARK: - Age Handling
@@ -134,5 +162,32 @@ struct EssentialFieldsSection: View {
         } else {
             formData.ageText = ""
         }
+    }
+}
+
+/// A picker for the largest text sizes. There the text of a segmented control stays small, and the
+/// system's menu picker breaks a long word and cuts it off.
+private struct LargeTextMenu<Options: View>: View {
+    let title: String
+    let value: String
+    @ViewBuilder let options: Options
+
+    var body: some View {
+        Menu {
+            options.pickerStyle(.inline)
+        } label: {
+            HStack {
+                Text(value)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                Spacer()
+                Image(systemName: "chevron.up.chevron.down")
+                    .imageScale(.small)
+            }
+            .foregroundStyle(Color.secondary)
+            .contentShape(.rect)
+        }
+        .accessibilityLabel(title)
+        .accessibilityValue(value)
     }
 }

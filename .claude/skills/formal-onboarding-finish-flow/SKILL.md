@@ -72,7 +72,9 @@ the text `run.sh` greps for.
 
 ## Coverage record
 
-Sync commit: `bd8ed9ba9adefbefa1dea2156beabf57255fb441` (2026-12-27; re-read `CatFormView`,
+Sync commit: `f8a4074a13e955959de2239683feb2c0a1b4fa3a` (2026-12-27; `TaskSetupView`: with Reduce Motion the list jumps to the
+reminder row, and the row has no picture at the largest sizes. Same actions, no TLA+ changes.)
+Earlier sync commit: `bd8ed9ba9adefbefa1dea2156beabf57255fb441` (2026-12-27; re-read `CatFormView`,
 `TaskSetupView` and `NotificationPermissionView`: text styles, layout at large sizes, one shared skip button and
 where the reminder row stands; the list scrolls to that row when it comes. Continue, Skip, a ticked task and Start call the same actions. No TLA+ changes.
 Previous sync `977ef15`: re-read `NotificationPermissionView`:
