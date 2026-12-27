@@ -24,8 +24,8 @@ struct TaskAssistantSavedRecordTests {
     }
 
     @Test(arguments: [
-        "Hi, I topped up Luna's water 1 minute ago.", "I topped up Luna's water at 0:01",
-        "Luna'ya 1 dakika önce su koydum"
+        "Hi, I topped up Luna's water just now.", "I topped up Luna's water at 0:00",
+        "Luna'ya az önce su koydum"
     ])
     func aTimeOfTodaySavesTodayWhileYesterdayIsOpen(text: String) async throws {
         let chat = try Chat(openDaysAgo: 1)
@@ -34,6 +34,21 @@ struct TaskAssistantSavedRecordTests {
 
         let saved = try #require(await chat.confirm())
         #expect(Calendar.current.isDateInToday(saved.day))
+    }
+
+    /// Read at noon: right after midnight "1 minute ago" is yesterday.
+    @Test(arguments: ["Hi, I topped up Luna's water 1 minute ago.", "Luna'ya 1 dakika önce su koydum"])
+    func aMinuteAgoIsReadAsTodayWhileYesterdayIsOpen(text: String) throws {
+        let chat = try Chat(openDaysAgo: 1)
+        let noon = try #require(Calendar.current.date(bySettingHour: 12, minute: 0, second: 0, of: Date()))
+
+        let result = TaskAssistantInterpreter().interpret(text: text, tasks: chat.tasks, referenceDate: noon)
+
+        guard case .confirmation(let card) = result, case .complete(_, let day, _, _, _) = card.action else {
+            Issue.record("No done card")
+            return
+        }
+        #expect(try Calendar.current.isDate(#require(day), inSameDayAs: noon))
     }
 
     @Test(arguments: ["I fed Luna 2 cups", "Luna'ya 2 ölçek mama verdim", "I fed Luna yesterday at 0:01"])
@@ -105,7 +120,7 @@ struct TaskAssistantSavedRecordTests {
     @Test(arguments: [0, 1])
     func eitherSuggestionOfWhichTaskSavesToday(picked: Int) async throws {
         let chat = try Chat(openDaysAgo: 1, tasks: [("Water bowl", .water), ("Water fountain", .water)])
-        await chat.send("I topped up Luna's water 1 minute ago")
+        await chat.send("I topped up Luna's water just now")
         let suggestions = try #require(chat.sut.pendingClarification?.suggestions)
         try #require(suggestions.count == 2)
         chat.sut.chooseSuggestion(suggestions[picked])
@@ -222,7 +237,7 @@ struct TaskAssistantSavedRecordTests {
             )
         }
 
-        private let tasks: [CareTask]
+        let tasks: [CareTask]
 
         func send(_ text: String) async {
             sut.draftText = text

@@ -571,13 +571,6 @@ final class TaskManagementViewModel {
         }
     }
     
-    // MARK: - Utility
-    var dateRangeText: String {
-        Date().formatted(
-            .verbatim("\(day: .defaultDigits) \(month: .wide)", locale: .current, timeZone: .current, calendar: .current)
-        )
-    }
-
     private func refreshTasks() {
         updateTasks()
     }
