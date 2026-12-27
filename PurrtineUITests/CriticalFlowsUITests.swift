@@ -105,6 +105,7 @@ final class CriticalFlowsUITests: XCTestCase {
         XCTAssertTrue(firstCatContinue.waitForExistence(timeout: uiTimeout))
         XCTAssertTrue(firstCatSkip.exists)
         XCTAssertEqual(firstCatContinue.frame.minY, primaryActionY, accuracy: 1)
+        XCTAssertGreaterThanOrEqual(firstCatSkip.frame.height, 44)
         XCTAssertEqual(firstCatSkip.frame.minY, secondaryActionY, accuracy: 1)
 
         firstCatSkip.tap()
@@ -132,6 +133,8 @@ final class CriticalFlowsUITests: XCTestCase {
         for step in steps {
             let primary = app.buttons[step.primary]
             XCTAssertTrue(primary.waitForExistence(timeout: uiTimeout))
+            // A step takes no taps while it slides in.
+            waitUntilSettled(primary)
             XCTAssertGreaterThan(primary.frame.height, 60, "\(step.primary) did not grow")
             XCTAssertTrue(window.contains(primary.frame), "\(step.primary) is off screen: \(primary.frame)")
             guard let secondaryID = step.secondary else {
@@ -144,17 +147,25 @@ final class CriticalFlowsUITests: XCTestCase {
             secondary.tap()
         }
 
-        // A ticked task brings the reminder row. Pinned above the button it would leave no room for the
-        // tasks on a small phone, so it scrolls with them.
+        // A ticked task brings the reminder row. Nobody scrolls to look for it, so it has to come into
+        // view by itself, and the other tasks stay reachable.
         let feedingRow = app.buttons["onboarding.taskDemo.feeding"]
         scrollUntilHittable(feedingRow, in: app)
         feedingRow.tap()
+        XCTAssertTrue(feedingRow.waitForNonExistence(timeout: uiTimeout))
+        let startButton = app.buttons["onboarding.taskSetup.continueButton"]
         // UI tests run with notifications denied.
         let settingsButton = app.buttons["Open Settings"]
-        XCTAssertTrue(settingsButton.waitForExistence(timeout: uiTimeout))
-        let positionBeforeScroll = settingsButton.frame.minY
-        app.swipeUp()
-        XCTAssertLessThan(settingsButton.frame.minY, positionBeforeScroll)
+        XCTAssertTrue(
+            waitUntil(timeout: uiTimeout) {
+                isTappableNow(settingsButton) && settingsButton.frame.maxY <= startButton.frame.minY
+            },
+            "The reminder row is out of view: \(settingsButton.frame)"
+        )
+        scrollUntilHittable(app.buttons["onboarding.taskDemo.litterBox"], in: app)
+
+        startButton.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["home.view"].firstMatch.waitForExistence(timeout: uiTimeout))
     }
 
     func testTaskCreateAndCompleteFlow() async {
@@ -2037,6 +2048,18 @@ final class CriticalFlowsUITests: XCTestCase {
         } while Date() < deadline
 
         return condition()
+    }
+
+    /// Waits until `element` is on screen and has stopped moving.
+    private func waitUntilSettled(_ element: XCUIElement) {
+        let window = XCUIApplication().windows.firstMatch.frame
+        var last = CGRect.null
+        let isSettled = waitUntil(timeout: uiTimeout) {
+            let frame = element.frame
+            defer { last = frame }
+            return frame == last && window.contains(frame)
+        }
+        XCTAssertTrue(isSettled, "Still moving or off screen: \(element.frame)")
     }
 
     /// Whether `field` itself has keyboard focus. The keyboard being up is not enough: it can still

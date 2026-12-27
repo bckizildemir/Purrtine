@@ -17,7 +17,7 @@ struct NotificationPermissionView: View {
                         .fill(Theme.label.opacity(0.1))
                         .frame(width: 120, height: 120)
                     
-                    Image(systemName: "bell.fill")
+                    Image(systemName: permissionGranted && reduceMotion ? "checkmark" : "bell.fill")
                         .font(.system(size: 50))
                         .foregroundColor(.blue)
                         .scaleEffect(permissionGranted && reduceMotion == false ? 1.2 : 1.0)

@@ -6,6 +6,8 @@ struct TaskSetupView: View {
     var onAllowNotifications: () -> Void = {}
     var onOpenNotificationSettings: () -> Void = {}
 
+    private static let reminderRowID = "reminderRow"
+
     let onboardingManager = OnboardingManager.shared
     @Environment(\.haptics) private var haptics
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -38,44 +40,50 @@ struct TaskSetupView: View {
     var body: some View {
         VStack(spacing: 0) {
             // Scrollable content
-            ScrollView {
-                VStack(spacing: 20) {
-                    // Header
-                    VStack(spacing: 12) {
-                        Text(.onboardingTaskSetupTitle(catName))
-                            .font(.system(.title2, design: .rounded, weight: .semibold))
-                            .foregroundStyle(.primary)
-                            .multilineTextAlignment(.center)
+            ScrollViewReader { scrollView in
+                ScrollView {
+                    VStack(spacing: 20) {
+                        // Header
+                        VStack(spacing: 12) {
+                            Text(.onboardingTaskSetupTitle(catName))
+                                .font(.system(.title2, design: .rounded, weight: .semibold))
+                                .foregroundStyle(.primary)
+                                .multilineTextAlignment(.center)
 
-                        Text(.onboardingTaskSetupSubtitle)
-                            .font(.subheadline)
-                            .foregroundStyle(.secondary)
-                            .multilineTextAlignment(.center)
-                    }
-                    .padding(.top, 24)
-                    .padding(.horizontal, 20)
-
-                    // Task Demo Rows
-                    VStack(spacing: 12) {
-                        ForEach(pendingTasks, id: \.self) { taskType in
-                            TaskDemoRow(
-                                taskType: taskType,
-                                isTicked: tickedTasks.contains(taskType)
-                            ) {
-                                tick(taskType)
-                            }
-                            .transition(reduceMotion ? .opacity : .move(edge: .trailing).combined(with: .opacity))
+                            Text(.onboardingTaskSetupSubtitle)
+                                .font(.subheadline)
+                                .foregroundStyle(.secondary)
+                                .multilineTextAlignment(.center)
                         }
-                    }
-                    .padding(.horizontal, 20)
+                        .padding(.top, 24)
+                        .padding(.horizontal, 20)
 
-                    // Pinned below, a row this large would leave no room for the tasks.
-                    if dynamicTypeSize.isAccessibilitySize {
-                        reminderRow
-                    }
+                        // Pinned below, a row this large would leave no room for the tasks.
+                        if dynamicTypeSize.isAccessibilitySize {
+                            reminderRow
+                                .id(Self.reminderRowID)
+                        }
 
-                    // Bottom padding to ensure content doesn't hide behind buttons
-                    Spacer().frame(height: 140)
+                        // Task Demo Rows
+                        VStack(spacing: 12) {
+                            ForEach(pendingTasks, id: \.self) { taskType in
+                                TaskDemoRow(
+                                    taskType: taskType,
+                                    isTicked: tickedTasks.contains(taskType)
+                                ) {
+                                    tick(taskType)
+                                }
+                                .transition(reduceMotion ? .opacity : .move(edge: .trailing).combined(with: .opacity))
+                            }
+                        }
+                        .padding(.horizontal, 20)
+
+                        // Bottom padding to ensure content doesn't hide behind buttons
+                        Spacer().frame(height: 140)
+                    }
+                }
+                .onChange(of: reminderPrompt) { old, new in
+                    if old == .none, new != .none { bringReminderRowIntoView(scrollView) }
                 }
             }
 
@@ -114,6 +122,14 @@ struct TaskSetupView: View {
             .padding(.horizontal, 20)
             .padding(.top, 12)
         }
+    }
+
+    /// The row can come in above what is on screen, so the list moves to it.
+    private func bringReminderRowIntoView(_ scrollView: ScrollViewProxy) {
+        withAnimation(Motion.resolve(Motion.standard, reduceMotion: reduceMotion)) {
+            scrollView.scrollTo(Self.reminderRowID, anchor: .top)
+        }
+        AccessibilityNotification.Announcement(String(localized: .onboardingTaskSetupReminderRowMessage)).post()
     }
 
     // MARK: - Tick Interaction
