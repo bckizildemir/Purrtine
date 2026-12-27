@@ -14,16 +14,16 @@ struct OnboardingActionFooter<PrimaryAction: View, SecondaryAction: View>: View 
     }
 
     var body: some View {
-        VStack(spacing: 16) {
+        VStack(spacing: 16 - OnboardingSkipButton.tapPadding) {
             primaryAction
                 .frame(maxWidth: .infinity)
 
             secondaryAction
-                .frame(minHeight: 18)
+                .frame(minHeight: 44)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .padding(.horizontal, 40)
-        .padding(.bottom, 40)
+        .padding(.bottom, 40 - OnboardingSkipButton.tapPadding)
         .background(Theme.background)
     }
 }

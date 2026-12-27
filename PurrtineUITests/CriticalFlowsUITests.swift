@@ -96,6 +96,7 @@ final class CriticalFlowsUITests: XCTestCase {
         XCTAssertTrue(notificationContinue.waitForExistence(timeout: uiTimeout))
         XCTAssertTrue(notificationSkip.exists)
         XCTAssertEqual(notificationContinue.frame.minY, primaryActionY, accuracy: 1)
+        XCTAssertGreaterThanOrEqual(notificationSkip.frame.height, 44)
         let secondaryActionY = notificationSkip.frame.minY
         notificationSkip.tap()
 
@@ -104,6 +105,7 @@ final class CriticalFlowsUITests: XCTestCase {
         XCTAssertTrue(firstCatContinue.waitForExistence(timeout: uiTimeout))
         XCTAssertTrue(firstCatSkip.exists)
         XCTAssertEqual(firstCatContinue.frame.minY, primaryActionY, accuracy: 1)
+        XCTAssertGreaterThanOrEqual(firstCatSkip.frame.height, 44)
         XCTAssertEqual(firstCatSkip.frame.minY, secondaryActionY, accuracy: 1)
 
         firstCatSkip.tap()
@@ -111,6 +113,59 @@ final class CriticalFlowsUITests: XCTestCase {
         let taskContinue = app.buttons["onboarding.taskSetup.continueButton"]
         XCTAssertTrue(taskContinue.waitForExistence(timeout: uiTimeout))
         XCTAssertEqual(taskContinue.frame.minY, primaryActionY, accuracy: 1)
+    }
+
+    /// The buttons of every step grow with the text, stay on screen and never overlap.
+    func testOnboardingButtonsAtTheLargestTextSize() {
+        let app = makeApp(additionalArguments: [
+            "-reset-onboarding",
+            "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"
+        ])
+        app.launch()
+        let window = app.windows.firstMatch.frame
+
+        let steps: [(primary: String, secondary: String?)] = [
+            ("onboarding.welcome.continueButton", nil),
+            ("onboarding.notification.enableButton", "onboarding.notification.skipButton"),
+            ("onboarding.firstCat.continueButton", "onboarding.firstCat.skipButton"),
+            ("onboarding.taskSetup.continueButton", nil)
+        ]
+        for step in steps {
+            let primary = app.buttons[step.primary]
+            XCTAssertTrue(primary.waitForExistence(timeout: uiTimeout))
+            // A step takes no taps while it slides in.
+            waitUntilSettled(primary)
+            XCTAssertGreaterThan(primary.frame.height, 60, "\(step.primary) did not grow")
+            XCTAssertTrue(window.contains(primary.frame), "\(step.primary) is off screen: \(primary.frame)")
+            guard let secondaryID = step.secondary else {
+                if step.primary != steps.last?.primary { primary.tap() }
+                continue
+            }
+            let secondary = app.buttons[secondaryID]
+            XCTAssertTrue(window.contains(secondary.frame), "\(secondaryID) is off screen: \(secondary.frame)")
+            XCTAssertFalse(primary.frame.intersects(secondary.frame), "\(secondaryID) overlaps \(step.primary)")
+            secondary.tap()
+        }
+
+        // A ticked task brings the reminder row. Nobody scrolls to look for it, so it has to come into
+        // view by itself, and the other tasks stay reachable.
+        let feedingRow = app.buttons["onboarding.taskDemo.feeding"]
+        scrollUntilHittable(feedingRow, in: app)
+        feedingRow.tap()
+        XCTAssertTrue(feedingRow.waitForNonExistence(timeout: uiTimeout))
+        let startButton = app.buttons["onboarding.taskSetup.continueButton"]
+        // UI tests run with notifications denied.
+        let settingsButton = app.buttons["Open Settings"]
+        XCTAssertTrue(
+            waitUntil(timeout: uiTimeout) {
+                isTappableNow(settingsButton) && settingsButton.frame.maxY <= startButton.frame.minY
+            },
+            "The reminder row is out of view: \(settingsButton.frame)"
+        )
+        scrollUntilHittable(app.buttons["onboarding.taskDemo.litterBox"], in: app)
+
+        startButton.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["home.view"].firstMatch.waitForExistence(timeout: uiTimeout))
     }
 
     func testTaskCreateAndCompleteFlow() async {
@@ -1991,6 +2046,18 @@ final class CriticalFlowsUITests: XCTestCase {
         } while Date() < deadline
 
         return condition()
+    }
+
+    /// Waits until `element` is on screen and has stopped moving.
+    private func waitUntilSettled(_ element: XCUIElement) {
+        let window = XCUIApplication().windows.firstMatch.frame
+        var last = CGRect.null
+        let isSettled = waitUntil(timeout: uiTimeout) {
+            let frame = element.frame
+            defer { last = frame }
+            return frame == last && window.contains(frame)
+        }
+        XCTAssertTrue(isSettled, "Still moving or off screen: \(element.frame)")
     }
 
     /// Whether `field` itself has keyboard focus. The keyboard being up is not enough: it can still

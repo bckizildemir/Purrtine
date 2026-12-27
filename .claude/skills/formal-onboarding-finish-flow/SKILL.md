@@ -72,7 +72,10 @@ the text `run.sh` greps for.
 
 ## Coverage record
 
-Sync commit: `977ef1561bd67f3c87aaabc0f403c92bd6bba585` (2026-12-27; re-read `NotificationPermissionView`:
+Sync commit: `bd8ed9ba9adefbefa1dea2156beabf57255fb441` (2026-12-27; re-read `CatFormView`,
+`TaskSetupView` and `NotificationPermissionView`: text styles, layout at large sizes, one shared skip button and
+where the reminder row stands; the list scrolls to that row when it comes. Continue, Skip, a ticked task and Start call the same actions. No TLA+ changes.
+Previous sync `977ef15`: re-read `NotificationPermissionView`:
 only text styles, scrolling of large text and the bell animation changed. Allow, Deny and Skip call the same
 actions. No TLA+ changes. Previous sync `d41d5db`: the step buttons now take no tap while a step
 changes (a fast second tap), and after a turn of direction the step changes in `onChange(of: direction)`
