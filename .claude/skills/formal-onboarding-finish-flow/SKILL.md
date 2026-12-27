@@ -72,7 +72,9 @@ the text `run.sh` greps for.
 
 ## Coverage record
 
-Sync commit: `f8a4074a13e955959de2239683feb2c0a1b4fa3a` (2026-12-27; `TaskSetupView`: with Reduce Motion the list jumps to the
+Sync commit: `206c40386969063a169b36f1c2d8928f2ab6ce12` (2026-12-27; `CatFormView`: Save of Add Cat and Edit Cat waits for a
+possible age. The intro step and its Continue are unchanged, no TLA+ changes.)
+Earlier sync commit: `f8a4074a13e955959de2239683feb2c0a1b4fa3a` (2026-12-27; `TaskSetupView`: with Reduce Motion the list jumps to the
 reminder row, and the row has no picture at the largest sizes. Same actions, no TLA+ changes.)
 Earlier sync commit: `bd8ed9ba9adefbefa1dea2156beabf57255fb441` (2026-12-27; re-read `CatFormView`,
 `TaskSetupView` and `NotificationPermissionView`: text styles, layout at large sizes, one shared skip button and
