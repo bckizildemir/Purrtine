@@ -162,10 +162,66 @@ final class CriticalFlowsUITests: XCTestCase {
             },
             "The reminder row is out of view: \(settingsButton.frame)"
         )
+        let reminderMessage = app.staticTexts["These tasks can't remind you yet."].firstMatch
+        waitUntilSettled(reminderMessage)
+        XCTAssertGreaterThanOrEqual(
+            reminderMessage.frame.minY,
+            app.scrollViews.firstMatch.frame.minY,
+            "The reminder sentence is out of view"
+        )
         scrollUntilHittable(app.buttons["onboarding.taskDemo.litterBox"], in: app)
 
         startButton.tap()
         XCTAssertTrue(app.descendants(matching: .any)["home.view"].firstMatch.waitForExistence(timeout: uiTimeout))
+    }
+
+    /// Turkish, because its words are the longer ones: "Yaş", "Cinsiyet" and "Bilinmiyor" broke in the middle.
+    func testCatFormRowsAtTheLargestTextSize() {
+        let app = makeApp(
+            additionalArguments: [
+                "-complete-onboarding",
+                "-launch-route", "cats",
+                "-seed-scenario", "single_cat",
+                "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"
+            ],
+            language: "tr",
+            locale: "tr_TR"
+        )
+        app.launch()
+
+        let addButton = app.buttons["cats.addButton"]
+        XCTAssertTrue(addButton.waitForExistence(timeout: uiTimeout))
+        addButton.tap()
+
+        let nameLabel = app.staticTexts["Kedinin Adı"]
+        XCTAssertTrue(nameLabel.waitForExistence(timeout: uiTimeout))
+        waitUntilSettled(nameLabel)
+        let oneLine = nameLabel.frame.height
+
+        for label in ["Yaş", "Cinsiyet"] {
+            let text = app.staticTexts[label]
+            scrollUntilHittable(text, in: app)
+            XCTAssertEqual(text.frame.height, oneLine, accuracy: 1, "\(label) is not on one line")
+        }
+
+        let window = app.windows.firstMatch.frame
+        let choices = [("catForm.ageUnitMenu", "Yıl", "Ay"), ("catForm.genderMenu", "Bilinmiyor", "Dişi")]
+        for (menuID, current, next) in choices {
+            let picker = app.buttons[menuID]
+            scrollUntilHittable(picker, in: app)
+            XCTAssertEqual(picker.value as? String, current)
+            XCTAssertLessThan(picker.frame.height, oneLine * 1.6, "\(current) is not on one line")
+            XCTAssertGreaterThan(picker.frame.height, 44, "\(current) did not grow")
+            XCTAssertTrue(window.minX <= picker.frame.minX && picker.frame.maxX <= window.maxX)
+
+            let option = app.buttons[next]
+            tap(picker, opening: option)
+            option.tap()
+            XCTAssertTrue(
+                waitUntil(timeout: uiTimeout) { picker.value as? String == next },
+                "\(menuID) did not take \(next)"
+            )
+        }
     }
 
     func testTaskCreateAndCompleteFlow() async {

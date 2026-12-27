@@ -13,7 +13,7 @@ English; the last in the maintenance pass), the Turkish welcome screen on the sa
 - `onb-notify-allow` asks for notification permission through the system alert, only after
   "Enable Notifications | Bildirimleri Etkinleştir".
 - `onb-notify-skip` skips the alert with "Skip for now | Şimdilik geç"; the task step then shows "These
-  tasks can't remind you yet. | Bu görevler seni henüz hatırlatamaz." with "Allow Notifications | Bildirimlere İzin Ver".
+  tasks can't remind you yet. | Bu görevler için henüz hatırlatma alamazsın." with "Allow Notifications | Bildirimlere İzin Ver".
 - `onb-back` the Back button (`chevron.left`, label `Back`) shows from the notification step on and returns one step (measured 2026-11-12: Back from Notifications shows Welcome at 25%).
 - `onb-reminder-row` on the task step, once a starter task is ticked and notifications are not authorised, a row "These tasks can't remind you yet." with the button "Allow Notifications" (no id; match by label) shows above Start Tracking. Tapping it raises the system alert; after Allow the row is gone (measured 2026-11-12). After a deny the button reads "Open Settings" (source `TaskSetupView.swift:224`, not driven: it would leave the run without permission).
 - `onb-save-failure` alert "Your cat wasn't saved" (Try Again / Continue Without Saving, `OnboardingTaskSetupStep.swift:27-38`): source only, no user path triggers a save failure.
