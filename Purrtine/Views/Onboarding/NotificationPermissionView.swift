@@ -2,6 +2,7 @@ import SwiftUI
 
 struct NotificationPermissionView: View {
     @Environment(\.notificationManager) private var notificationManager
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isLoading = false
     @State private var permissionGranted = false
 
@@ -10,11 +11,7 @@ struct NotificationPermissionView: View {
     
     var body: some View {
         VStack(spacing: 0) {
-            // Main content
-            Spacer()
-            
-            // Notification Icon Animation
-            VStack(spacing: 24) {
+            OnboardingCenteredContent {
                 ZStack {
                     Circle()
                         .fill(Theme.label.opacity(0.1))
@@ -24,28 +21,26 @@ struct NotificationPermissionView: View {
                         .font(.system(size: 50))
                         .foregroundColor(.blue)
                         .scaleEffect(permissionGranted ? 1.2 : 1.0)
-                        .animation(.easeInOut(duration: 0.3), value: permissionGranted)
+                        .animation(Motion.resolve(Motion.standard, reduceMotion: reduceMotion), value: permissionGranted)
                 }
                 
                 VStack(spacing: 16) {
                     // Header
                     Text(.onboardingNotificationTitle)
-                        .font(.system(size: 28, weight: .semibold, design: .rounded))
+                        .font(.system(.title, design: .rounded, weight: .semibold))
                         .foregroundStyle(.primary)
+                        .multilineTextAlignment(.center)
                         .padding(.horizontal, 40)
                     
                     // Context
                     Text(.onboardingNotificationSubtitle)
-                        .font(.system(size: 17, weight: .regular))
+                        .font(.body)
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
-                        .lineLimit(nil)
                         .padding(.horizontal, 40)
                 }
             }
-            
-            Spacer()
-            
+
             OnboardingActionFooter {
                 Button(action: { Task { await requestNotificationPermission() } }) {
                     HStack {
@@ -55,11 +50,12 @@ struct NotificationPermissionView: View {
                                 .foregroundColor(.white)
                         }
                         Text(isLoading ? String(localized: .onboardingNotificationRequestLoading) : String(localized: .onboardingNotificationRequestButton))
-                            .font(.system(size: 17, weight: .semibold))
+                            .font(.headline)
                             .foregroundColor(.white)
                     }
                     .frame(maxWidth: .infinity)
-                    .frame(height: 50)
+                    .padding(.vertical, 8)
+                    .frame(minHeight: 50)
                     .background(
                         RoundedRectangle(cornerRadius: 25)
                             .fill(Color.blue)
@@ -70,7 +66,7 @@ struct NotificationPermissionView: View {
             } secondaryAction: {
                 Button(action: onSkip) {
                     Text(.onboardingNotificationSkip)
-                        .font(.system(size: 15, weight: .medium))
+                        .font(.subheadline.weight(.medium))
                         .foregroundStyle(.secondary)
                 }
                 .accessibilityIdentifier("onboarding.notification.skipButton")

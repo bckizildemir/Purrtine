@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// A fixed-height action area that keeps onboarding controls aligned across every step.
+/// An action area that keeps onboarding controls aligned across every step. It grows only with large text.
 struct OnboardingActionFooter<PrimaryAction: View, SecondaryAction: View>: View {
     private let primaryAction: PrimaryAction
     private let secondaryAction: SecondaryAction
@@ -19,7 +19,8 @@ struct OnboardingActionFooter<PrimaryAction: View, SecondaryAction: View>: View 
                 .frame(maxWidth: .infinity)
 
             secondaryAction
-                .frame(height: 18)
+                .frame(minHeight: 18)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .padding(.horizontal, 40)
         .padding(.bottom, 40)

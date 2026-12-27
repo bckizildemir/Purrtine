@@ -5,11 +5,7 @@ struct WelcomeView: View {
     
     var body: some View {
         VStack(spacing: 0) {
-            // Main content
-            Spacer()
-            
-            // Hero Element - Cat Silhouette
-            VStack(spacing: 24) {
+            OnboardingCenteredContent {
                 Image(systemName: "cat.fill")
                     .font(.system(size: 80))
                     .foregroundStyle(Theme.background)
@@ -22,22 +18,20 @@ struct WelcomeView: View {
                 VStack(spacing: 16) {
                     // Primary Text
                     Text(.onboardingWelcomeTitle)
-                        .font(.system(size: 28, weight: .semibold, design: .rounded))
+                        .font(.system(.title, design: .rounded, weight: .semibold))
                         .foregroundStyle(.primary)
                         .multilineTextAlignment(.center)
                         .padding(.horizontal, 40)
                     
                     // Secondary Text
                     Text(.onboardingWelcomeSubtitle)
-                        .font(.system(size: 17, weight: .regular))
+                        .font(.body)
                         .foregroundStyle(.secondary)
                         .multilineTextAlignment(.center)
                         .padding(.horizontal, 40)
                 }
             }
-            
-            Spacer()
-            
+
             OnboardingActionFooter {
                 Button(action: onContinue) {
                     Text(.onboardingWelcomeButton)
