@@ -120,7 +120,8 @@ refused rather than mapped to the open one, which would break `CompletesTheOccur
 
 `run.sh` lists the exact anchor lines per file.
 
-Sync commit: `77190b1` (2026-12-26; re-read since `556b365`: a "which task?" answer of today's time names today like the direct card; a card whose chosen cats all left the task is cancelled with no write; "forgot" / "unut" stops the list tap from going to the card; the "which cat?" button shows its cat. One more refusal before the service call and only which card shows; what a completion records is as before. No TLA+ transition changes).
+Sync commit: `6d34002` (2026-12-26; re-read where #257 (Whiskers) meets #259 (reminders). Whiskers changes which card shows and adds refusals before the service call; the reminder branch changes which alert stays pending. Whiskers postpones through `CareTaskWriter.snooze`, so the new snooze rules apply there too, and a failed add shows the app's text. No completion, schedule or status transition changes, so no TLA+ change)
+Earlier sync commit: `77190b1` (2026-12-26; re-read since `556b365`: a "which task?" answer of today's time names today like the direct card; a card whose chosen cats all left the task is cancelled with no write; "forgot" / "unut" stops the list tap from going to the card; the "which cat?" button shows its cat. One more refusal before the service call and only which card shows; what a completion records is as before. No TLA+ transition changes).
 Earlier sync commit: `556b365` (2026-12-26; re-read since `49d3ab6`: Whiskers asks for an unread day, an unclear cat or a question; a time of today names today on the card; Confirm writes nothing when the task or its cats changed since the card, and shows the card again. One more refusal before the service call; what a completion records is as before. No TLA+ transition changes).
 Earlier sync commit: `49d3ab6` (2026-12-26; re-read since `4fd21a7`: an unsure Whiskers message lists tasks and a tap opens the confirm card at once; "N hours ago" that reaches an earlier day names that day on the card. A list records nothing; the confirm and what a completion records are as before. No TLA+ transition changes).
 Earlier sync commit: `4fd21a7` (2026-12-26; re-read since `4c4281b`, with the merge of main: Whiskers offers a completion card
@@ -136,6 +137,17 @@ Earlier sync commit: `0c4ac28` (2026-12-26; Whiskers asks which task when a repo
 Earlier sync commit: `1542973` (2026-12-26; re-read since `0440197`, with the merge of main: in a message with a refused part or a note, Whiskers picks the task only from the part that reports the care, or asks. Card and task match only; what a completion records is as before. No TLA+ transition changes).
 Earlier sync commit: `0440197` (2026-12-26; re-read since `581c924`: Whiskers offers a completion card only for a report of care already done, reads the text up to its note, and matches past verb forms to their task. This changes only which card or task match the user gets; `detectCompletionDate`, `confirmPendingAction` and what a completion records are as before. No TLA+ transition changes).
 Earlier sync commit: `581c924` (2026-12-26; re-read where `d703765` and `cb518c4` meet. `NotificationManager` changed only in which alert and snooze stay pending. Whiskers changed only which card shows: more postpone, open and question words, and a card confirmed on a later day is shown again instead of recording. What a completion records is as before. No TLA+ transition changes. The notes below are from the single branches).
+Reminder branch sync commit: `8d59312` (2026-12-26; re-read: the same-day swap at 64 and the ring-at-once put-back change no modeled step. No TLA+ change, TLC not re-run here; CI runs it).
+Reminder branch sync commit: `e70a781` (2026-12-26; re-read: a failed snooze rewrite and the order of eviction change no transition here. No TLA+ change, TLC not re-run).
+Reminder branch sync commit: `e85a9ce` (2026-12-26; re-read: snooze eviction order, snooze refresh on resync and the 04:00 day start change no transition here. No TLA+ change, TLC not re-run).
+Reminder branch sync commit: `b469277` (2026-12-26; re-read: only the title of the "not saved" notice changed. No TLA+ change).
+Reminder branch sync commit: `4d5e59a` (2026-12-26; re-read the "not saved" and "today is open too" change: a snooze's text and its
+`userInfo` gained a line, the coordinator posts a notice when a write fails, and the notice takes the tapped title.
+No pending-set, completion or schedule transition changed, so no TLA+ change).
+Reminder branch sync commit: `3db8c8c` (2026-12-26; re-read the one-alert change: `NotificationManager` changed only which alert
+and snooze stay pending, and posts a "not saved" notice when a Complete arrives while the store did not open, where
+nothing is recorded; `NotificationActionCoordinator` gained that notice reason. No completion, schedule or status
+transition changed, so no TLA+ change).
 Merged branch sync commit: `774fd8d` (2026-12-26; re-read where the empty-state branch meets `release/next`. `NotificationManager`
 and `TaskAssistantViewModel` came in unchanged from `release/next` (note below); this branch adds only the
 picture and sizing of the two empty states in `TaskCalendarView`, which touch no completion. No TLA+ transition
