@@ -38,6 +38,9 @@ enum CompletionRefusalNoticeReason: Equatable, Sendable {
     case alreadyDone
     case notDue
     case noCaregiver
+    /// The tap could not be carried out: the data store did not open, or the write failed.
+    /// `title` names the tapped notification: see `NotificationManager.notSavedTitle`.
+    case notSaved(title: String)
 }
 
 /// Tells the caregiver that a reminder's Complete was refused and nothing was recorded (#141).
@@ -71,7 +74,8 @@ final class NotificationActionCoordinator {
     func handle(
         _ action: NotificationActionCommand,
         taskId: UUID,
-        occurrence: Date? = nil
+        occurrence: Date? = nil,
+        alertTitle: String = ""
     ) async -> NotificationActionResult {
         let context = ModelContext(modelContainer)
 
@@ -105,6 +109,14 @@ final class NotificationActionCoordinator {
             return NotificationActionResult(didPerformAction: false)
         } catch {
             print("❌ Failed to handle notification action for task \(taskId): \(error.localizedDescription)")
+            // A `TaskActionError` is a tap with nothing to do (the task is gone, the day is done).
+            // Anything else lost what the caregiver asked for.
+            if error is TaskActionError == false, error is CancellationError == false {
+                await refusalNotice.postCompletionNotRecordedNotice(
+                    forTaskId: taskId,
+                    reason: .notSaved(title: alertTitle)
+                )
+            }
             return NotificationActionResult(didPerformAction: false)
         }
     }

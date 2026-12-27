@@ -728,7 +728,7 @@ struct TaskEditView: View {
                 initialSnapshot = currentSnapshot
                 print("❌ Failed to update notifications for '\(taskTitle)': \(error.underlyingError)")
                 haptics.notify(.error)
-                saveErrorDetail = error.localizedDescription
+                saveErrorDetail = error.message(reminderEnabled: isReminderEnabled)
                 if isReminderEnabled {
                     isScheduleReminderErrorPresented = true
                 } else {
