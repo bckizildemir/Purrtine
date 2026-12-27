@@ -112,6 +112,12 @@ struct TaskAssistantAllowListTests {
         #expect(try card(for: report.text)?.category == report.done)
     }
 
+    @Test
+    func anHourThatHasNotComeYetIsAsked() throws {
+        #expect(try card(for: "I fed Luna at 8", now: Self.today(atHour: 7, minute: 59)) == nil)
+        #expect(try card(for: "I fed Luna at 8", now: Self.today(atHour: 8))?.category == .feeding)
+    }
+
     /// Real reports that still get only a question or a choice. Words to teach later.
     @Test(arguments: [
         Report(text: "I combed her fur", done: .grooming),
@@ -366,13 +372,18 @@ struct TaskAssistantAllowListTests {
         #expect(try card(for: text, appTitles: true, without: .feeding) == nil)
     }
 
+    private static func today(atHour hour: Int, minute: Int = 0) throws -> Date {
+        try #require(Calendar.current.date(bySettingHour: hour, minute: minute, second: 0, of: Date()))
+    }
+
     private func card(
         for text: String,
         catName: String = "Luna",
-        now: Date = Date(),
+        now: Date? = nil,
         appTitles: Bool = false,
         without missing: CareTaskCategory? = nil
     ) throws -> (category: CareTaskCategory, day: Date?)? {
+        let now = try now ?? Self.today(atHour: 12)
         let container = try TestModelContainerFactory.makeInMemoryContainer()
         let context = container.mainContext
         let cat = Cat(name: catName)
