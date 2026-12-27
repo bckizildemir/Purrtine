@@ -51,11 +51,16 @@ struct EssentialFieldsSection: View {
     // MARK: - Age Row
     @ViewBuilder
     private var ageRow: some View {
-        rowLayout {
-            Text(.catAddAgeLabel)
-                .foregroundColor(.primary)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            ageInputField
+        VStack(alignment: .leading, spacing: 8) {
+            rowLayout {
+                Text(.catAddAgeLabel)
+                    .foregroundStyle(.primary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                ageInputField
+            }
+            if formData.isAgeRejected {
+                CatAgeProblemMessage()
+            }
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 12)
@@ -72,12 +77,6 @@ struct EssentialFieldsSection: View {
                 .focused(focusedField, equals: .age)
                 .accessibilityLabel(String(localized: .catAddAgeLabel))
                 .accessibilityHint(String(localized: .catAddAgeHint))
-                .onChange(of: formData.ageText) { _, newValue in
-                    updateAge(from: newValue)
-                }
-                .onSubmit {
-                    updateAge(from: formData.ageText)
-                }
 
             ageUnitPicker
         }
@@ -136,31 +135,6 @@ struct EssentialFieldsSection: View {
             picker
                 .pickerStyle(.menu)
                 .tint(.secondary)
-        }
-    }
-
-    // MARK: - Age Handling
-    private func updateAge(from text: String) {
-        guard !text.isEmpty else {
-            formData.ageValue = nil
-            return
-        }
-
-        guard let parsed = Int(text) else {
-            formData.ageValue = nil
-            formData.ageText = ""
-            return
-        }
-
-        let validated = AgeUtils.validateAge(parsed)
-        formData.ageValue = validated
-
-        if let validated {
-            if formData.ageText != String(validated) {
-                formData.ageText = String(validated)
-            }
-        } else {
-            formData.ageText = ""
         }
     }
 }

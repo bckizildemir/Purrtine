@@ -68,9 +68,9 @@ struct CatFormView: View {
         case .onboarding:
             return formData.isNameValid && !formData.isLoadingPhoto
         case .add:
-            return formData.isNameValid && !formData.isLoading && !formData.isLoadingPhoto
+            return formData.isNameValid && !formData.isAgeRejected && !formData.isLoading && !formData.isLoadingPhoto
         case .edit(let cat):
-            return formData.isNameValid && !formData.isLoading && !formData.isLoadingPhoto
+            return formData.isNameValid && !formData.isAgeRejected && !formData.isLoading && !formData.isLoadingPhoto
                 && (formData.hasChanges(comparedTo: cat) || hasChangedPhoto)
         }
     }
@@ -82,7 +82,7 @@ struct CatFormView: View {
         case .add:
             return !formData.name.isEmpty
                 || formData.gender != .unknown
-                || formData.ageValue != nil
+                || !formData.ageText.isEmpty
                 || !formData.breed.isEmpty
                 || !formData.weight.isEmpty
                 || !formData.medicalNotes.isEmpty

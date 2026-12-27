@@ -1412,6 +1412,23 @@
         }
       }
     },
+    "cat.add.age_out_of_range" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enter an age from 1 month to 50 years."
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "1 ay ile 50 yıl arasında bir yaş gir."
+          }
+        }
+      }
+    },
     "cat.add.age_label" : {
       "extractionState" : "manual",
       "localizations" : {

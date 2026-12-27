@@ -119,6 +119,66 @@ struct CatFormDataTests {
         #expect(sut.hasChanges(comparedTo: cat) == false)
     }
 
+    @Test(arguments: [
+        ("61", AgeUnit.years), ("51", .years), ("601", .months), ("0", .months), ("0", .years),
+        ("-3", .months), ("2,5", .years), ("99999999999999999999", .months)
+    ])
+    func anAgeThatCannotBeSavedIsRejectedAndStaysInTheField(text: String, unit: AgeUnit) {
+        let cat = Cat(name: "Mochi", age: 61)
+        var sut = CatFormData(from: cat)
+        sut.ageText = text
+        sut.ageUnit = unit
+
+        #expect(sut.isAgeRejected)
+        #expect(sut.ageText == text)
+        #expect(sut.hasChanges(comparedTo: cat))
+    }
+
+    @Test
+    func switchingTheUnitNeverDeletesTheAge() {
+        var sut = CatFormData(from: Cat(name: "Mochi", age: 61))
+        #expect(sut.detailsForEditedCat.age == 61)
+
+        sut.ageUnit = .years
+        #expect(sut.isAgeRejected)
+
+        sut.ageUnit = .months
+        #expect(sut.isAgeRejected == false)
+        #expect(sut.detailsForEditedCat.age == 61)
+    }
+
+    @Test(arguments: [
+        ("1", AgeUnit.months, 1), ("600", .months, 600), ("1", .years, 12), ("50", .years, 600), (" 7 ", .months, 7)
+    ])
+    func anAcceptedAgeIsSavedAsShown(text: String, unit: AgeUnit, months: Int) {
+        var sut = CatFormData()
+        sut.ageText = text
+        sut.ageUnit = unit
+
+        #expect(sut.isAgeRejected == false)
+        #expect(sut.detailsForNewCat.age == months)
+        #expect(sut.detailsForEditedCat.age == months)
+    }
+
+    @Test
+    func anEmptiedAgeFieldSavesNoAge() {
+        let cat = Cat(name: "Mochi", age: 61)
+        var sut = CatFormData(from: cat)
+        sut.ageText = ""
+
+        #expect(sut.isAgeRejected == false)
+        #expect(sut.detailsForEditedCat.age == nil)
+        #expect(sut.hasChanges(comparedTo: cat))
+    }
+
+    @Test
+    func aStoredAgeAboveTheLimitIsNotDeletedByAnotherEdit() {
+        var sut = CatFormData(from: Cat(name: "Mochi", age: 720))
+        sut.name = "Miso"
+
+        #expect(sut.isAgeRejected)
+    }
+
     @Test(arguments: [0, -1, 601, Int.max])
     func corruptPersistedAgeDisplaysAsUnknown(age: Int) {
         let cat = Cat(name: "Mochi", age: age)

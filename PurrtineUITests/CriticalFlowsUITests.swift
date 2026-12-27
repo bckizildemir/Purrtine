@@ -175,6 +175,39 @@ final class CriticalFlowsUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["home.view"].firstMatch.waitForExistence(timeout: uiTimeout))
     }
 
+    /// A cat of 61 months, switched to years: the age was deleted without a word (#270).
+    func testEditCatDoesNotDeleteAnAgeItCannotSave() {
+        let app = makeApp(additionalArguments: [
+            "-complete-onboarding", "-launch-route", "cats", "-seed-scenario", "single_cat"
+        ])
+        app.launch()
+
+        let card = app.buttons["cats.card.UI Test Cat"]
+        let editButton = app.buttons["catDetail.editButton"]
+        XCTAssertTrue(card.waitForExistence(timeout: uiTimeout))
+        tap(card, opening: editButton)
+
+        let ageField = app.textFields["Age"]
+        let saveButton = app.buttons["catForm.saveButton"]
+        let problem = app.descendants(matching: .any)["catForm.ageProblem"].firstMatch
+        tap(editButton, opening: ageField)
+        typeText("61", into: ageField)
+        XCTAssertFalse(problem.exists)
+        saveButton.tap()
+
+        XCTAssertTrue(saveButton.waitForNonExistence(timeout: uiTimeout))
+        tap(editButton, opening: ageField)
+        XCTAssertEqual(ageField.value as? String, "61")
+        app.buttons["Years"].tap()
+
+        XCTAssertTrue(problem.waitForExistence(timeout: uiTimeout), "No reason is shown")
+        XCTAssertFalse(saveButton.isEnabled, "The cat can be saved without the age the form shows")
+        XCTAssertEqual(ageField.value as? String, "61")
+
+        app.buttons["Months"].tap()
+        XCTAssertTrue(problem.waitForNonExistence(timeout: uiTimeout))
+    }
+
     /// Turkish, because its words are the longer ones: "Yaş", "Cinsiyet" and "Bilinmiyor" broke in the middle.
     func testCatFormRowsAtTheLargestTextSize() {
         let app = makeApp(

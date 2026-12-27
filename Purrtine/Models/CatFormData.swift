@@ -22,7 +22,10 @@ struct CatFormData {
     var name: String = ""
     var gender: Gender = .unknown
     var ageValue: Int?
-    var ageText: String = ""
+    /// What the age field shows, kept as typed. `isAgeRejected` says when it cannot be saved.
+    var ageText: String = "" {
+        didSet { ageValue = Int(ageText.trimmingCharacters(in: .whitespaces)) }
+    }
     var ageUnit: AgeUnit = .years
 
     // MARK: - Advanced Fields
@@ -80,6 +83,12 @@ extension CatFormData {
         }
 
         return value
+    }
+
+    /// Whether the age field shows something that cannot be saved. The form cannot be saved until it
+    /// changes, because saving would delete the age without a word (#270).
+    var isAgeRejected: Bool {
+        !ageText.isEmpty && AgeUtils.validateAndConvert(ageValue, unit: ageUnit) == nil
     }
 
     /// Age placeholder text based on current unit
@@ -156,6 +165,7 @@ extension CatFormData {
         return name != cat.name ||
                gender != cat.gender ||
                ageInMonths != cat.age ||
+               isAgeRejected ||
                breed != (cat.breed ?? "") ||
                weightValue != cat.weight ||
                weightUnit != cat.weightUnit ||
