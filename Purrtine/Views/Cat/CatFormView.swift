@@ -102,6 +102,8 @@ struct CatFormView: View {
             } else {
                 NavigationStack {
                     mainContent
+                        // What changes during a save would be lost when the form closes.
+                        .disabled(formData.isLoading)
                         .navigationTitle(navigationTitle)
                         .navigationBarTitleDisplayMode(.inline)
                         .toolbar {
@@ -412,9 +414,14 @@ struct CatFormView: View {
     }
 
     private func saveNewCat(includingPhoto: Bool) async {
+        guard let details = formData.detailsForNewCat else {
+            formData.isLoading = false
+            return
+        }
+
         do {
             _ = try await CatFormSaver().add(
-                formData.detailsForNewCat,
+                details,
                 photo: includingPhoto ? formData.pendingPhoto : nil,
                 in: modelContext
             )
@@ -426,12 +433,16 @@ struct CatFormView: View {
     }
 
     private func saveExistingCat(_ cat: Cat, includingPhoto: Bool) async {
+        guard let details = formData.detailsForEditedCat else {
+            formData.isLoading = false
+            return
+        }
         let photoChange = formData.editPhotoChange(hasChangedPhoto: hasChangedPhoto, includingPhoto: includingPhoto)
 
         do {
             try await CatFormSaver().update(
                 cat,
-                with: formData.detailsForEditedCat,
+                with: details,
                 photo: photoChange,
                 in: modelContext
             )

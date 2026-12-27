@@ -88,7 +88,7 @@ extension CatFormData {
     /// Whether the age field shows something that cannot be saved. The form cannot be saved until it
     /// changes, because saving would delete the age without a word (#270).
     var isAgeRejected: Bool {
-        !ageText.isEmpty && AgeUtils.validateAndConvert(ageValue, unit: ageUnit) == nil
+        !ageText.trimmingCharacters(in: .whitespaces).isEmpty && AgeUtils.validateAndConvert(ageValue, unit: ageUnit) == nil
     }
 
     /// Age placeholder text based on current unit
@@ -122,8 +122,11 @@ extension CatFormData {
         return .remove
     }
 
-    /// The fields of a new cat, as Add Cat has always saved them.
-    var detailsForNewCat: CatDetails {
+    /// The fields of a new cat, as Add Cat has always saved them. Nothing while the form shows an age
+    /// that cannot be saved, so no button can store the cat without it.
+    var detailsForNewCat: CatDetails? {
+        guard isAgeRejected == false else { return nil }
+
         let trimmedBreed = breed.trimmingCharacters(in: .whitespacesAndNewlines)
         let trimmedNotes = medicalNotes.trimmingCharacters(in: .whitespacesAndNewlines)
         let conditions = trimmedNotes.isEmpty ? [] :
@@ -141,9 +144,12 @@ extension CatFormData {
         )
     }
 
-    /// The fields of an edited cat, as Edit Cat has always saved them.
-    var detailsForEditedCat: CatDetails {
-        CatDetails(
+    /// The fields of an edited cat, as Edit Cat has always saved them. Nothing while the form shows an
+    /// age that cannot be saved, like `detailsForNewCat`.
+    var detailsForEditedCat: CatDetails? {
+        guard isAgeRejected == false else { return nil }
+
+        return CatDetails(
             name: name.trimmingCharacters(in: .whitespacesAndNewlines),
             gender: gender,
             age: AgeUtils.months(from: AgeUtils.validateAge(ageValue), unit: ageUnit),

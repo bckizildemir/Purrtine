@@ -198,14 +198,26 @@ final class CriticalFlowsUITests: XCTestCase {
         XCTAssertTrue(saveButton.waitForNonExistence(timeout: uiTimeout))
         tap(editButton, opening: ageField)
         XCTAssertEqual(ageField.value as? String, "61")
-        app.buttons["Years"].tap()
+        let years = app.buttons["Years"]
+        waitUntilSettled(years)
+        years.tap()
 
         XCTAssertTrue(problem.waitForExistence(timeout: uiTimeout), "No reason is shown")
         XCTAssertFalse(saveButton.isEnabled, "The cat can be saved without the age the form shows")
         XCTAssertEqual(ageField.value as? String, "61")
 
-        app.buttons["Months"].tap()
+        // At the end of the field, so that the cursor stands behind the number.
+        ageField.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+        XCTAssertTrue(waitUntil(timeout: uiTimeout) { hasTypingFocus(ageField) })
+        ageField.typeText(XCUIKeyboardKey.delete.rawValue)
         XCTAssertTrue(problem.waitForNonExistence(timeout: uiTimeout))
+        let corrected = ageField.value as? String
+        saveButton.tap()
+
+        XCTAssertTrue(saveButton.waitForNonExistence(timeout: uiTimeout))
+        tap(editButton, opening: ageField)
+        XCTAssertEqual(ageField.value as? String, corrected)
+        XCTAssertTrue(app.buttons["Years"].isSelected)
     }
 
     /// Turkish, because its words are the longer ones: "Yaş", "Cinsiyet" and "Bilinmiyor" broke in the middle.

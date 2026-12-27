@@ -130,45 +130,56 @@ struct CatFormDataTests {
         sut.ageUnit = unit
 
         #expect(sut.isAgeRejected)
+        #expect(sut.detailsForNewCat == nil)
+        #expect(sut.detailsForEditedCat == nil)
         #expect(sut.ageText == text)
         #expect(sut.hasChanges(comparedTo: cat))
     }
 
     @Test
-    func switchingTheUnitNeverDeletesTheAge() {
+    func switchingTheUnitNeverDeletesTheAge() throws {
         var sut = CatFormData(from: Cat(name: "Mochi", age: 61))
-        #expect(sut.detailsForEditedCat.age == 61)
+        #expect(try #require(sut.detailsForEditedCat).age == 61)
 
         sut.ageUnit = .years
         #expect(sut.isAgeRejected)
 
         sut.ageUnit = .months
         #expect(sut.isAgeRejected == false)
-        #expect(sut.detailsForEditedCat.age == 61)
+        #expect(try #require(sut.detailsForEditedCat).age == 61)
     }
 
     @Test(arguments: [
         ("1", AgeUnit.months, 1), ("600", .months, 600), ("1", .years, 12), ("50", .years, 600), (" 7 ", .months, 7)
     ])
-    func anAcceptedAgeIsSavedAsShown(text: String, unit: AgeUnit, months: Int) {
+    func anAcceptedAgeIsSavedAsShown(text: String, unit: AgeUnit, months: Int) throws {
         var sut = CatFormData()
         sut.ageText = text
         sut.ageUnit = unit
 
         #expect(sut.isAgeRejected == false)
-        #expect(sut.detailsForNewCat.age == months)
-        #expect(sut.detailsForEditedCat.age == months)
+        #expect(try #require(sut.detailsForNewCat).age == months)
+        #expect(try #require(sut.detailsForEditedCat).age == months)
     }
 
     @Test
-    func anEmptiedAgeFieldSavesNoAge() {
+    func anEmptiedAgeFieldSavesNoAge() throws {
         let cat = Cat(name: "Mochi", age: 61)
         var sut = CatFormData(from: cat)
         sut.ageText = ""
 
         #expect(sut.isAgeRejected == false)
-        #expect(sut.detailsForEditedCat.age == nil)
+        #expect(try #require(sut.detailsForEditedCat).age == nil)
         #expect(sut.hasChanges(comparedTo: cat))
+    }
+
+    @Test
+    func aBlankAgeFieldIsAnEmptyOne() throws {
+        var sut = CatFormData()
+        sut.ageText = "  "
+
+        #expect(sut.isAgeRejected == false)
+        #expect(try #require(sut.detailsForNewCat).age == nil)
     }
 
     @Test
