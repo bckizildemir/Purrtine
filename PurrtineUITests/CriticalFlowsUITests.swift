@@ -211,12 +211,12 @@ final class CriticalFlowsUITests: XCTestCase {
         XCTAssertTrue(waitUntil(timeout: uiTimeout) { hasTypingFocus(ageField) })
         ageField.typeText(XCUIKeyboardKey.delete.rawValue)
         XCTAssertTrue(problem.waitForNonExistence(timeout: uiTimeout))
-        let corrected = ageField.value as? String
+        XCTAssertEqual(ageField.value as? String, "6")
         saveButton.tap()
 
         XCTAssertTrue(saveButton.waitForNonExistence(timeout: uiTimeout))
         tap(editButton, opening: ageField)
-        XCTAssertEqual(ageField.value as? String, corrected)
+        XCTAssertEqual(ageField.value as? String, "6")
         XCTAssertTrue(app.buttons["Years"].isSelected)
     }
 
