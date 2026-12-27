@@ -11,6 +11,7 @@ final class CareTaskWriterSpy: CareTaskWriting {
     var completeError: (any Error)?
     var deleteError: (any Error)?
     var refreshError: (any Error)?
+    var snoozeError: (any Error)?
 
     private(set) var savedTasks: [CareTask] = []
     private(set) var deletedTaskIds: [UUID] = []
@@ -45,6 +46,9 @@ final class CareTaskWriterSpy: CareTaskWriting {
     func snooze(_ task: CareTask, minutes: Int, occurrence: Date?) async throws {
         snoozes.append((task, minutes))
         snoozeOccurrences.append(occurrence)
+        if let snoozeError {
+            throw snoozeError
+        }
     }
 
     func cancelSnoozes(forTaskIds taskIds: [UUID]) async {
