@@ -175,6 +175,128 @@ final class CriticalFlowsUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)["home.view"].firstMatch.waitForExistence(timeout: uiTimeout))
     }
 
+    /// A cat of 61 months, switched to years: the age was deleted without a word (#270).
+    func testEditCatDoesNotDeleteAnAgeItCannotSave() {
+        let app = makeApp(additionalArguments: [
+            "-complete-onboarding", "-launch-route", "cats", "-seed-scenario", "single_cat"
+        ])
+        app.launch()
+
+        let card = app.buttons["cats.card.UI Test Cat"]
+        let editButton = app.buttons["catDetail.editButton"]
+        XCTAssertTrue(card.waitForExistence(timeout: uiTimeout))
+        tap(card, opening: editButton)
+
+        let ageField = app.textFields["Age"]
+        let saveButton = app.buttons["catForm.saveButton"]
+        let problem = app.descendants(matching: .any)["catForm.ageProblem"].firstMatch
+        tap(editButton, opening: ageField)
+        typeText("61", into: ageField)
+        XCTAssertFalse(problem.exists)
+        saveButton.tap()
+
+        XCTAssertTrue(saveButton.waitForNonExistence(timeout: uiTimeout))
+        tap(editButton, opening: ageField)
+        XCTAssertEqual(ageField.value as? String, "61")
+        let years = app.buttons["Years"]
+        waitUntilSettled(years)
+        years.tap()
+
+        XCTAssertTrue(problem.waitForExistence(timeout: uiTimeout), "No reason is shown")
+        XCTAssertFalse(saveButton.isEnabled, "The cat can be saved without the age the form shows")
+        XCTAssertEqual(ageField.value as? String, "61")
+
+        // At the end of the field, so that the cursor stands behind the number.
+        ageField.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+        XCTAssertTrue(waitUntil(timeout: uiTimeout) { hasTypingFocus(ageField) })
+        ageField.typeText(XCUIKeyboardKey.delete.rawValue)
+        XCTAssertTrue(problem.waitForNonExistence(timeout: uiTimeout))
+        XCTAssertEqual(ageField.value as? String, "6")
+        saveButton.tap()
+
+        XCTAssertTrue(saveButton.waitForNonExistence(timeout: uiTimeout))
+        tap(editButton, opening: ageField)
+        XCTAssertEqual(ageField.value as? String, "6")
+        XCTAssertTrue(app.buttons["Years"].isSelected)
+    }
+
+    /// Cancel and "Discard Changes" while the photo was being written closed the form, and the cat was
+    /// saved all the same (#272).
+    func testCancelIsOffWhileACatIsSaved() {
+        let app = makeApp(additionalArguments: [
+            "-complete-onboarding", "-launch-route", "cats", "-seed-scenario", "single_cat",
+            "-inject-test-photo", "-slow-cat-photo-save"
+        ])
+        app.launch()
+
+        let addButton = app.buttons["cats.addButton"]
+        let nameField = app.textFields["catForm.nameField"]
+        XCTAssertTrue(addButton.waitForExistence(timeout: uiTimeout))
+        tap(addButton, opening: nameField)
+        let photoMenu = app.buttons["catForm.photoMenu"]
+        let libraryButton = app.buttons["Photo Library"]
+        tap(photoMenu, opening: libraryButton)
+        libraryButton.tap()
+        XCTAssertTrue(waitUntil(timeout: uiTimeout) { photoMenu.exists && photoMenu.label == "Edit Photo" })
+        typeText("Slow Photo", into: nameField)
+
+        let cancelButton = app.buttons["catForm.cancelButton"]
+        XCTAssertTrue(cancelButton.isEnabled)
+        app.buttons["catForm.saveButton"].tap()
+        XCTAssertTrue(
+            waitUntil(timeout: 3) { cancelButton.exists && cancelButton.isEnabled == false },
+            "Cancel can be tapped, but the save goes on"
+        )
+        XCTAssertTrue(app.activityIndicators["Saving…"].exists, "Nothing says that the cat is being saved")
+
+        XCTAssertTrue(app.buttons["cats.card.Slow Photo"].waitForExistence(timeout: uiTimeout))
+    }
+
+    /// A second separator in the weight: the weight was deleted without a word (#271).
+    func testEditCatDoesNotDeleteAWeightItCannotSave() {
+        let app = makeApp(additionalArguments: [
+            "-complete-onboarding", "-launch-route", "cats", "-seed-scenario", "single_cat"
+        ])
+        app.launch()
+
+        let card = app.buttons["cats.card.UI Test Cat"]
+        let editButton = app.buttons["catDetail.editButton"]
+        XCTAssertTrue(card.waitForExistence(timeout: uiTimeout))
+        tap(card, opening: editButton)
+
+        let details = app.buttons["Additional Info"]
+        let weightField = app.textFields["catForm.weightField"]
+        let saveButton = app.buttons["catForm.saveButton"]
+        let problem = app.descendants(matching: .any)["catForm.weightProblem"].firstMatch
+        tap(editButton, opening: details)
+        tap(details, opening: weightField)
+        typeText("4.2", into: weightField)
+        XCTAssertFalse(problem.exists)
+        XCTAssertTrue(saveButton.isEnabled)
+
+        weightField.typeText(".5")
+        XCTAssertTrue(problem.waitForExistence(timeout: uiTimeout), "No reason is shown")
+        XCTAssertFalse(saveButton.isEnabled, "The cat can be saved without the weight the form shows")
+        XCTAssertEqual(weightField.value as? String, "4.2.5")
+
+        // The decimal pad has no key that closes it, and the details row stands above it.
+        waitUntilHittable(details)
+        details.tap()
+        XCTAssertTrue(weightField.waitForNonExistence(timeout: uiTimeout))
+        XCTAssertTrue(problem.exists, "Closing the details hides why Save is off")
+
+        tap(details, opening: weightField)
+        weightField.coordinate(withNormalizedOffset: CGVector(dx: 0.95, dy: 0.5)).tap()
+        XCTAssertTrue(waitUntil(timeout: uiTimeout) { hasTypingFocus(weightField) })
+        weightField.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 2))
+        XCTAssertTrue(problem.waitForNonExistence(timeout: uiTimeout))
+        saveButton.tap()
+
+        XCTAssertTrue(saveButton.waitForNonExistence(timeout: uiTimeout))
+        tap(editButton, opening: weightField)
+        XCTAssertEqual(weightField.value as? String, "4.2")
+    }
+
     /// Turkish, because its words are the longer ones: "Yaş", "Cinsiyet" and "Bilinmiyor" broke in the middle.
     func testCatFormRowsAtTheLargestTextSize() {
         let app = makeApp(

@@ -64,6 +64,15 @@ struct AppLaunchConfigurationTests {
         #expect(AppLaunchConfiguration(arguments: arguments).failsCaregiverAvatarSave == expected)
     }
 
+    @Test(arguments: [
+        (["app", "-ui-testing", "-slow-cat-photo-save"], true),
+        (["app", "-ui-testing"], false),
+        (["app", "-slow-cat-photo-save"], false)
+    ])
+    func slowsCatPhotoSaveOnlyWhenAskedUnderUITesting(arguments: [String], expected: Bool) {
+        #expect(AppLaunchConfiguration(arguments: arguments).slowsCatPhotoSave == expected)
+    }
+
     @Test
     func parsesTaskFilterAndOnboardingStep() {
         let configuration = AppLaunchConfiguration(

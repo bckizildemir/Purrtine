@@ -81,6 +81,49 @@ struct CatFormDataTests {
         #expect(sut.weightValue == expected)
     }
 
+    @Test(arguments: ["0", "0,0", "-4", "4,,2", "4.2,5", ",", "abc", "nan", "inf"])
+    func aWeightThatCannotBeSavedIsRejectedAndStaysInTheField(text: String) {
+        let cat = Cat(name: "Mochi", weight: 4.2)
+        var sut = CatFormData(from: cat)
+        sut.weight = text
+
+        #expect(sut.isWeightRejected)
+        #expect(sut.detailsForNewCat == nil)
+        #expect(sut.detailsForEditedCat == nil)
+        #expect(sut.weight == text)
+        #expect(sut.hasChanges(comparedTo: cat))
+    }
+
+    @Test(arguments: [("4,2", 4.2), ("4.2", 4.2), ("0,5", 0.5), ("4,", 4), (" 4 ", 4)])
+    func anAcceptedWeightIsSavedAsShown(text: String, weight: Double) throws {
+        var sut = CatFormData()
+        sut.weight = text
+
+        #expect(sut.isWeightRejected == false)
+        #expect(try #require(sut.detailsForNewCat).weight == weight)
+        #expect(try #require(sut.detailsForEditedCat).weight == weight)
+    }
+
+    @Test
+    func aBlankWeightFieldIsAnEmptyOne() throws {
+        var sut = CatFormData()
+        sut.weight = " "
+
+        #expect(sut.isWeightRejected == false)
+        #expect(try #require(sut.detailsForNewCat).weight == nil)
+    }
+
+    @Test
+    func anEmptiedWeightFieldSavesNoWeight() throws {
+        let cat = Cat(name: "Mochi", weight: 4.2)
+        var sut = CatFormData(from: cat)
+        sut.weight = ""
+
+        #expect(sut.isWeightRejected == false)
+        #expect(try #require(sut.detailsForEditedCat).weight == nil)
+        #expect(sut.hasChanges(comparedTo: cat))
+    }
+
     @Test
     func formReportsAChangedField() {
         let cat = Cat(name: "Mochi", weight: 4.2)
@@ -117,6 +160,77 @@ struct CatFormDataTests {
         sut.ageUnit = .years
 
         #expect(sut.hasChanges(comparedTo: cat) == false)
+    }
+
+    @Test(arguments: [
+        ("61", AgeUnit.years), ("51", .years), ("601", .months), ("0", .months), ("0", .years),
+        ("-3", .months), ("2,5", .years), ("99999999999999999999", .months)
+    ])
+    func anAgeThatCannotBeSavedIsRejectedAndStaysInTheField(text: String, unit: AgeUnit) {
+        let cat = Cat(name: "Mochi", age: 61)
+        var sut = CatFormData(from: cat)
+        sut.ageText = text
+        sut.ageUnit = unit
+
+        #expect(sut.isAgeRejected)
+        #expect(sut.detailsForNewCat == nil)
+        #expect(sut.detailsForEditedCat == nil)
+        #expect(sut.ageText == text)
+        #expect(sut.hasChanges(comparedTo: cat))
+    }
+
+    @Test
+    func switchingTheUnitNeverDeletesTheAge() throws {
+        var sut = CatFormData(from: Cat(name: "Mochi", age: 61))
+        #expect(try #require(sut.detailsForEditedCat).age == 61)
+
+        sut.ageUnit = .years
+        #expect(sut.isAgeRejected)
+
+        sut.ageUnit = .months
+        #expect(sut.isAgeRejected == false)
+        #expect(try #require(sut.detailsForEditedCat).age == 61)
+    }
+
+    @Test(arguments: [
+        ("1", AgeUnit.months, 1), ("600", .months, 600), ("1", .years, 12), ("50", .years, 600), (" 7 ", .months, 7)
+    ])
+    func anAcceptedAgeIsSavedAsShown(text: String, unit: AgeUnit, months: Int) throws {
+        var sut = CatFormData()
+        sut.ageText = text
+        sut.ageUnit = unit
+
+        #expect(sut.isAgeRejected == false)
+        #expect(try #require(sut.detailsForNewCat).age == months)
+        #expect(try #require(sut.detailsForEditedCat).age == months)
+    }
+
+    @Test
+    func anEmptiedAgeFieldSavesNoAge() throws {
+        let cat = Cat(name: "Mochi", age: 61)
+        var sut = CatFormData(from: cat)
+        sut.ageText = ""
+
+        #expect(sut.isAgeRejected == false)
+        #expect(try #require(sut.detailsForEditedCat).age == nil)
+        #expect(sut.hasChanges(comparedTo: cat))
+    }
+
+    @Test
+    func aBlankAgeFieldIsAnEmptyOne() throws {
+        var sut = CatFormData()
+        sut.ageText = "  "
+
+        #expect(sut.isAgeRejected == false)
+        #expect(try #require(sut.detailsForNewCat).age == nil)
+    }
+
+    @Test
+    func aStoredAgeAboveTheLimitIsNotDeletedByAnotherEdit() {
+        var sut = CatFormData(from: Cat(name: "Mochi", age: 720))
+        sut.name = "Miso"
+
+        #expect(sut.isAgeRejected)
     }
 
     @Test(arguments: [0, -1, 601, Int.max])

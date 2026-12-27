@@ -12,6 +12,7 @@ struct CatFormView: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.openURL) private var openURL
     @Environment(\.haptics) private var haptics
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.careTaskWriter) private var careTaskWriter
     @Environment(\.reportCatDeletionFailure) private var reportCatDeletionFailure
 
@@ -68,9 +69,11 @@ struct CatFormView: View {
         case .onboarding:
             return formData.isNameValid && !formData.isLoadingPhoto
         case .add:
-            return formData.isNameValid && !formData.isLoading && !formData.isLoadingPhoto
+            return formData.isNameValid && formData.rejectedField == nil
+                && !formData.isLoading && !formData.isLoadingPhoto
         case .edit(let cat):
-            return formData.isNameValid && !formData.isLoading && !formData.isLoadingPhoto
+            return formData.isNameValid && formData.rejectedField == nil
+                && !formData.isLoading && !formData.isLoadingPhoto
                 && (formData.hasChanges(comparedTo: cat) || hasChangedPhoto)
         }
     }
@@ -82,7 +85,7 @@ struct CatFormView: View {
         case .add:
             return !formData.name.isEmpty
                 || formData.gender != .unknown
-                || formData.ageValue != nil
+                || !formData.ageText.isEmpty
                 || !formData.breed.isEmpty
                 || !formData.weight.isEmpty
                 || !formData.medicalNotes.isEmpty
@@ -102,21 +105,28 @@ struct CatFormView: View {
             } else {
                 NavigationStack {
                     mainContent
+                        // What changes during a save would be lost when the form closes.
+                        .disabled(formData.isLoading)
                         .navigationTitle(navigationTitle)
                         .navigationBarTitleDisplayMode(.inline)
                         .toolbar {
                             ToolbarItem(placement: .cancellationAction) {
                                 SheetDismissButton(hasUnsavedChanges: hasUnsavedChanges, onDismiss: dismiss.callAsFunction)
+                                .disabled(formData.isLoading)
                                 .accessibilityIdentifier("catForm.cancelButton")
                             }
 
                             ToolbarItem(placement: .confirmationAction) {
-                                SheetConfirmButton {
-                                    focusedField = nil // Commit any active text field edits
-                                    saveCat()
+                                if formData.isLoading {
+                                    SheetSavingIndicator()
+                                } else {
+                                    SheetConfirmButton {
+                                        focusedField = nil // Commit any active text field edits
+                                        saveCat()
+                                    }
+                                    .disabled(!isSaveEnabled)
+                                    .accessibilityIdentifier("catForm.saveButton")
                                 }
-                                .disabled(!isSaveEnabled)
-                                .accessibilityIdentifier("catForm.saveButton")
                             }
                         }
                 }
@@ -150,7 +160,7 @@ struct CatFormView: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Theme.background)
-        .interactiveDismissDisabled(hasUnsavedChanges)
+        .interactiveDismissDisabled(hasUnsavedChanges || formData.isLoading)
         .photosPicker(isPresented: $formData.isShowingPhotoLibrary, selection: $formData.selectedPhoto, matching: .images)
         .alert(String(localized: .catEditDeleteConfirmationTitle), isPresented: $showingDeleteConfirmation) {
             Button(String(localized: .actionCancel), role: .cancel) { }
@@ -208,50 +218,59 @@ struct CatFormView: View {
 
     @ViewBuilder
     private var mainContent: some View {
-        ScrollView {
-            VStack(spacing: 24) {
-                // Header (only for onboarding)
-                if case .onboarding = mode {
-                    onboardingHeader
+        ScrollViewReader { scrollView in
+            ScrollView {
+                VStack(spacing: 24) {
+                    // Header (only for onboarding)
+                    if case .onboarding = mode {
+                        onboardingHeader
+                    }
+
+                    // Photo Section
+                    PhotoPickerSection(
+                        formData: $formData,
+                        hasChangedPhoto: $hasChangedPhoto,
+                        existingCat: existingCat,
+                        onRetryPhotoLoad: retryPhotoLoad,
+                        onChooseFromLibrary: openPhotoLibrary,
+                        onTakePhoto: openCamera,
+                        onRemovePhoto: removePhoto
+                    )
+
+                    // Essential Fields
+                    if case .onboarding = mode {
+                        EssentialFieldsSection(formData: $formData, focusedField: $focusedField, showsAgeAndGender: false)
+                    } else {
+                        EssentialFieldsSection(formData: $formData, focusedField: $focusedField)
+                    }
+
+                    // Advanced Section (not shown in onboarding)
+                    if case .onboarding = mode {
+                        // Skip advanced section for onboarding
+                    } else {
+                        AdvancedFieldsSection(formData: $formData, focusedField: $focusedField)
+                    }
+
+                    // Delete Section (only for edit mode)
+                    if case .edit = mode {
+                        deleteSection
+                    }
+
+                    // Bottom spacing for onboarding buttons
+                    if case .onboarding = mode {
+                        Spacer().frame(height: 120)
+                    }
                 }
-
-                // Photo Section
-                PhotoPickerSection(
-                    formData: $formData,
-                    hasChangedPhoto: $hasChangedPhoto,
-                    existingCat: existingCat,
-                    onRetryPhotoLoad: retryPhotoLoad,
-                    onChooseFromLibrary: openPhotoLibrary,
-                    onTakePhoto: openCamera,
-                    onRemovePhoto: removePhoto
-                )
-
-                // Essential Fields
-                if case .onboarding = mode {
-                    EssentialFieldsSection(formData: $formData, focusedField: $focusedField, showsAgeAndGender: false)
-                } else {
-                    EssentialFieldsSection(formData: $formData, focusedField: $focusedField)
-                }
-
-                // Advanced Section (not shown in onboarding)
-                if case .onboarding = mode {
-                    // Skip advanced section for onboarding
-                } else {
-                    AdvancedFieldsSection(formData: $formData, focusedField: $focusedField)
-                }
-
-                // Delete Section (only for edit mode)
-                if case .edit = mode {
-                    deleteSection
-                }
-
-                // Bottom spacing for onboarding buttons
-                if case .onboarding = mode {
-                    Spacer().frame(height: 120)
+                .padding(.horizontal, 20)
+                .padding(.vertical, 16)
+            }
+            .onChange(of: formData.rejectedField) { _, field in
+                // The reason comes in under its field, where the keyboard would hide it.
+                guard let field else { return }
+                withAnimation(reduceMotion ? nil : Motion.standard) {
+                    scrollView.scrollTo(field)
                 }
             }
-            .padding(.horizontal, 20)
-            .padding(.vertical, 16)
         }
         .scrollDismissesKeyboard(.immediately)
         .dismissKeyboardOnTap()
@@ -393,8 +412,6 @@ struct CatFormView: View {
     /// `includingPhoto: false` is the "Save without photo" choice: Add Cat saves no photo, and Edit
     /// Cat saves the other edits and keeps the cat's current photo.
     private func saveCat(includingPhoto: Bool = true) {
-        formData.isLoading = true
-
         switch mode {
         case .onboarding(let onContinue, _):
             // Save to onboarding manager
@@ -404,17 +421,29 @@ struct CatFormView: View {
             onContinue()
 
         case .add:
-            Task { await saveNewCat(includingPhoto: includingPhoto) }
+            startSaving { await saveNewCat(includingPhoto: includingPhoto) }
 
         case .edit(let cat):
-            Task { await saveExistingCat(cat, includingPhoto: includingPhoto) }
+            startSaving { await saveExistingCat(cat, includingPhoto: includingPhoto) }
         }
     }
 
+    /// One save at a time: a second tap on Save must not add the cat twice.
+    private func startSaving(_ save: @escaping () async -> Void) {
+        guard formData.isLoading == false else { return }
+        formData.isLoading = true
+        Task { await save() }
+    }
+
     private func saveNewCat(includingPhoto: Bool) async {
+        guard let details = formData.detailsForNewCat else {
+            formData.isLoading = false
+            return
+        }
+
         do {
             _ = try await CatFormSaver().add(
-                formData.detailsForNewCat,
+                details,
                 photo: includingPhoto ? formData.pendingPhoto : nil,
                 in: modelContext
             )
@@ -426,12 +455,16 @@ struct CatFormView: View {
     }
 
     private func saveExistingCat(_ cat: Cat, includingPhoto: Bool) async {
+        guard let details = formData.detailsForEditedCat else {
+            formData.isLoading = false
+            return
+        }
         let photoChange = formData.editPhotoChange(hasChangedPhoto: hasChangedPhoto, includingPhoto: includingPhoto)
 
         do {
             try await CatFormSaver().update(
                 cat,
-                with: formData.detailsForEditedCat,
+                with: details,
                 photo: photoChange,
                 in: modelContext
             )

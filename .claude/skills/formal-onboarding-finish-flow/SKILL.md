@@ -72,7 +72,14 @@ the text `run.sh` greps for.
 
 ## Coverage record
 
-Sync commit: `f8a4074a13e955959de2239683feb2c0a1b4fa3a` (2026-12-27; `TaskSetupView`: with Reduce Motion the list jumps to the
+Sync commit: `a1058c800484363625bca36fd2c6ba654d91aeaa` (2026-12-27; `CatFormView`: Save of Add Cat and Edit Cat also waits for
+a possible weight, and the form scrolls to the reason. The intro step shows neither field, no TLA+ changes.)
+Earlier sync commit: `b23f0969dea233b679eac75178507ab46b2fc113` (2026-12-27; `CatFormView`: Cancel is off while Add Cat or Edit Cat
+saves, and a second save cannot start. The intro step still hands over its cat and continues at once,
+no TLA+ changes.)
+Earlier sync commit: `60164907d23b6673e5b140189bb4cbe89f4f53dc` (2026-12-27; `CatFormView`: Save of Add Cat and Edit Cat waits for a
+possible age, and their fields are locked during a save. The intro step and its Continue are unchanged, no TLA+ changes.)
+Earlier sync commit: `f8a4074a13e955959de2239683feb2c0a1b4fa3a` (2026-12-27; `TaskSetupView`: with Reduce Motion the list jumps to the
 reminder row, and the row has no picture at the largest sizes. Same actions, no TLA+ changes.)
 Earlier sync commit: `bd8ed9ba9adefbefa1dea2156beabf57255fb441` (2026-12-27; re-read `CatFormView`,
 `TaskSetupView` and `NotificationPermissionView`: text styles, layout at large sizes, one shared skip button and
