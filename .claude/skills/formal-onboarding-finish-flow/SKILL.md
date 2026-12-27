@@ -72,7 +72,9 @@ the text `run.sh` greps for.
 
 ## Coverage record
 
-Sync commit: `b23f0969dea233b679eac75178507ab46b2fc113` (2026-12-27; `CatFormView`: Cancel is off while Add Cat or Edit Cat
+Sync commit: `a1058c800484363625bca36fd2c6ba654d91aeaa` (2026-12-27; `CatFormView`: Save of Add Cat and Edit Cat also waits for
+a possible weight, and the form scrolls to the reason. The intro step shows neither field, no TLA+ changes.)
+Earlier sync commit: `b23f0969dea233b679eac75178507ab46b2fc113` (2026-12-27; `CatFormView`: Cancel is off while Add Cat or Edit Cat
 saves, and a second save cannot start. The intro step still hands over its cat and continues at once,
 no TLA+ changes.)
 Earlier sync commit: `60164907d23b6673e5b140189bb4cbe89f4f53dc` (2026-12-27; `CatFormView`: Save of Add Cat and Edit Cat waits for a
