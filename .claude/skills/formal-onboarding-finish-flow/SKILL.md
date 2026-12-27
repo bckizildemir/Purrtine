@@ -72,7 +72,9 @@ the text `run.sh` greps for.
 
 ## Coverage record
 
-Sync commit: `d41d5db5312d614cffd61a4ee4d88d006f66dbe1` (2026-12-26; the step buttons now take no tap while a step
+Sync commit: `977ef1561bd67f3c87aaabc0f403c92bd6bba585` (2026-12-27; re-read `NotificationPermissionView`:
+only text styles, scrolling of large text and the bell animation changed. Allow, Deny and Skip call the same
+actions. No TLA+ changes. Previous sync `d41d5db`: the step buttons now take no tap while a step
 changes (a fast second tap), and after a turn of direction the step changes in `onChange(of: direction)`
 instead of a `Task`. Both only narrow what the model already allows. No TLA+ changes. Previous sync `fc9bf12`: re-read the polish changes (#127, #130) against the
 model: `OnboardingView` moves the step through one `go(to:direction:)`. When the direction turns, the step
