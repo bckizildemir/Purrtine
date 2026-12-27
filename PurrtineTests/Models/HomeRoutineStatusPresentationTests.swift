@@ -251,7 +251,9 @@ struct HomeRoutineStatusPresentationTests {
 
         let row = try #require(try rowAfterTravelWest(of: fixture.task))
 
-        #expect(row.secondaryTimestampText == "Nov 16, 2026 6:30\u{202F}AM")
+        // iOS writes a narrow space before "AM"; which space it is does not matter here.
+        let shown = row.secondaryTimestampText.replacing("\u{202F}", with: " ")
+        #expect(shown == "Nov 16, 2026 6:30 AM")
     }
 
     /// Home's midnight is 21:00 of the day before in the west, so the row names the wrong day.
