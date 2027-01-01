@@ -1,6 +1,7 @@
 import SwiftUI
 
-/// The category picker row of the add-task sheet.
+/// The category row of the add-task and edit-task forms. The menu's choices are a `Picker`, so the system
+/// draws the checkmark and the selected state; the row keeps the form's look.
 struct TaskAddCategorySection: View {
     let selectedCategory: CareTaskCategory
     let iconColor: Color
@@ -8,21 +9,13 @@ struct TaskAddCategorySection: View {
 
     var body: some View {
         Menu {
-            ForEach(CareTaskCategory.allCases, id: \.self) { category in
-                Button {
-                    onSelect(category)
-                } label: {
-                    HStack {
-                        Image(systemName: category.iconName)
-                        Text(category.displayName)
-                        if selectedCategory == category {
-                            Spacer()
-                            Image(systemName: "checkmark")
-                        }
-                    }
+            Picker(String(localized: .tasksConfigCategory), selection: selection) {
+                ForEach(CareTaskCategory.allCases, id: \.self) { category in
+                    Label(category.displayName, systemImage: category.iconName)
+                        .tag(category)
                 }
-                .accessibilityAddTraits(selectedCategory == category ? .isSelected : [])
             }
+            .pickerStyle(.inline)
         } label: {
             SimpleOptionRow(
                 icon: selectedCategory.iconName,
@@ -30,6 +23,18 @@ struct TaskAddCategorySection: View {
                 title: String(localized: .tasksConfigCategory),
                 value: selectedCategory.displayName
             )
+        }
+        .accessibilityIdentifier("taskForm.categoryMenu")
+    }
+
+    /// A pick goes to the form through `onSelect`, because the form also moves the task's icon to the new
+    /// category. An `onChange` there would also fire when the edit form loads a task, and would replace a
+    /// task's own icon with its category's.
+    private var selection: Binding<CareTaskCategory> {
+        Binding {
+            selectedCategory
+        } set: { category in
+            onSelect(category)
         }
     }
 }
