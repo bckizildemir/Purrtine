@@ -1,0 +1,8 @@
+{
+  "app": "purrtine",
+  "protected": ["Purrtine/", "functions/"],
+  "build_inputs": ["Purrtine.xcodeproj/", "Config/"],
+  "screen": ["Purrtine/Views/", "Purrtine/Style/", "Purrtine/Resources/", "Purrtine/Assets.xcassets/", "Purrtine/ContentView.swift"],
+  "screen_except": ["Purrtine/Preview Content/"],
+  "dependency_manifests": ["functions/package.json", "functions/package-lock.json"]
+}

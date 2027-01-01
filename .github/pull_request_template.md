@@ -3,12 +3,14 @@
 ## Verification
 
 <!--
-When Purrtine/** or functions/** changes, fill in one option below and delete the other field:
-- Result: PASS
-  Evidence: ~/verify-evidence/purrtine/<run-folder>/
+When Purrtine/** or functions/** changes, do one of these:
+- Verify in the simulator, then let the run fill this section:
+    python3 Scripts/evidence.py attach --pr <number> --folder ~/verify-evidence/purrtine/<run-folder>
+  The gate accepts only a signed package, with every check PASS, made for the app code of this PR.
 - Result: not-needed
-  Reason: <why simulator verification is not needed>
-The gate (Scripts/evidence-gate.sh) checks the format, not whether the evidence folder exists.
+  Reason: <one sentence: why the running app cannot show a difference>
+  Not accepted when a screen changes.
+If the check is blocked, say what is missing. Do not write not-needed to clear it.
 -->
 
 Result:
